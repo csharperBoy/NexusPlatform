@@ -246,7 +246,7 @@ namespace EPM.Infrastructure.Data
                         },
                         new()
                         {
-                            Title = "گزارشات'",
+                            Title = "گزارشات",
                             Description = "گزارشات",
                             Icon = Icon.Folder.GetIconString(),
                             Order = 105,
