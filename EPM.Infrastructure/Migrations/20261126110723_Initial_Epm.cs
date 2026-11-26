@@ -64,7 +64,7 @@ namespace EPM.Infrastructure.Migrations
                     Period = table.Column<int>(type: "int", nullable: false),
                     Measure = table.Column<int>(type: "int", nullable: false),
                     Desirability = table.Column<int>(type: "int", nullable: false),
-                    Form = table.Column<int>(type: "int", nullable: false),
+                    LkpForm = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Formula = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     Description = table.Column<string>(type: "nvarchar(max)", nullable: true)
                 },
@@ -168,7 +168,7 @@ namespace EPM.Infrastructure.Migrations
                     IsRemove = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
                     FkIndicatorID = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Type = table.Column<int>(type: "int", nullable: false),
-                    ShiftTitle = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    LkpShift = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     DateTime = table.Column<DateTime>(type: "datetime2", nullable: false),
                     Value = table.Column<decimal>(type: "decimal(24,6)", nullable: false),
                     ValueCumulative = table.Column<decimal>(type: "decimal(24,6)", nullable: false),
@@ -448,10 +448,10 @@ namespace EPM.Infrastructure.Migrations
                 columns: new[] { "FkIndicatorID", "DateTime" });
 
             migrationBuilder.CreateIndex(
-                name: "idx_indicatorvalue_ShiftTitle",
+                name: "idx_indicatorvalue_LkpShift",
                 schema: "epm",
                 table: "IndicatorValue",
-                column: "ShiftTitle");
+                column: "LkpShift");
 
             migrationBuilder.CreateIndex(
                 name: "idx_indicatorvalue_Type",
@@ -463,7 +463,7 @@ namespace EPM.Infrastructure.Migrations
                 name: "IX_IndicatorValue",
                 schema: "epm",
                 table: "IndicatorValue",
-                columns: new[] { "FkIndicatorID", "DateTime", "Type", "ShiftTitle" },
+                columns: new[] { "FkIndicatorID", "DateTime", "Type", "LkpShift" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -507,7 +507,7 @@ namespace EPM.Infrastructure.Migrations
                 name: "IX_IndicatorValue_Shift",
                 schema: "epm",
                 table: "IndicatorValue",
-                column: "ShiftTitle");
+                column: "LkpShift");
 
             migrationBuilder.CreateIndex(
                 name: "IX_IndicatorValue_Type",

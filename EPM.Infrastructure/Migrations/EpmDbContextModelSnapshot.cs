@@ -261,9 +261,6 @@ namespace EPM.Infrastructure.Migrations
                     b.Property<DateTime?>("EffectiveTo")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("Form")
-                        .HasColumnType("int");
-
                     b.Property<string>("Formula")
                         .HasColumnType("nvarchar(max)");
 
@@ -274,6 +271,10 @@ namespace EPM.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
+
+                    b.Property<string>("LkpForm")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("Manuality")
                         .HasColumnType("int");
@@ -423,17 +424,17 @@ namespace EPM.Infrastructure.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("LkpShift")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)")
+                        .HasColumnName("LkpShift");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("ModifiedBy")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("ShiftTitle")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)")
-                        .HasColumnName("ShiftTitle");
 
                     b.Property<int>("Type")
                         .HasColumnType("int")
@@ -466,16 +467,16 @@ namespace EPM.Infrastructure.Migrations
                     b.HasIndex("ModifiedBy")
                         .HasDatabaseName("IX_IndicatorValue_ModifiedBy");
 
-                    b.HasIndex(new[] { "FkIndicatorId", "DateTime", "Type", "ShiftTitle" }, "IX_IndicatorValue")
+                    b.HasIndex(new[] { "FkIndicatorId", "DateTime", "Type", "LkpShift" }, "IX_IndicatorValue")
                         .IsUnique();
 
-                    b.HasIndex(new[] { "ShiftTitle" }, "IX_IndicatorValue_Shift");
+                    b.HasIndex(new[] { "LkpShift" }, "IX_IndicatorValue_Shift");
 
                     b.HasIndex(new[] { "Type" }, "IX_IndicatorValue_Type");
 
                     b.HasIndex(new[] { "FkIndicatorId", "DateTime" }, "idx_indicatorvalue_FkIndicatorID_DateTime_FlgLogicalDelete");
 
-                    b.HasIndex(new[] { "ShiftTitle" }, "idx_indicatorvalue_ShiftTitle");
+                    b.HasIndex(new[] { "LkpShift" }, "idx_indicatorvalue_LkpShift");
 
                     b.HasIndex(new[] { "Type" }, "idx_indicatorvalue_Type");
 

@@ -17,20 +17,20 @@ namespace EPM.Infrastructure.Configurations
             base.Configure(entity);
             entity.ToTable("IndicatorValue", "epm");
 
-            entity.HasIndex(e => new { e.FkIndicatorId, e.DateTime, e.Type, e.ShiftTitle }, "IX_IndicatorValue").IsUnique();
+            entity.HasIndex(e => new { e.FkIndicatorId, e.DateTime, e.Type, e.LkpShift }, "IX_IndicatorValue").IsUnique();
 
-            entity.HasIndex(e => e.ShiftTitle, "IX_IndicatorValue_Shift");
+            entity.HasIndex(e => e.LkpShift, "IX_IndicatorValue_Shift");
 
             entity.HasIndex(e => e.Type, "IX_IndicatorValue_Type");
 
             entity.HasIndex(e => new { e.FkIndicatorId, e.DateTime }, "idx_indicatorvalue_FkIndicatorID_DateTime_FlgLogicalDelete");
 
-            entity.HasIndex(e => e.ShiftTitle, "idx_indicatorvalue_ShiftTitle");
+            entity.HasIndex(e => e.LkpShift, "idx_indicatorvalue_LkpShift");
 
             entity.HasIndex(e => e.Type, "idx_indicatorvalue_Type");
 
             entity.Property(e => e.FkIndicatorId).HasColumnName("FkIndicatorID");
-            entity.Property(e => e.ShiftTitle).HasColumnName("ShiftTitle");
+            entity.Property(e => e.LkpShift).HasColumnName("LkpShift");
             entity.Property(e => e.Type).HasColumnName("Type");
             entity.Property(e => e.Value).HasColumnType("decimal(24, 6)");
             entity.Property(e => e.ValueCumulative).HasColumnType("decimal(24, 6)");

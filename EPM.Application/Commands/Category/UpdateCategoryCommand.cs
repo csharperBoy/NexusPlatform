@@ -15,10 +15,10 @@ namespace EPM.Application.Commands.Category
         Optional<Guid?> ParentId,
         Optional<byte?> OrderNum,
         Optional<string?> Description
-    ) : IRequest<Result<Guid>>;
+    ) : IRequest<Result<bool>>;
 
     public class UpdateCategoryCommandHandler
-        : IRequestHandler<UpdateCategoryCommand, Result<Guid>>
+        : IRequestHandler<UpdateCategoryCommand, Result<bool>>
     {
         private readonly ICategoryCommandService _service;
         private readonly ILogger<UpdateCategoryCommandHandler> _logger;
@@ -31,7 +31,7 @@ namespace EPM.Application.Commands.Category
             _logger = logger;
         }
 
-        public async Task<Result<Guid>> Handle(
+        public async Task<Result<bool>> Handle(
             UpdateCategoryCommand request,
             CancellationToken cancellationToken)
         {
@@ -40,7 +40,7 @@ namespace EPM.Application.Commands.Category
                 _logger.LogInformation(
                     "Updating Category: {Id}", request.Id);
 
-                var id = await _service.UpdateAsync(
+                await _service.UpdateAsync(
                     request.Id,
                     request.Code,
                     request.Title,
@@ -52,13 +52,13 @@ namespace EPM.Application.Commands.Category
 
                 await _service.SaveAsync();
 
-                return Result<Guid>.Ok(id);
+                return Result<bool>.Ok(true);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex,
                     "Failed to update Category: {Id}", request.Id);
-                return Result<Guid>.Fail(ex.Message);
+                return Result<bool>.Fail(ex.Message);
             }
         }
     }
