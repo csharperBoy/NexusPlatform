@@ -65,16 +65,4 @@ namespace EPM.Domain.Enums
         Stable = 153
 
     }
-
-    //public enum IndicatorForm
-    //{
-    //    Others = 1,
-    //    Assurance = 2,
-    //    ProfitAndLoss = 3,
-    //    ResourceAndUses = 4,
-    //    BanksInventory = 5,
-    //    Bourse = 6,
-    //    PromotionOffers = 7
-
-    //}
 }
