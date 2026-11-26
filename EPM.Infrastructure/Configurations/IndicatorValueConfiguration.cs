@@ -17,21 +17,21 @@ namespace EPM.Infrastructure.Configurations
             base.Configure(entity);
             entity.ToTable("IndicatorValue", "epm");
 
-            entity.HasIndex(e => new { e.FkIndicatorId, e.DateTime, e.FkLkpValueTypeId, e.FkLkpShiftId }, "IX_IndicatorValue").IsUnique();
+            entity.HasIndex(e => new { e.FkIndicatorId, e.DateTime, e.Type, e.ShiftTitle }, "IX_IndicatorValue").IsUnique();
 
-            entity.HasIndex(e => e.FkLkpShiftId, "IX_IndicatorValue_FkLkpShiftID");
+            entity.HasIndex(e => e.ShiftTitle, "IX_IndicatorValue_Shift");
 
-            entity.HasIndex(e => e.FkLkpValueTypeId, "IX_IndicatorValue_FkLkpValueTypeID");
+            entity.HasIndex(e => e.Type, "IX_IndicatorValue_Type");
 
             entity.HasIndex(e => new { e.FkIndicatorId, e.DateTime }, "idx_indicatorvalue_FkIndicatorID_DateTime_FlgLogicalDelete");
 
-            entity.HasIndex(e => e.FkLkpShiftId, "idx_indicatorvalue_FkLkpShiftID");
+            entity.HasIndex(e => e.ShiftTitle, "idx_indicatorvalue_ShiftTitle");
 
-            entity.HasIndex(e => e.FkLkpValueTypeId, "idx_indicatorvalue_FkLkpValueType");
+            entity.HasIndex(e => e.Type, "idx_indicatorvalue_Type");
 
             entity.Property(e => e.FkIndicatorId).HasColumnName("FkIndicatorID");
-            entity.Property(e => e.FkLkpShiftId).HasColumnName("FkLkpShiftID");
-            entity.Property(e => e.FkLkpValueTypeId).HasColumnName("FkLkpValueTypeID");
+            entity.Property(e => e.ShiftTitle).HasColumnName("ShiftTitle");
+            entity.Property(e => e.Type).HasColumnName("Type");
             entity.Property(e => e.Value).HasColumnType("decimal(24, 6)");
             entity.Property(e => e.ValueCumulative).HasColumnType("decimal(24, 6)");
 
@@ -40,15 +40,6 @@ namespace EPM.Infrastructure.Configurations
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_IndicatorValue_Indicator");
 
-            entity.HasOne(d => d.FkLkpShift).WithMany(p => p.IndicatorValueFkLkpShifts)
-                .HasForeignKey(d => d.FkLkpShiftId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_IndicatorValue_LookUpValue_Shift");
-
-            entity.HasOne(d => d.FkLkpValueType).WithMany(p => p.IndicatorValueFkLkpValueTypes)
-                .HasForeignKey(d => d.FkLkpValueTypeId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_IndicatorValue_LookUpValue_Type");
         }
     }
 }

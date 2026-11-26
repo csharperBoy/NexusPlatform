@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace EPM.Domain.Entities;
 
-public partial class IndicatorCategory : BaseEntity, IAuditableEntity
+public partial class IndicatorCategory : BaseEntity, IAuditableEntity , ISoftRemovable
 {
     #region IAuditableEntity Impelement
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // 📌 زمان ایجاد
@@ -14,15 +14,23 @@ public partial class IndicatorCategory : BaseEntity, IAuditableEntity
 
     public void Touch() => ModifiedAt = DateTime.UtcNow;
     #endregion
+
+    #region ISoftRemovable Impelement
+    public bool IsRemove { get; private set; } = false;
+
+    public async Task SetIsRemove(bool value)
+    {
+        IsRemove = value;
+        Touch();
+        await Task.CompletedTask;
+    }
+    #endregion
+
     public Guid FkIndicatorId { get; set; }
 
     public Guid FkCategoryId { get; set; }
 
     public string? Description { get; set; }
-
-    public string? SystemInfo { get; set; }
-
-    public bool FlgLogicalDelete { get; set; }
 
     public virtual Category FkCategory { get; set; } = null!;
 

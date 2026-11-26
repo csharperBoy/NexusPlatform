@@ -17,24 +17,15 @@ namespace EPM.Infrastructure.Configurations
             base.Configure(entity);
             entity.ToTable("Category", "epm");
 
-            entity.HasIndex(e => e.FklkpTypeId, "IX_Category_FKLkpTypeID");
+            entity.HasIndex(e => e.Type, "IX_Category_Type");
 
             entity.Property(e => e.Code)
-                .HasMaxLength(50)
+                .HasMaxLength(100)
                 .IsUnicode(false)
                 .IsFixedLength();
-            entity.Property(e => e.FkParentId).HasColumnName("FkParentID");
-            entity.Property(e => e.FklkpTypeId).HasColumnName("FKLkpTypeID");
+
             entity.Property(e => e.Title).HasMaxLength(1500);
 
-            entity.HasOne(d => d.FkParent).WithMany(p => p.InverseFkParent)
-                .HasForeignKey(d => d.FkParentId)
-                .HasConstraintName("FK_Category_Category");
-
-            entity.HasOne(d => d.FklkpType).WithMany(p => p.Categories)
-                .HasForeignKey(d => d.FklkpTypeId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Category_LookUpValue");
         }
     }
 }

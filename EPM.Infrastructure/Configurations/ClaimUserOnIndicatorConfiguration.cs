@@ -18,35 +18,20 @@ namespace EPM.Infrastructure.Configurations
             entity.ToTable("ClaimUserOnIndicator", "epm");
 
 
-            entity.HasIndex(e => e.FkLkpClaimUserOnIndicatorId, "IX_ClaimUserOnIndicator_FkLkpClaimUserOnIndicatorID");
+            entity.HasIndex(e => e.ClaimLevel, "IX_ClaimUserOnIndicator_ClaimLevel");
 
             entity.HasIndex(e => e.FkUserId, "IX_ClaimUserOnIndicator_FkUserID");
 
-            entity.HasIndex(e => new { e.FkIndicatorId, e.FkLkpClaimUserOnIndicatorId, e.FkUserId }, "UNQ_ClaimUserIndicator").IsUnique();
+            entity.HasIndex(e => new { e.FkIndicatorId, e.ClaimLevel, e.FkUserId }, "UNQ_ClaimUserIndicator").IsUnique();
 
-            entity.Property(e => e.FkIndicatorId).HasColumnName("FkIndicatorID");
-            entity.Property(e => e.FkLkpClaimUserOnIndicatorId).HasColumnName("FkLkpClaimUserOnIndicatorID");
-            entity.Property(e => e.FkUserId).HasColumnName("FkUserID");
 
             entity.HasOne(d => d.FkIndicator).WithMany(p => p.ClaimUserOnIndicators)
                 .HasForeignKey(d => d.FkIndicatorId)
                 .HasConstraintName("FK_ClaimUserOnIndicator_Indicator");
 
-            entity.HasOne(d => d.FkLkpClaimUserOnIndicator).WithMany(p => p.ClaimUserOnIndicators)
-                .HasForeignKey(d => d.FkLkpClaimUserOnIndicatorId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ClaimUserOnIndicator_LookUpValue");
 
-            entity.HasOne(d => d.FkUser).WithMany(p => p.ClaimUserOnIndicators)
-                .HasForeignKey(d => d.FkUserId)
-                .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_ClaimUserOnIndicator_User");
         }
     }
 }
 
 
-modelBuilder.Entity<ClaimUserOnIndicator>(entity =>
-{
-
-});

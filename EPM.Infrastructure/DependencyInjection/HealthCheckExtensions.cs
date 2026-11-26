@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Epm.Infrastructure.Health;
 using EPM.Infrastructure.Data;
 namespace EPM.Infrastructure.DependencyInjection
 {
@@ -44,7 +43,7 @@ namespace EPM.Infrastructure.DependencyInjection
             services.AddHealthChecks()
                 .AddDbContextCheck<EpmDbContext>(
                     name: "EpmDatabase",
-                    tags: new[] { "db" })
+                    tags: new[] { "db" });
 
                
             return services;

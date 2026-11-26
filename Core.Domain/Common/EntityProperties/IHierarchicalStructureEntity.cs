@@ -21,19 +21,21 @@ namespace Core.Domain.Common.EntityProperties
      
     }
 
-//#region IHierarchicalStructureEntity Impelement
-//public Guid? ParentId { get; private set; }
-//public virtual Location? Parent { get; private set; }
-//public virtual ICollection<Location> Children { get; private set; } = new List<Location>();
-//public void ChangeParent(Guid? newParentId)
-//{
-//    if (newParentId == Id)
-//        throw new InvalidOperationException("Menu cannot be its own parent.");
+/*
+ #region IHierarchicalStructureEntity Impelement
+public Guid? ParentId { get; private set; }
+public virtual Location? Parent { get; private set; }
+public virtual ICollection<Location> Children { get; private set; } = new List<Location>();
+public void ChangeParent(Guid? newParentId)
+{
+    if (newParentId == Id)
+        throw new InvalidOperationException("Menu cannot be its own parent.");
 
-//    ParentId = newParentId;
-//    Touch();
+    ParentId = newParentId;
+    Touch();
 
-//    // ارسال ایونت وقتی ساختار سلسله مراتب تغییر می‌کند
-//    //AddDomainEvent(new MenuHierarchyChangedEvent(Id));
-//}
-//#endregion
+    // ارسال ایونت وقتی ساختار سلسله مراتب تغییر می‌کند
+    //AddDomainEvent(new MenuHierarchyChangedEvent(Id));
+}
+#endregion
+*/

@@ -9,8 +9,6 @@ using Core.Shared.Enums;
 using Core.Shared.Enums.Authorization;
 using Core.Shared.Enums.Navigation;
 using Microsoft.Extensions.Logging;
-using Epm.Application.Abstractions;
-using Epm.Domain.Entities;
 
 namespace EPM.Infrastructure.Data
 {
@@ -263,7 +261,7 @@ namespace EPM.Infrastructure.Data
                                     Description = "گزارش شناسنامه شاخص",
                                     Icon = Icon.Folder.GetIconString(),
                                     Order = 10501,
-                                    Key = "epm.report",
+                                    Key = "epm.report.indicator",
                                     ParentKey = "epm.report",
                                     Path = "/epm/report/indicator"
                                 }, new()
@@ -272,7 +270,7 @@ namespace EPM.Infrastructure.Data
                                     Description = "گزارش مقادیر شاخص‌ها",
                                     Icon = Icon.Folder.GetIconString(),
                                     Order = 10501,
-                                    Key = "epm.report",
+                                    Key = "epm.report.indicatorvalue",
                                     ParentKey = "epm.report",
                                     Path = "/epm/report/indicatorvalue"
                                 },

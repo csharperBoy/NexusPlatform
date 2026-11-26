@@ -14,27 +14,29 @@ namespace Core.Domain.Common.EntityProperties
         public Task SetEffectiveFrom(DateTime? value);
         public Task SetEffectiveTo(DateTime? value);
         public Task SetIsCurrent(bool value);
-        /*
-         #region Impelement IHasEffectivePeriod
+        /*         
+        #region Impelement IHasEffectivePeriod
         public DateTime? EffectiveFrom { get; private set; }
         public DateTime? EffectiveTo { get; private set; }
         public bool IsCurrent { get; private set; }
 
-         public void SetEffectiveFrom(DateTime? value)
+        public async Task SetEffectiveFrom(DateTime? value)
         {
             EffectiveFrom = value;
             Touch();
+            await Task.CompletedTask;
         }
-
-        public void SetEffectiveTo(DateTime? value)
+        public async Task SetEffectiveTo(DateTime? value)
         {
             EffectiveTo = value;
             Touch();
+            await Task.CompletedTask;
         }
-        public void SetIsCurrent(bool value)
+        public async Task SetIsCurrent(bool value)
         {
             IsCurrent = value;
             Touch();
+            await Task.CompletedTask;
         }
         #endregion
          */

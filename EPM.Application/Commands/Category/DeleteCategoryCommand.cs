@@ -1,0 +1,49 @@
+﻿using Core.Shared.Results;
+using EPM.Application.Abstractions.Category;
+using MediatR;
+using Microsoft.Extensions.Logging;
+
+namespace EPM.Application.Commands.Category
+{
+    public record DeleteCategoryCommand(Guid Id) : IRequest<Result<bool>>;
+
+    public class DeleteCategoryCommandHandler
+        : IRequestHandler<DeleteCategoryCommand, Result<bool>>
+    {
+        private readonly ICategoryCommandService _service;
+        private readonly ILogger<DeleteCategoryCommandHandler> _logger;
+
+        public DeleteCategoryCommandHandler(
+            ICategoryCommandService service,
+            ILogger<DeleteCategoryCommandHandler> logger)
+        {
+            _service = service;
+            _logger = logger;
+        }
+
+        public async Task<Result<bool>> Handle(
+            DeleteCategoryCommand request,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                _logger.LogInformation(
+                    "Deleting Category: {Id}", request.Id);
+
+                await _service.DeleteAsync(request.Id);
+                await _service.SaveAsync();
+
+                _logger.LogInformation(
+                    "Category deleted: {Id}", request.Id);
+
+                return Result<bool>.Ok(true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Failed to delete Category: {Id}", request.Id);
+                return Result<bool>.Fail(ex.Message);
+            }
+        }
+    }
+}

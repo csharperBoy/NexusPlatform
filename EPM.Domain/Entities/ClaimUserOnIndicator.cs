@@ -1,10 +1,11 @@
 ﻿using Core.Domain.Common.EntityProperties;
+using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
 
 namespace EPM.Domain.Entities;
 
-public partial class ClaimUserOnIndicator : BaseEntity, IAuditableEntity
+public partial class ClaimUserOnIndicator : BaseEntity, IAuditableEntity , ISoftRemovable
 {
     #region IAuditableEntity Impelement
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // 📌 زمان ایجاد
@@ -14,7 +15,19 @@ public partial class ClaimUserOnIndicator : BaseEntity, IAuditableEntity
 
     public void Touch() => ModifiedAt = DateTime.UtcNow;
     #endregion
-    public int FkLkpClaimUserOnIndicatorId { get; set; }
+
+    #region ISoftRemovable Impelement
+    public bool IsRemove { get; private set; } = false;
+
+    public async Task SetIsRemove(bool value)
+    {
+        IsRemove = value;
+        Touch();
+        await Task.CompletedTask;
+    }
+    #endregion
+
+    public ClaimUserOnIndicatorLevel ClaimLevel { get; set; }
 
     public int FkUserId { get; set; }
 
@@ -22,13 +35,8 @@ public partial class ClaimUserOnIndicator : BaseEntity, IAuditableEntity
 
     public string? Description { get; set; }
 
-    public string? SystemInfo { get; set; }
-
-    public bool FlgLogicalDelete { get; set; }
 
     public virtual Indicator? FkIndicator { get; set; }
 
-    public virtual LookUpValue FkLkpClaimUserOnIndicator { get; set; } = null!;
 
-    public virtual User FkUser { get; set; } = null!;
 }

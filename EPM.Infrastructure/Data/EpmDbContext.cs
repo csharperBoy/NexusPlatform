@@ -21,11 +21,7 @@ public class EpmDbContext : Base_DbContext
     {
     }
 
-    public virtual DbSet<User> Users { get; set; }
     public virtual DbSet<MapItem> MapItems { get; set; }     
-    public virtual DbSet<LookUp> LookUps { get; set; }
-    public virtual DbSet<LookUpDestination> LookUpDestinations { get; set; }
-    public virtual DbSet<LookUpValue> LookUpValues { get; set; }
     public virtual DbSet<Indicator> Indicators { get; set; }
     public virtual DbSet<IndicatorCategory> IndicatorCategoryies { get; set; }
     public virtual DbSet<IndicatorValue> IndicatorValues { get; set; }
@@ -44,11 +40,7 @@ public class EpmDbContext : Base_DbContext
         modelBuilder.HasDefaultSchema("epm");
 
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration("epm"));
-        modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new MapItemConfiguration());
-        modelBuilder.ApplyConfiguration(new LookUpConfiguration());
-        modelBuilder.ApplyConfiguration(new LookUpDestinationConfiguration());
-        modelBuilder.ApplyConfiguration(new LookUpValueConfiguration());
         modelBuilder.ApplyConfiguration(new IndicatorConfiguration());
         modelBuilder.ApplyConfiguration(new IndicatorCategoryConfiguration());
         modelBuilder.ApplyConfiguration(new IndicatorValueConfiguration());

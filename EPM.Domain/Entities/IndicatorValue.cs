@@ -1,10 +1,11 @@
 ﻿using Core.Domain.Common.EntityProperties;
+using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
 
 namespace EPM.Domain.Entities;
 
-public partial class IndicatorValue : BaseEntity, IAuditableEntity
+public partial class IndicatorValue : BaseEntity, IAuditableEntity,ISoftRemovable
 {
     #region IAuditableEntity Impelement
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // 📌 زمان ایجاد
@@ -14,11 +15,22 @@ public partial class IndicatorValue : BaseEntity, IAuditableEntity
 
     public void Touch() => ModifiedAt = DateTime.UtcNow;
     #endregion
+
+    #region ISoftRemovable Impelement
+    public bool IsRemove { get; private set; } = false;
+
+    public async Task SetIsRemove(bool value)
+    {
+        IsRemove = value;
+        Touch();
+        await Task.CompletedTask;
+    }
+    #endregion
     public Guid FkIndicatorId { get; set; }
 
-    public int FkLkpValueTypeId { get; set; }
+    public IndicatorValueType Type  { get; set; }
 
-    public int FkLkpShiftId { get; set; }
+    public string ShiftTitle { get; set; }
 
     public DateTime DateTime { get; set; }
 
@@ -28,13 +40,6 @@ public partial class IndicatorValue : BaseEntity, IAuditableEntity
 
     public string? Description { get; set; }
 
-    public string? SystemInfo { get; set; }
-
-    public bool FlgLogicalDelete { get; set; }
-
     public virtual Indicator FkIndicator { get; set; } = null!;
 
-    public virtual LookUpValue FkLkpShift { get; set; } = null!;
-
-    public virtual LookUpValue FkLkpValueType { get; set; } = null!;
 }

@@ -1,8 +1,10 @@
 ﻿using Core.Application.Abstractions;
 using Core.Infrastructure.Repositories;
 using EPM.Application.Abstractions;
+using EPM.Application.Abstractions.Category;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
+using EPM.Infrastructure.Services.Category;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,8 +35,6 @@ namespace EPM.Infrastructure.DependencyInjection
 
             /* ═══════════ Repositories — Direct ═══════════ */
 
-            services.AddScoped<IRepository<EpmDbContext, User, Guid>,
-                EfRepository<EpmDbContext, User, Guid>>();
             services.AddScoped<IRepository<EpmDbContext, Indicator, Guid>,
                 EfRepository<EpmDbContext, Indicator, Guid>>();
             services.AddScoped<IRepository<EpmDbContext, IndicatorCategory, Guid>,
@@ -44,19 +44,11 @@ namespace EPM.Infrastructure.DependencyInjection
             services.AddScoped<IRepository<EpmDbContext, Category, Guid>,
                 EfRepository<EpmDbContext, Category, Guid>>();
 
-            services.AddScoped<IRepository<EpmDbContext, LookUp, Guid>,
-                EfRepository<EpmDbContext, LookUp, Guid>>();
-            services.AddScoped<IRepository<EpmDbContext, LookUpDestination, Guid>,
-                EfRepository<EpmDbContext, LookUpDestination, Guid>>();
-            services.AddScoped<IRepository<EpmDbContext, LookUpValue, Guid>,
-                EfRepository<EpmDbContext, LookUpValue, Guid>>();
             services.AddScoped<IRepository<EpmDbContext, ClaimUserOnIndicator, Guid>,
                 EfRepository<EpmDbContext, ClaimUserOnIndicator, Guid>>();
             services.AddScoped<IRepository<EpmDbContext, MapItem, Guid>,
                 EfRepository<EpmDbContext, MapItem, Guid>>();
             /* ═══════════ Repositories — Specification ═══════════ */
-            services.AddScoped<ISpecificationRepository<User, Guid>,
-EfSpecificationRepository<EpmDbContext, User, Guid>>();
             services.AddScoped<ISpecificationRepository<Indicator, Guid>,
 EfSpecificationRepository<EpmDbContext, Indicator, Guid>>();
 
@@ -69,18 +61,18 @@ EfSpecificationRepository<EpmDbContext, IndicatorValue, Guid>>();
             services.AddScoped<ISpecificationRepository<Category, Guid>,
                 EfSpecificationRepository<EpmDbContext, Category, Guid>>();
 
-            services.AddScoped<ISpecificationRepository<LookUp, Guid>,
-                EfSpecificationRepository<EpmDbContext, LookUp, Guid>>();
-            services.AddScoped<ISpecificationRepository<LookUpDestination, Guid>,
-                EfSpecificationRepository<EpmDbContext, LookUpDestination, Guid>>();
-            services.AddScoped<ISpecificationRepository<LookUpValue, Guid>,
-                EfSpecificationRepository<EpmDbContext, LookUpValue, Guid>>();
             services.AddScoped<ISpecificationRepository<ClaimUserOnIndicator, Guid>,
                 EfSpecificationRepository<EpmDbContext, ClaimUserOnIndicator, Guid>>();
             services.AddScoped<ISpecificationRepository<MapItem, Guid>,
                 EfSpecificationRepository<EpmDbContext, MapItem, Guid>>();
 
             // ─── Unit of Work ───
+            services.AddScoped<ICategoryCommandService, CategoryService>();
+            services.AddScoped<ICategoryQueryService, CategoryService>();
+
+            services.AddScoped<IEpmUnitOfWork<EpmDbContext>, EpmUnitOfWork>();
+
+
             services.AddScoped<IEpmUnitOfWork<EpmDbContext>, EpmUnitOfWork>();
 
             // 📌 رجیستر HostedService برای مقداردهی اولیه ماژول
