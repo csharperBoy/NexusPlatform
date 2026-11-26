@@ -9,6 +9,6 @@ namespace EPM.Domain.Enums
     
     public enum CategoryType
     {
-        a=1
+        Unknown = 185
     }
 }

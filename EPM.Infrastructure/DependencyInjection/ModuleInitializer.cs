@@ -47,9 +47,6 @@ public class ModuleInitializer : IHostedService
 
             await EpmSeedData.SeedEpmsForNavigationAsync(menuService, _logger);
 
-            // ─── Trading Schedules Seed ───
-            //var uow = services.GetRequiredService<IEpmUnitOfWork<EpmDbContext>>();
-            
             _logger.LogInformation("Epm module initialization completed successfully.");
         }
         catch (Exception ex)

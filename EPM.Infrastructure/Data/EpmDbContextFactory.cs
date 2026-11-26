@@ -36,10 +36,8 @@ namespace EPM.Infrastructure.Data
     {
         public EpmDbContext CreateDbContext(string[] args)
         {
-            // 📌 مسیر پایه برای خواندن فایل‌های تنظیمات
             var basePath = Directory.GetCurrentDirectory();
 
-            // 📌 ساخت Configuration از فایل‌های appsettings و متغیرهای محیطی
             var config = new ConfigurationBuilder()
                 .SetBasePath(basePath)
                 .AddJsonFile("appsettings.json", optional: true)
@@ -47,21 +45,16 @@ namespace EPM.Infrastructure.Data
                 .AddEnvironmentVariables()
                 .Build();
 
-            // 📌 گرفتن Connection String از تنظیمات
             var conn = config.GetConnectionString("DefaultConnection");
 
-            // 📌 تنظیم DbContextOptions برای EF Core
             var optionsBuilder = new DbContextOptionsBuilder<EpmDbContext>();
             optionsBuilder.UseSqlServer(conn, b =>
             {
-                // 📌 تعیین اسمبلی محل Migrationها
                 b.MigrationsAssembly(typeof(EpmDbContext).Assembly.GetName().Name);
 
-                // 📌 تعیین جدول تاریخچه Migrationها در اسکیمای "Epm"
                 b.MigrationsHistoryTable("__EpmMigrationsHistory", "epm");
             });
 
-            // 📌 ساخت نمونه DbContext با تنظیمات مشخص‌شده
             return new EpmDbContext(optionsBuilder.Options);
         }
     }

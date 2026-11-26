@@ -28,9 +28,6 @@ namespace EPM.Infrastructure.DependencyInjection
                     b.MigrationsAssembly(migrationsAssembly);
                     b.MigrationsHistoryTable("__EpmMigrationsHistory", "epm");
                 });
-
-                // Split queries برای همه‌ی Queryها — ایمن برای TradingRun (چند Collection)
-                //opts.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
             });
 
             /* ═══════════ Repositories — Direct ═══════════ */
@@ -75,7 +72,6 @@ EfSpecificationRepository<EpmDbContext, IndicatorValue, Guid>>();
 
             services.AddScoped<IEpmUnitOfWork<EpmDbContext>, EpmUnitOfWork>();
 
-            // 📌 رجیستر HostedService برای مقداردهی اولیه ماژول
             services.AddHostedService<ModuleInitializer>();
 
 

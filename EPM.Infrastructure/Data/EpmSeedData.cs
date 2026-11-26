@@ -31,7 +31,6 @@ namespace EPM.Infrastructure.Data
                     Icon = "shield",
                     Children = new List<ResourceDto>
                     {
-                        /* ─── Existing ─── */
                         new()
                         {
                             Key = "epm.category",
@@ -44,7 +43,6 @@ namespace EPM.Infrastructure.Data
                         },
                         new()
                         {
-                            // Legacy — باقی می‌ماند برای backward compat
                             Key = "epm.indicator",
                             Name = "Epm indicator",
                             Type = ResourceType.Data,
@@ -122,7 +120,6 @@ namespace EPM.Infrastructure.Data
 
         private static List<PermissionDto> GetEpmPermissionDefinitions(Guid roleId)
         {
-            // Helper برای ساخت تکراری‌ها
             static PermissionDto FullAccess(string resourceKey, Guid roleId, string description)
                 => new()
                 {

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace EPM.Application.Commands.Category
 {
-    public record DeleteCategoryCommand(Guid Id) : IRequest<Result<bool>>;
+    public record DeleteCategoryCommand(Guid Id , string? Title = null /*برای نمایش در لاگ */) : IRequest<Result<bool>>;
 
     public class DeleteCategoryCommandHandler
         : IRequestHandler<DeleteCategoryCommand, Result<bool>>
@@ -28,7 +28,7 @@ namespace EPM.Application.Commands.Category
             try
             {
                 _logger.LogInformation(
-                    "Deleting Category: {Id}", request.Id);
+                    "Deleting Category: {Title}", request.Title);
 
                 await _service.DeleteAsync(request.Id);
                 await _service.SaveAsync();
@@ -41,7 +41,7 @@ namespace EPM.Application.Commands.Category
             catch (Exception ex)
             {
                 _logger.LogError(ex,
-                    "Failed to delete Category: {Id}", request.Id);
+                    "Failed to delete Category: {Id} - {Title}", request.Id, request.Title);
                 return Result<bool>.Fail(ex.Message);
             }
         }

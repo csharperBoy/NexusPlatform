@@ -37,6 +37,13 @@ namespace EPM.Presentation.Controllers
             var result = await Mediator.Send(command);
             return HandleResult(result);
         }
+        [HttpPost("BatchCreate")]
+        [AuthorizeResource("trader.account", "Create")]
+        public async Task<IActionResult> BatchCreateCategories([FromBody] BatchCreateCategoryCommand command)
+        {
+            var result = await Mediator.Send(command);
+            return HandleBatchResult(result);
+        }
 
         [HttpPut("{id:guid}")]
         [AuthorizeResource("trader.account", "Edit")]
@@ -46,16 +53,31 @@ namespace EPM.Presentation.Controllers
             var result = await Mediator.Send(updatedCommand);
             return HandleResult(result);
         }
+        [HttpPut("BatchUpdate")]
+        [HttpPut("{id:guid}")]
+        [AuthorizeResource("trader.account", "Edit")]
+        public async Task<IActionResult> BatchUpdateCategory( [FromBody] BatchUpdateCategoryCommand command)
+        {
+            var result = await Mediator.Send(command);
+            return HandleBatchResult(result);
+        }
 
         [HttpDelete("{id:guid}")]
         [AuthorizeResource("trader.account", "Delete")]
-        public async Task<IActionResult> Delete(Guid id)
+        public async Task<IActionResult> Delete(Guid id, [FromBody] DeleteCategoryCommand command)
         {
-            var command = new DeleteCategoryCommand(id);
-            var result = await Mediator.Send(command);
+
+            var deletedCommand = command with { Id = id };
+            var result = await Mediator.Send(deletedCommand);
             return HandleResult(result);
         }
 
-
+        [HttpDelete("BatchDelete")]
+        [AuthorizeResource("trader.account", "Delete")]
+        public async Task<IActionResult> BatchDeleteCategories([FromBody] BatchDeleteCategoryCommand command)
+        {
+            var result = await Mediator.Send(command);
+            return HandleBatchResult(result);
+        }
     }
-}
+}   

@@ -103,10 +103,10 @@ public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHiera
 
         return hasChanges;
     }
-    public Category(string? _Code, CategoryType _Type, Guid? _ParentId , string? _Title, byte? _OrderNum, string? _Description)
+    public Category(string? _Code, CategoryType? _Type, Guid? _ParentId , string? _Title, byte? _OrderNum, string? _Description)
     {
         Code = _Code;
-        Type = _Type;
+        Type = _Type ?? CategoryType.Unknown;
         ParentId = _ParentId;
         Title = _Title;
         OrderNum = _OrderNum;

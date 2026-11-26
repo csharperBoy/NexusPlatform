@@ -8,5 +8,9 @@ namespace EPM.Domain.Enums
 {
     public enum IndicatorValueType
     {
+        Nothing = 154,
+        Foresight = 155,
+        Target = 156,
+        Performance = 157
     }
 }

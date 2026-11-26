@@ -64,7 +64,7 @@ public class Indicator : BaseEntity, IAuditableEntity , IHasEffectivePeriod , IS
 
     public IndicatorDesirability Desirability{ get; set; }
 
-    public IndicatorForm Form { get; set; }
+    public string LkpForm { get; set; }
 
     public string? Formula { get; set; }
 

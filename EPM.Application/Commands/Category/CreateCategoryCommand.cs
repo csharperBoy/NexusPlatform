@@ -45,7 +45,7 @@ namespace EPM.Application.Commands.Category
                 Guid id = await _service.CreateAsync(
                     request.Code,
                     request.Title,
-                    request.Type ?? CategoryType.a,
+                    request.Type,
                     request.ParentId,
                     request.OrderNum,
                     request.Description                    

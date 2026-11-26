@@ -60,16 +60,6 @@ namespace EPM.Infrastructure.DependencyInjection
 
             return app;
         }
-        /// <summary>
-        /// Maps Epm health check endpoints:
-        ///   GET /health/epm
-        ///   GET /health/epm/db
-        ///   GET /health/epm/runtime
-        ///   GET /health/epm/backtest
-        ///   GET /health/epm/broker
-        ///   GET /health/epm/marketdata
-        /// All anonymous (intended for K8s/Docker probes).
-        /// </summary>
         public static IEndpointRouteBuilder Epm_MapHealthChecks(
             this IEndpointRouteBuilder endpoints,
             string basePattern = "/health/epm")
@@ -84,11 +74,7 @@ namespace EPM.Infrastructure.DependencyInjection
                 });
 
             Map(basePattern, _ => true);
-            Map($"{basePattern}/db", c => c.Tags.Contains("db"));
-            Map($"{basePattern}/runtime", c => c.Tags.Contains("runtime"));
-            Map($"{basePattern}/backtest", c => c.Tags.Contains("backtest"));
-            Map($"{basePattern}/broker", c => c.Tags.Contains("broker"));
-            Map($"{basePattern}/marketdata", c => c.Tags.Contains("marketdata"));
+            Map($"{basePattern}/db", c => c.Tags.Contains("db"));           
 
             return endpoints;
         }
@@ -145,7 +131,6 @@ namespace EPM.Infrastructure.DependencyInjection
                 {
                     logger.LogInformation("🔧 Migrating {DbContext}...", dbContextType.Name);
 
-                    // 📌 اجرای متد Generic MigrateAsync برای SampleDbContext
                     var method = typeof(IMigrationManager).GetMethod(nameof(IMigrationManager.MigrateAsync));
                     var genericMethod = method!.MakeGenericMethod(dbContextType);
                     await (Task)genericMethod.Invoke(migrationManager, new object[] { CancellationToken.None })!;
@@ -158,7 +143,6 @@ namespace EPM.Infrastructure.DependencyInjection
 
                     if (env.IsDevelopment())
                     {
-                        // در محیط Development خطا دوباره throw می‌شود
                         throw;
                     }
                 }
@@ -171,7 +155,6 @@ namespace EPM.Infrastructure.DependencyInjection
 
                 if (env.IsProduction())
                 {
-                    // در Production برنامه ادامه پیدا می‌کند حتی اگر Migration شکست بخورد
                     logger.LogWarning("Continuing in production despite migration failures");
                 }
                 else

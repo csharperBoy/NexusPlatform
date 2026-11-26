@@ -30,7 +30,7 @@ public partial class IndicatorValue : BaseEntity, IAuditableEntity,ISoftRemovabl
 
     public IndicatorValueType Type  { get; set; }
 
-    public string ShiftTitle { get; set; }
+    public string LkpShift { get; set; }
 
     public DateTime DateTime { get; set; }
 

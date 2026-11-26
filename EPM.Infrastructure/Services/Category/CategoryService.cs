@@ -2,16 +2,11 @@
 using Core.Domain.Common;
 using Core.Domain.Common.EntityProperties;
 using Core.Shared.DTOs;
-using Core.Shared.DTOs.Authorization;
-using Core.Shared.Results;
-using DocumentFormat.OpenXml.Spreadsheet;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Category;
 using EPM.Application.DTOs.Category;
-using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using EPM.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using Trader.Application.Specifications.CurrencyRates;
@@ -39,7 +34,7 @@ namespace EPM.Infrastructure.Services.Category
             await _uow.SaveChangesAsync();
         }
 
-        public async Task<Guid> CreateAsync(string code, string title, CategoryType type, Guid? parentId, byte? orderNum, string? description)
+        public async Task<Guid> CreateAsync(string code, string title, CategoryType? type, Guid? parentId, byte? orderNum, string? description)
         {            
 
             var category = new CategoryEntity
@@ -67,7 +62,7 @@ namespace EPM.Infrastructure.Services.Category
             _logger.LogDebug("Logically deleted category {CategoryId}", id);
         }
 
-        public async Task<Guid> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<byte?> orderNum, Optional<string?> description)
+        public async Task<bool> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<byte?> orderNum, Optional<string?> description)
         {
             var category = await _uow.Categories.GetByIdAsync(id);
             if (category is null || category.IsRemove)
@@ -82,7 +77,7 @@ namespace EPM.Infrastructure.Services.Category
                 _logger.LogDebug("Updated category {CategoryId}", id);
             }
 
-            return category.Id;
+            return hasChanges;
         }
 
         #endregion
