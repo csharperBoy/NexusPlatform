@@ -10,6 +10,7 @@ import { useActiveModules } from "@/core/context/ModuleContext";
 import { hrPanelRoutes } from "@/modules/HR";
 import { ContactPanelRoutes } from "@/modules/Contact";
 import { MenuProvider } from "@/core/context/MenuContext";
+import { EpmPanelRoutes } from "@/modules/EPM/routes";
 
 export default function App() {
   
@@ -57,6 +58,8 @@ export default function App() {
 
         /* مسیرهای خصوصی hr */
         ...(activeModules.has("Contact") ? ContactPanelRoutes : []),
+        
+        ...(activeModules.has("Epm") ? EpmPanelRoutes : []),
         
      
       ],

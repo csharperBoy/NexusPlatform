@@ -29,23 +29,35 @@ public class EpmUnitOfWork : EfUnitOfWork<EpmDbContext>, IEpmUnitOfWork<EpmDbCon
         ILogger<EfUnitOfWork<EpmDbContext>> logger)
         : base(dbContext, outboxService, logger)
     {
-        
+        Categories = categories;
+        Indicators = indicators;
+        IndicatorCategories = indicatorCategories;
+        IndicatorValues = indicatorValues;
+        ClaimUserOnIndicators = claimUserOnIndicators;
+        MapItems = mapItems;
+
+        CategorySpecs = categorySpecs;
+        IndicatorSpecs = indicatorSpecs;
+        IndicatorCategorySpecs = indicatorCategorySpecs;
+        IndicatorValueSpecs = indicatorValueSpecs;
+        ClaimUserOnIndicatorSpecs = claimUserOnIndicatorSpecs;
+        MapItemSpecs = mapItemSpecs;
     }
-  public  IRepository<EpmDbContext, Category, Guid> Categories{get;}
-  public  IRepository<EpmDbContext, Indicator, Guid> Indicators{get;}
-  public  IRepository<EpmDbContext, IndicatorCategory, Guid> IndicatorCategories{get;}
-  public  IRepository<EpmDbContext, IndicatorValue, Guid> IndicatorValues{get;}
-  public  IRepository<EpmDbContext, ClaimUserOnIndicator, Guid> ClaimUserOnIndicators{get;}
-  public IRepository<EpmDbContext, MapItem, Guid> MapItems { get; }
+    public IRepository<EpmDbContext, Category, Guid> Categories { get; }
+    public IRepository<EpmDbContext, Indicator, Guid> Indicators { get; }
+    public IRepository<EpmDbContext, IndicatorCategory, Guid> IndicatorCategories { get; }
+    public IRepository<EpmDbContext, IndicatorValue, Guid> IndicatorValues { get; }
+    public IRepository<EpmDbContext, ClaimUserOnIndicator, Guid> ClaimUserOnIndicators { get; }
+    public IRepository<EpmDbContext, MapItem, Guid> MapItems { get; }
 
 
 
-  public      ISpecificationRepository<Category, Guid> CategorySpecs{get;}
-  public      ISpecificationRepository<Indicator, Guid> IndicatorSpecs{get;}
-  public      ISpecificationRepository<IndicatorCategory, Guid> IndicatorCategorySpecs{get;}
-  public      ISpecificationRepository<IndicatorValue, Guid> IndicatorValueSpecs{get;}
-  public      ISpecificationRepository<ClaimUserOnIndicator, Guid> ClaimUserOnIndicatorSpecs{get;}
-  public ISpecificationRepository<MapItem, Guid> MapItemSpecs { get; }
+    public ISpecificationRepository<Category, Guid> CategorySpecs { get; }
+    public ISpecificationRepository<Indicator, Guid> IndicatorSpecs { get; }
+    public ISpecificationRepository<IndicatorCategory, Guid> IndicatorCategorySpecs { get; }
+    public ISpecificationRepository<IndicatorValue, Guid> IndicatorValueSpecs { get; }
+    public ISpecificationRepository<ClaimUserOnIndicator, Guid> ClaimUserOnIndicatorSpecs { get; }
+    public ISpecificationRepository<MapItem, Guid> MapItemSpecs { get; }
 
 
 }

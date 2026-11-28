@@ -7,13 +7,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace EPM.Presentation.Controllers
 {
     [ApiController]
-    [Route("api/Trader/[controller]")]
+    [Route("api/Epm/[controller]")]
     public class CategoryController : BaseController
     {
         /* ═══════════ Queries ═══════════ */
 
         [HttpGet("GetList")]
-        [AuthorizeResource("trader.account", "View")]
+        [AuthorizeResource("epm.category", "View")]
         public async Task<IActionResult> GetList([FromQuery] GetCategoryListQuery? request = null)
         {
             var result = await Mediator.Send(request ?? new GetCategoryListQuery());
@@ -21,7 +21,7 @@ namespace EPM.Presentation.Controllers
         }
 
         [HttpGet("GetSelectionList")]
-        [AuthorizeResource("trader.account", "View")]
+        [AuthorizeResource("epm.category", "View")]
         public async Task<IActionResult> GetSelectionList([FromQuery] GetCategoriesSelectionListQuery? request = null)
         {
             var result = await Mediator.Send(request ?? new GetCategoriesSelectionListQuery());
@@ -31,14 +31,14 @@ namespace EPM.Presentation.Controllers
         /* ═══════════ Commands ═══════════ */
 
         [HttpPost("Create")]
-        [AuthorizeResource("trader.account", "Create")]
+        [AuthorizeResource("epm.category", "Create")]
         public async Task<IActionResult> CreateCategory([FromBody] CreateCategoryCommand command)
         {
             var result = await Mediator.Send(command);
             return HandleResult(result);
         }
-        [HttpPost("BatchCreate")]
-        [AuthorizeResource("trader.account", "Create")]
+        [HttpPost("Batch")]
+        [AuthorizeResource("epm.category", "Create")]
         public async Task<IActionResult> BatchCreateCategories([FromBody] BatchCreateCategoryCommand command)
         {
             var result = await Mediator.Send(command);
@@ -46,24 +46,23 @@ namespace EPM.Presentation.Controllers
         }
 
         [HttpPut("{id:guid}")]
-        [AuthorizeResource("trader.account", "Edit")]
+        [AuthorizeResource("epm.category", "Edit")]
         public async Task<IActionResult> UpdateCategory(Guid id, [FromBody] UpdateCategoryCommand command)
         {
             var updatedCommand = command with { Id = id };
             var result = await Mediator.Send(updatedCommand);
             return HandleResult(result);
         }
-        [HttpPut("BatchUpdate")]
-        [HttpPut("{id:guid}")]
-        [AuthorizeResource("trader.account", "Edit")]
+        [HttpPut("Batch")]
+        [AuthorizeResource("epm.category", "Edit")]
         public async Task<IActionResult> BatchUpdateCategory( [FromBody] BatchUpdateCategoryCommand command)
         {
             var result = await Mediator.Send(command);
             return HandleBatchResult(result);
         }
 
-        [HttpDelete("{id:guid}")]
-        [AuthorizeResource("trader.account", "Delete")]
+        [HttpPost("delete/{id:guid}")]
+        [AuthorizeResource("epm.category", "Delete")]
         public async Task<IActionResult> Delete(Guid id, [FromBody] DeleteCategoryCommand command)
         {
 
@@ -72,8 +71,8 @@ namespace EPM.Presentation.Controllers
             return HandleResult(result);
         }
 
-        [HttpDelete("BatchDelete")]
-        [AuthorizeResource("trader.account", "Delete")]
+        [HttpPost("delete/Batch")]
+        [AuthorizeResource("epm.category", "Delete")]
         public async Task<IActionResult> BatchDeleteCategories([FromBody] BatchDeleteCategoryCommand command)
         {
             var result = await Mediator.Send(command);

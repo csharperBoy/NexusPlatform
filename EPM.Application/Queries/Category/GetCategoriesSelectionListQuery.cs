@@ -7,7 +7,7 @@ using EPM.Domain.Entities;
 using EPM.Application.DTOs.Category;
 namespace EPM.Application.Queries.Category
 {
-    public record GetCategoriesSelectionListQuery(string? Search = null)
+    public record GetCategoriesSelectionListQuery(string? searchText = null)
         : IRequest<Result<IList<TreeSelectionListDto>>>;
 
     public class GetCategorysSelectionListQueryHandler
@@ -30,7 +30,7 @@ namespace EPM.Application.Queries.Category
         {
             try
             {
-                IReadOnlyList<TreeSelectionListDto> entities = await _service.GetSelectionListAsync(request.Search);
+                IReadOnlyList<TreeSelectionListDto> entities = await _service.GetSelectionListAsync(request.searchText);
 
 
                 return Result<IList<TreeSelectionListDto>>.Ok(entities.ToList());

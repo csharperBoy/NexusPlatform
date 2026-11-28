@@ -789,167 +789,251 @@ const handleAddChild = useCallback(
     [deleteTarget, getItemId, api, apiOptions, fetchData]
   );
 
-  // ─── excel import ───
-  const handleExcelImport = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (evt) => {
-        try {
-          const wb = XLSX.read(evt.target?.result, { type: "array" });
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws);
-          if (!rows?.length) {
-            alert("فایل خالی است.");
-            return;
+ // ─── excel import ───
+const handleExcelImport = useCallback(
+  (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const wb = XLSX.read(evt.target?.result, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws);
+        if (!rows?.length) {
+          alert("فایل خالی است.");
+          return;
+        }
+        if (!excelMatchKey) {
+          alert("برای ایمپورت اکسل، excelMatchKey باید تنظیم شود.");
+          return;
+        }
+
+        // ─── header lookup با trim + lower ───
+        const findHeaderKey = (
+          row: Record<string, any>,
+          col: TreeColumnDef<T>
+        ): string | undefined => {
+          const headers = [
+            col.label.toLowerCase(),
+            ...(col.excelHeaders || []).map((h) => h.toLowerCase()),
+            String(col.key).toLowerCase(),
+          ];
+          return Object.keys(row).find((k) =>
+            headers.includes(k.trim().toLowerCase())
+          );
+        };
+
+        const findId = (list: SelectionListDto[], raw: string) => {
+          const t = String(raw).trim().toLowerCase();
+          const found = list.find(
+            (o) =>
+              o.value.toLowerCase() === t ||
+              o.display?.toLowerCase() === t ||
+              o.label?.toLowerCase() === t
+          );
+          return found ? found.value : null;
+        };
+
+        // ─── snapshot از آیتم‌های فعلی (بدون دست‌زدن به state تا آخر) ───
+        const snapshot = items.map((p) => ({ ...p }));
+        const byMatchKey = new Map<string, number>();
+        snapshot.forEach((p, idx) => {
+          const v = (p as any)[excelMatchKey];
+          if (v != null && String(v).trim() !== "") {
+            byMatchKey.set(String(v).trim(), idx);
           }
+        });
 
-          let updated = 0;
-          setItems((prev) => {
-            const next = prev.map((p) => ({ ...p }));
-            const byMatchKey = new Map<string, number>();
-            if (excelMatchKey) {
-              next.forEach((p, idx) => {
-                const v = (p as any)[excelMatchKey];
-                if (v != null) byMatchKey.set(String(v).trim(), idx);
-              });
-            }
+        const addedIds: string[] = [];
+        let updated = 0;
+        let skipped = 0;
 
-            const findId = (list: SelectionListDto[], raw: string) => {
-              const t = String(raw).trim();
-              const found = list.find(
-                (o) =>
-                  o.value.toLowerCase() === t.toLowerCase() ||
-                  o.display?.toLowerCase() === t.toLowerCase() ||
-                  o.label?.toLowerCase() === t.toLowerCase()
-              );
-              return found ? found.value : null;
+        rows.forEach((row) => {
+          const mkCol = columns.find(
+            (c) => String(c.key) === String(excelMatchKey)
+          );
+          if (!mkCol) return;
+          const mkKey = findHeaderKey(row, mkCol);
+          if (!mkKey) { skipped++; return; }
+          const matchVal = String(row[mkKey]).trim();
+          if (!matchVal) { skipped++; return; }
+
+          const idx = byMatchKey.get(matchVal);
+
+          // ── ۱) ردیف جدید → ایجاد رکورد (ریشه) ──
+          if (idx == null) {
+            const tempId = `temp-excel-${Date.now()}-${Math.random()
+              .toString(36)
+              .slice(2, 9)}`;
+            const draft: Record<string, any> = {
+              id: tempId,
+              parentId: null,
             };
 
-            rows.forEach((row) => {
-              if (!excelMatchKey) return;
-              const mkKey = Object.keys(row).find((k) => {
-                const kk = k.trim().toLowerCase();
-                const col = columns.find(
-                  (c) => String(c.key) === String(excelMatchKey)
-                );
-                const labels = [
-                  col?.label?.toLowerCase(),
-                  ...(col?.excelHeaders || []).map((h) => h.toLowerCase()),
-                  String(excelMatchKey).toLowerCase(),
-                ].filter(Boolean);
-                return labels.includes(kk);
-              });
-              if (!mkKey) return;
-              const matchVal = String(row[mkKey]).trim();
-              const idx = byMatchKey.get(matchVal);
-              if (idx == null) return;
+            columns.forEach((col) => {
+              if (col.editable === false) return;
+              const key = findHeaderKey(row, col);
+              if (!key) return;
+              const raw = row[key];
+              if (raw == null || raw === "") return;
 
-              let changed = false;
-              columns.forEach((col) => {
-                if (String(col.key) === String(excelMatchKey)) return;
-                if (col.editable === false) return;
-
-                const headers = [
-                  col.label.toLowerCase(),
-                  ...(col.excelHeaders || []).map((h) => h.toLowerCase()),
-                  String(col.key).toLowerCase(),
-                ];
-                const key = Object.keys(row).find((k) =>
-                  headers.includes(k.trim().toLowerCase())
-                );
-                if (!key) return;
-                const raw = row[key];
-                if (raw == null) return;
-
-                const target = next[idx] as any;
-                const isMulti = col.type === "multi-select";
-                const isSelect = col.type === "select" || isMulti;
-
-                // ← NEW: first staticOptions, then selectionLists
-                const selectList = col.staticOptions
+              if (col.type === "multi-select" || col.type === "taginput") {
+                const sep = col.excelSeparator || /[،,;؛]/;
+                const parts = String(raw)
+                  .split(sep)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (col.type === "taginput") {
+                  draft[col.key as string] = parts;
+                } else {
+                  const list = col.staticOptions
+                    ? col.staticOptions
+                    : col.selectionKey
+                      ? selectionLists[col.selectionKey] || []
+                      : [];
+                  draft[col.key as string] = parts
+                    .map((p) => findId(list, p))
+                    .filter(Boolean);
+                }
+              } else if (col.type === "select") {
+                const list = col.staticOptions
                   ? col.staticOptions
                   : col.selectionKey
                     ? selectionLists[col.selectionKey] || []
                     : [];
-
-                const sep = col.excelSeparator || /[،,;؛]/;
-                if (isSelect && selectList.length) {
-                  const list = selectList;
-
-                  if (isMulti) {
-                    const parts = String(raw)
-                      .split(sep)
-                      .map((s) => s.trim())
-                      .filter(Boolean);
-                    const ids = parts
-                      .map((p) => findId(list, p))
-                      .filter(Boolean) as string[];
-                    if (ids.length) {
-                      const cur = Array.isArray(target[col.key])
-                        ? target[col.key]
-                        : [];
-                      const curIds = cur
-                        .map((x: any) => String(x.id ?? x))
-                        .sort();
-                      if (JSON.stringify(curIds) !== JSON.stringify(ids.sort())) {
-                        target[col.key] = ids.map((id) => ({
-                          id,
-                          title:
-                            list.find((o) => o.value === id)?.display ||
-                            list.find((o) => o.value === id)?.label ||
-                            id,
-                        }));
-                        changed = true;
-                      }
-                    }
-                  } else {
-                    const id = findId(list, String(raw));
-                    if (id && target[col.key] !== id) {
-                      target[col.key] = id;
-                      changed = true;
-                    }
-                  }
-                } else if (col.type === "taginput") {
-                  const arr = String(raw)
-                    .split(sep)
-                    .map((s) => s.trim())
-                    .filter(Boolean);
-                  const current = Array.isArray(target[col.key])
-                    ? target[col.key]
-                    : [];
-                  if (JSON.stringify(current) !== JSON.stringify(arr)) {
-                    target[col.key] = arr;
-                    changed = true;
-                  }
-                } else {
-                  const v =
-                    col.type === "number" ? Number(raw) : String(raw).trim();
-                  if (target[col.key] !== v) {
-                    target[col.key] = v;
-                    changed = true;
-                  }
-                }
-              });
-              if (changed) updated++;
+                const id = findId(list, String(raw));
+                if (id) draft[col.key as string] = id;
+              } else if (col.type === "boolean") {
+                const s = String(raw).toLowerCase();
+                draft[col.key as string] =
+                  s === "true" || s === "1" || s === "بله" || s === "yes";
+              } else if (col.valueType === "number" || col.type === "number") {
+                const n = Number(raw);
+                draft[col.key as string] = Number.isFinite(n) ? n : null;
+              } else {
+                draft[col.key as string] = String(raw).trim();
+              }
             });
 
-            if (updated > 0)
-              setSuccessMessage(`${updated} رکورد از اکسل اعمال شد.`);
-            else alert("رکورد منطبقی یافت نشد یا هیچ تغییری اعمال نشد.");
+            if (getCreateDefaults) Object.assign(draft, getCreateDefaults());
+
+            // push به انتهای snapshot → ایندکس‌های قبلی معتبر می‌مانند
+            const newIndex = snapshot.length;
+            snapshot.push(draft as any);
+            byMatchKey.set(matchVal, newIndex);
+            addedIds.push(tempId);
+            return;
+          }
+
+          // ── ۲) ردیف موجود → به‌روزرسانی ──
+          const target = snapshot[idx] as any;
+          let changed = false;
+
+          columns.forEach((col) => {
+            if (String(col.key) === String(excelMatchKey)) return;
+            if (col.editable === false) return;
+            const key = findHeaderKey(row, col);
+            if (!key) return;
+            const raw = row[key];
+            if (raw == null) return;
+
+            const isMulti = col.type === "multi-select";
+            const isSelect = col.type === "select" || isMulti;
+            const selectList = col.staticOptions
+              ? col.staticOptions
+              : col.selectionKey
+                ? selectionLists[col.selectionKey] || []
+                : [];
+            const sep = col.excelSeparator || /[،,;؛]/;
+
+            if (isSelect && selectList.length) {
+              if (isMulti) {
+                const parts = String(raw)
+                  .split(sep)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                const ids = parts
+                  .map((p) => findId(selectList, p))
+                  .filter(Boolean) as string[];
+                const cur = Array.isArray(target[col.key])
+                  ? target[col.key]
+                  : [];
+                const curIds = cur.map((x: any) => String(x.id ?? x)).sort();
+                if (JSON.stringify(curIds) !== JSON.stringify(ids.sort())) {
+                  target[col.key] = ids.map((id) => ({
+                    id,
+                    title:
+                      selectList.find((o) => o.value === id)?.display ||
+                      selectList.find((o) => o.value === id)?.label ||
+                      id,
+                  }));
+                  changed = true;
+                }
+              } else {
+                const id = findId(selectList, String(raw));
+                if (id && target[col.key] !== id) {
+                  target[col.key] = id;
+                  changed = true;
+                }
+              }
+            } else if (col.type === "taginput") {
+              const arr = String(raw)
+                .split(sep)
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const cur = Array.isArray(target[col.key])
+                ? target[col.key]
+                : [];
+              if (JSON.stringify(cur) !== JSON.stringify(arr)) {
+                target[col.key] = arr;
+                changed = true;
+              }
+            } else {
+              const v =
+                col.type === "number" ? Number(raw) : String(raw).trim();
+              if (target[col.key] !== v) {
+                target[col.key] = v;
+                changed = true;
+              }
+            }
+          });
+
+          if (changed) updated++;
+        });
+
+        // ─── Commit (خارج از updater، بدون side effect) ───
+        if (addedIds.length === 0 && updated === 0) {
+          alert(
+            skipped > 0
+              ? `هیچ ردیف معتبری پیدا نشد (${skipped} ردیف بدون ${String(excelMatchKey)} یا تکراری).`
+              : "رکورد منطبقی یافت نشد یا هیچ تغییری اعمال نشد."
+          );
+          return;
+        }
+
+        setItems(snapshot);
+        if (addedIds.length > 0) {
+          setNewItemIds((prev) => {
+            const next = new Set(prev);
+            addedIds.forEach((id) => next.add(id));
             return next;
           });
-        } catch (err: any) {
-          setError("خطا در پردازش اکسل: " + (err?.message || ""));
-        } finally {
-          e.target.value = "";
         }
-      };
-      reader.readAsArrayBuffer(file);
-    },
-    [columns, excelMatchKey, selectionLists]
-  );
+        setSuccessMessage(
+          `${addedIds.length} رکورد جدید و ${updated} رکورد به‌روزرسانی از اکسل اعمال شد. (ذخیره نشده — روی «ذخیره تغییرات» بزنید)`
+        );
+        setTimeout(() => setSuccessMessage(null), 6000);
+      } catch (err: any) {
+        setError("خطا در پردازش اکسل: " + (err?.message || ""));
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  },
+  [columns, excelMatchKey, selectionLists, items, getCreateDefaults]
+);
 
   return {
     items,

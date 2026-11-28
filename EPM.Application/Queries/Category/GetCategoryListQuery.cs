@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace EPM.Application.Queries.Category
 {
-    public record GetCategoryListQuery(string? Search = null,
+    public record GetCategoryListQuery(string? searchText = null,
         int? take = null, int? skip = null
         )
         : IRequest<Result<IReadOnlyList<CategoryDto>>>;
@@ -34,7 +34,7 @@ namespace EPM.Application.Queries.Category
             {
                 _logger.LogDebug("Getting Trader Category List");
 
-                IReadOnlyList<CategoryDto> entities = await _service.GetListAsync(request.Search, request.take, request.skip);
+                IReadOnlyList<CategoryDto> entities = await _service.GetListAsync(request.searchText, request.take, request.skip);
                 return Result<IReadOnlyList<CategoryDto>>.Ok(entities);
             }
             catch (Exception ex)

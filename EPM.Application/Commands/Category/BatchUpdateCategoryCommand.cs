@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 
 namespace EPM.Application.Commands.Category
 {
-    public record BatchUpdateCategoryCommand(List<UpdateCategoryCommand> Categories)
+    public record BatchUpdateCategoryCommand(List<UpdateCategoryCommand> Commands)
        : IRequest<BatchResult>;
 
 
@@ -38,7 +38,7 @@ namespace EPM.Application.Commands.Category
 
             try
             {
-                foreach (var command in request.Categories)
+                foreach (var command in request.Commands)
                 {
                     try
                     {

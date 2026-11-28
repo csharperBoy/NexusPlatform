@@ -1,4 +1,5 @@
 ﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions.Events;
 using Core.Infrastructure.Repositories;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Category;
@@ -74,6 +75,10 @@ EfSpecificationRepository<EpmDbContext, IndicatorValue, Guid>>();
 
             services.AddHostedService<ModuleInitializer>();
 
+            // 📌 رجیستر OutboxProcessor برای پردازش رویدادهای دامنه
+            var registration = services.BuildServiceProvider()
+                                       .GetRequiredService<IOutboxProcessorRegistration>();
+            registration.AddOutboxProcessor<EpmDbContext>(services);
 
             return services;
         }

@@ -5,6 +5,8 @@ using Core.Shared.DTOs;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Category;
 using EPM.Application.DTOs.Category;
+using EPM.Application.Events.Category;
+using EPM.Application.Helper;
 using EPM.Domain.Enums;
 using EPM.Infrastructure.Data;
 using Microsoft.Extensions.Logging;
@@ -20,7 +22,6 @@ namespace EPM.Infrastructure.Services.Category
         private readonly ICachePublicService _cache;
         private readonly ILogger<CategoryService> _logger;
 
-        private static string baseCacheKey => "epm:category";
         public CategoryService(IEpmUnitOfWork<EpmDbContext> uow, ICachePublicService cache, ILogger<CategoryService> logger)
         {
             _uow = uow;
@@ -35,7 +36,7 @@ namespace EPM.Infrastructure.Services.Category
         }
 
         public async Task<Guid> CreateAsync(string code, string title, CategoryType? type, Guid? parentId, byte? orderNum, string? description)
-        {            
+        {
 
             var category = new CategoryEntity
             (
@@ -44,10 +45,11 @@ namespace EPM.Infrastructure.Services.Category
                 _Type: type,
                 _OrderNum: orderNum,
                 _Description: description,
-                _ParentId: parentId                
+                _ParentId: parentId
             );
             await _uow.Categories.AddAsync(category);
             _logger.LogDebug("Created category {CategoryId}", category.Id);
+            category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
             return category.Id;
         }
 
@@ -60,6 +62,7 @@ namespace EPM.Infrastructure.Services.Category
             await category.SoftRemove();
             await _uow.Categories.UpdateAsync(category);
             _logger.LogDebug("Logically deleted category {CategoryId}", id);
+            category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
         }
 
         public async Task<bool> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<byte?> orderNum, Optional<string?> description)
@@ -75,6 +78,7 @@ namespace EPM.Infrastructure.Services.Category
                 category.Touch();
                 await _uow.Categories.UpdateAsync(category);
                 _logger.LogDebug("Updated category {CategoryId}", id);
+                category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
             }
 
             return hasChanges;
@@ -106,7 +110,7 @@ namespace EPM.Infrastructure.Services.Category
 
             // 4. ساخت کلید نهایی با ترکیب یک پیشوند ثابت و پارامترهای سریالایزشده
             // استفاده از پیشوند (مثل "Category:List") برای جلوگیری از تداخل با کلیدهای دیگر
-            var cacheKey = $"{baseCacheKey}:List:{serializedParams}";
+            var cacheKey = $"{EpmCacheKeyHelper.epm_Category_GetList}:{serializedParams}";
 
             // 5. تلاش برای خواندن از کش با کلید جدید و منحصربه‌فرد
             var cached = await _cache.GetAsync<IReadOnlyList<CategoryDto>>(cacheKey);
@@ -121,7 +125,7 @@ namespace EPM.Infrastructure.Services.Category
 
             // 6. در صورت عدم وجود در کش، کوئری به دیتابیس اجرا می‌شود
             var query = await _uow.CategorySpecs.ListBySpecAsync(new CategorySearchSpec(search, take, skip));
-
+            
             var categories = query
                 .Select(category => new CategoryDto
                 {
@@ -148,12 +152,13 @@ namespace EPM.Infrastructure.Services.Category
         {
 
             #region cache search
-
-            var cacheKeyPayload = new { search };
+            int? take = null;
+            int? skip = null;
+            var cacheKeyPayload = new { search, take, skip };
 
             var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
 
-            var cacheKey = $"{baseCacheKey}:SelectList:{serializedParams}";
+            var cacheKey = $"{EpmCacheKeyHelper.epm_Category_GetList}:{serializedParams}";
 
             var cached = await _cache.GetAsync<IReadOnlyList<TreeSelectionListDto>>(cacheKey);
             if (cached != null)
