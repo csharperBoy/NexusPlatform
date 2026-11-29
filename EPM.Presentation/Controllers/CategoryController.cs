@@ -1,9 +1,12 @@
-﻿using Core.Presentation.Controllers;
+﻿using System;
+using System.Threading.Tasks;
+using Core.Presentation.Controllers;
 using Core.Presentation.Filters;
 using EPM.Application.Commands.Category;
 using EPM.Application.Queries.Category;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+
 namespace EPM.Presentation.Controllers
 {
     [ApiController]
@@ -37,6 +40,7 @@ namespace EPM.Presentation.Controllers
             var result = await Mediator.Send(command);
             return HandleResult(result);
         }
+
         [HttpPost("Batch")]
         [AuthorizeResource("epm.category", "Create")]
         public async Task<IActionResult> BatchCreateCategories([FromBody] BatchCreateCategoryCommand command)
@@ -48,7 +52,7 @@ namespace EPM.Presentation.Controllers
         [HttpPut("{id:guid}")]
         [AuthorizeResource("epm.category", "Edit")]
         public async Task<IActionResult> UpdateCategory(Guid id, [FromBody] UpdateCategoryCommand command)
-        {       
+        {
             var updatedCommand = command with { Id = id };
             var result = await Mediator.Send(updatedCommand);
             return HandleResult(result);
@@ -56,7 +60,7 @@ namespace EPM.Presentation.Controllers
 
         [HttpPut("Batch")]
         [AuthorizeResource("epm.category", "Edit")]
-        public async Task<IActionResult> BatchUpdateCategory( [FromBody] BatchUpdateCategoryCommand command)
+        public async Task<IActionResult> BatchUpdateCategory([FromBody] BatchUpdateCategoryCommand command)
         {
             var result = await Mediator.Send(command);
             return HandleBatchResult(result);
@@ -66,7 +70,6 @@ namespace EPM.Presentation.Controllers
         [AuthorizeResource("epm.category", "Delete")]
         public async Task<IActionResult> Delete(Guid id, [FromBody] DeleteCategoryCommand command)
         {
-
             var deletedCommand = command with { Id = id };
             var result = await Mediator.Send(deletedCommand);
             return HandleResult(result);
@@ -80,4 +83,4 @@ namespace EPM.Presentation.Controllers
             return HandleBatchResult(result);
         }
     }
-}   
+}

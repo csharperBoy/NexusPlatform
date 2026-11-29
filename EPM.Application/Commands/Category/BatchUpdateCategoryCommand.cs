@@ -1,88 +1,111 @@
 ﻿using Core.Application.Helper;
-using Core.Domain.Common;
-using Core.Shared.Enums.HR;
 using Core.Shared.Results;
 using EPM.Application.Abstractions.Category;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace EPM.Application.Commands.Category
 {
     public record BatchUpdateCategoryCommand(List<UpdateCategoryCommand> Commands)
-       : IRequest<BatchResult>;
-
+        : IRequest<BatchResult<bool>>;   // ← ItemResults: id → true/false
 
     public class BatchUpdateCategoryCommandHandler
-        : IRequestHandler<BatchUpdateCategoryCommand, BatchResult>
+        : IRequestHandler<BatchUpdateCategoryCommand, BatchResult<bool>>
     {
         private readonly ICategoryCommandService _service;
-        private readonly ILogger<BatchUpdateCategoryCommand> _logger;
+        private readonly ILogger<BatchUpdateCategoryCommandHandler> _logger;
 
-
-        public BatchUpdateCategoryCommandHandler( ICategoryCommandService service, ILogger<BatchUpdateCategoryCommand> logger)
+        public BatchUpdateCategoryCommandHandler(
+            ICategoryCommandService service,
+            ILogger<BatchUpdateCategoryCommandHandler> logger)
         {
-            _logger = logger;
             _service = service;
+            _logger = logger;
         }
 
-        public async Task<BatchResult> Handle(BatchUpdateCategoryCommand request, CancellationToken cancellationToken)
+        public async Task<BatchResult<bool>> Handle(
+            BatchUpdateCategoryCommand request,
+            CancellationToken cancellationToken)
         {
-
             var successMessages = new List<string>();
             var errors = new List<string>();
+            var itemResults = new Dictionary<string, bool>();
+            var itemErrors = new Dictionary<string, string>();
 
             try
             {
                 foreach (var command in request.Commands)
                 {
+                    var idKey = command.Id.ToString();
                     try
                     {
-                        string successMessage = $"{IconInTextHelper.IconUpdate} برای دسته بندی با کد '{command.Code.Value}' ";
-
                         bool hasChange = await _service.UpdateAsync(
-                         command.Id,
-                         command.Code,
-                         command.Title,
-                         command.Type,
-                         command.ParentId,
-                         command.OrderNum,
-                         command.Description
-                         
-                         );
-                        Guid CategoryId = command.Id;
+                            command.Id,
+                            command.Code,
+                            command.Title,
+                            command.Type,
+                            command.ParentId,
+                            command.OrderNum,
+                            command.Description);
+
+                        itemResults[idKey] = true;
+
                         if (hasChange)
                         {
-                            successMessage = $"{successMessage} اطلاعات مربوط با موفقیت بروزرسانی شد.";                        
-                            successMessages.Add(successMessage);
+                            successMessages.Add(
+                                $"{IconInTextHelper.IconUpdate} دسته‌بندی '{command.Code.Value}' با موفقیت بروزرسانی شد.");
                         }
                     }
                     catch (Exception ex)
                     {
-                        errors.Add($"{IconInTextHelper.IconError} بروزرسانی اطلاعات دسته بندی   '{command.Code.Value}' با خطا مواجه شد!!!: {ex.Message}");
+                        itemResults[idKey] = false;
+                        itemErrors[idKey] = ex.Message;
+                        errors.Add(
+                            $"{IconInTextHelper.IconError} بروزرسانی دسته‌بندی '{command.Code.Value}' ناموفق بود: {ex.Message}");
                     }
                 }
 
                 await _service.SaveAsync();
 
                 _logger.LogInformation(
-               "Batch update completed. SuccessCount: {SuccessCount}, ErrorCount: {ErrorCount}",
-               successMessages.Count, errors.Count);
+                    "Batch update completed. Success: {SuccessCount}, Errors: {ErrorCount}",
+                    successMessages.Count, errors.Count);
 
-                return new BatchResult(
-                           succeeded: true,
-                           successMessages: successMessages,
-                           errors: errors 
-                       );
+                if (errors.Count == 0)
+                {
+                    return new BatchResult<bool>(
+                        Succeeded: true,
+                        SuccessMessages: successMessages,
+                        Status: BatchStatus.AllSucceeded,
+                        ItemResults: itemResults);
+                }
+
+                if (itemResults.Values.All(v => !v))
+                {
+                    return new BatchResult<bool>(
+                        Succeeded: false,
+                        Errors: errors,
+                        Status: BatchStatus.AllFailed,
+                        ItemResults: itemResults,
+                        ItemErrors: itemErrors);
+                }
+
+                return new BatchResult<bool>(
+                    Succeeded: true,
+                    SuccessMessages: successMessages,
+                    Errors: errors,
+                    Status: BatchStatus.PartialSuccess,
+                    ItemResults: itemResults,
+                    ItemErrors: itemErrors);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Critical failure during batch update.");
-                return BatchResult.Fail(ex.Message);
+                return BatchResult<bool>.Fail(ex.Message);
             }
         }
     }

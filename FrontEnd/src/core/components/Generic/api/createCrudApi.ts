@@ -1,0 +1,203 @@
+import getAPI from '@/core/api/axiosClient';
+import type { CrudApiOptions } from './apiOptions';
+import { DEFAULT_CRUD_API_OPTIONS } from './apiOptions';
+import type { DeleteMode, SelectionListDto } from './entities';
+import type {
+  BatchCreateResponse,
+  BatchDeleteResponse,
+  BatchResponse,
+  BatchStatus,
+  BatchUpdateResponse,
+  CreateResponse,
+  CrudApi,
+} from './types';
+
+export interface CrudApiConfig {
+  /** نام ماژول برای axiosClient — مثلاً 'EPM' */
+  moduleName: string;
+  /** مسیر resource — مثلاً 'Category' (بدون /) */
+  resourcePath: string;
+}
+
+const generateTempId = (): string =>
+  `temp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+const isOfflineQueued = (data: any): boolean => data?._isOfflineQueued === true;
+
+/** نرمال‌سازی response بک‌اند به BatchResponse (پشتیبانی camelCase و PascalCase) */
+function normalizeBatchResponse<K extends string, V>(
+  raw: any,
+  offlineQueued = false,
+): BatchResponse<K, V> {
+  const succeeded = raw?.succeeded ?? raw?.Succeeded ?? true;
+  const successMessages: string[] = raw?.successMessages ?? raw?.SuccessMessages ?? [];
+  const errors: string[] = raw?.errors ?? raw?.Errors ?? [];
+  const itemResults: Record<string, V> = raw?.itemResults ?? raw?.ItemResults ?? {};
+  const itemErrors: Record<string, string> = raw?.itemErrors ?? raw?.ItemErrors ?? {};
+
+  const statusRaw: string | undefined = raw?.status ?? raw?.Status;
+  const status: BatchStatus =
+    (statusRaw as BatchStatus | undefined) ??
+    (succeeded
+      ? errors.length > 0 || Object.keys(itemErrors).length > 0
+        ? 'PartialSuccess'
+        : 'AllSucceeded'
+      : 'AllFailed');
+
+  return {
+    succeeded,
+    status,
+    successMessages,
+    errors,
+    itemResults: itemResults as Record<K, V>,
+    itemErrors: itemErrors as Record<K, string>,
+    offlineQueued,
+  };
+}
+
+export function createCrudApi<
+  TDto,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+>(config: CrudApiConfig): CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq> {
+  const { moduleName, resourcePath } = config;
+  const base = `/${resourcePath}`;
+
+  const getApi = () => getAPI(moduleName);
+
+  /** config پایه برای هر request تا axiosClient بتواند offline queue را فعال کند */
+  const baseConfig = (opts?: CrudApiOptions) => ({
+    offlineStrategy: opts?.offlineStrategy ?? DEFAULT_CRUD_API_OPTIONS.offlineStrategy,
+    moduleName,
+  });
+
+  return {
+    getList: async (opts) => {
+      const res = await getApi().get(`${base}/GetList`, baseConfig(opts));
+      // اگر بک‌اند PagedResult برگرداند: { items, totalCount }
+      return (res.data?.items ?? res.data) as TDto[];
+    },
+
+    search: async (req, opts) => {
+      const res = await getApi().get(`${base}/GetList`, {
+        ...baseConfig(opts),
+        params: req,
+      });
+      return (res.data?.items ?? res.data) as TDto[];
+    },
+
+    create: async (cmd, opts): Promise<CreateResponse> => {
+      const clientTempId = (cmd as any)?.clientTempId ?? generateTempId();
+      const enriched = { ...cmd, clientTempId };
+
+      const res = await getApi().post(`${base}/Create`, enriched, baseConfig(opts));
+
+      if (isOfflineQueued(res.data)) {
+        return { id: clientTempId, offlineQueued: true };
+      }
+
+      const id = typeof res.data === 'string' ? res.data : res.data?.id;
+      if (!id) throw new Error('پاسخ Create شناسه معتبر برنگرداند.');
+      return { id: String(id), offlineQueued: false };
+    },
+
+    batchCreate: async (cmds, opts): Promise<BatchCreateResponse> => {
+      const enriched = cmds.map((c) => ({
+        ...c,
+        clientTempId: (c as any)?.clientTempId ?? generateTempId(),
+      }));
+
+      const res = await getApi().post(
+        `${base}/Batch`,
+        { commands: enriched },
+        baseConfig(opts),
+      );
+
+      if (isOfflineQueued(res.data)) {
+        const itemResults: Record<string, string> = {};
+        enriched.forEach((c: any) => {
+          itemResults[c.clientTempId] = c.clientTempId;
+        });
+        return {
+          succeeded: true,
+          status: 'AllSucceeded',
+          successMessages: [],
+          errors: [],
+          itemResults,
+          itemErrors: {},
+          offlineQueued: true,
+        };
+      }
+
+      return normalizeBatchResponse<string, string>(res.data);
+    },
+
+    update: async (id, cmd, opts) => {
+      const res = await getApi().put(`${base}/${id}`, cmd, baseConfig(opts));
+      if (isOfflineQueued(res.data)) return true;
+      return res.data === true || res.status === 200;
+    },
+
+    batchUpdate: async (cmds, opts): Promise<BatchUpdateResponse> => {
+      const res = await getApi().put(
+        `${base}/Batch`,
+        { commands: cmds },
+        baseConfig(opts),
+      );
+
+      if (isOfflineQueued(res.data)) {
+        return {
+          succeeded: true,
+          status: 'AllSucceeded',
+          successMessages: [],
+          errors: [],
+          itemResults: {},
+          itemErrors: {},
+          offlineQueued: true,
+        };
+      }
+
+      return normalizeBatchResponse<string, boolean>(res.data);
+    },
+
+    delete: async (id, mode, opts) => {
+      const res = await getApi().post(
+        `${base}/delete/${id}`,
+        { id, mode: mode ?? 'restrict' },
+        baseConfig(opts),
+      );
+      if (isOfflineQueued(res.data)) return true;
+      return res.data === true || res.status === 200;
+    },
+
+    batchDelete: async (ids, mode, opts): Promise<BatchDeleteResponse> => {
+      const commands = ids.map((id) => ({ id, mode: mode ?? 'restrict' }));
+
+      const res = await getApi().post(
+        `${base}/delete/Batch`,
+        { commands },
+        baseConfig(opts),
+      );
+
+      if (isOfflineQueued(res.data)) {
+        return {
+          succeeded: true,
+          status: 'AllSucceeded',
+          successMessages: [],
+          errors: [],
+          itemResults: {},
+          itemErrors: {},
+          offlineQueued: true,
+        };
+      }
+
+      return normalizeBatchResponse<string, boolean>(res.data);
+    },
+
+    getSelectionList: async (opts): Promise<SelectionListDto[]> => {
+      const res = await getApi().get(`${base}/GetSelectionList`, baseConfig(opts));
+      return (res.data ?? []) as SelectionListDto[];
+    },
+  };
+}

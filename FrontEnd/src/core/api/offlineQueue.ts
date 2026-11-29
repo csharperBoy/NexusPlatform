@@ -13,6 +13,38 @@ export interface QueuedMutation {
 
 const QUEUE_STORAGE_KEY = "offline_mutation_queue";
 
+/** resolve کردن tempId ها در payload با استفاده از map */
+function resolveTempIdsInPayload(data: any, map: Map<string, string>): any {
+  if (data == null || typeof data !== 'object') return data;
+  if (Array.isArray(data)) return data.map((d) => resolveTempIdsInPayload(d, map));
+
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (typeof v === 'string' && map.has(v)) {
+      out[k] = map.get(v);
+    } else {
+      out[k] = resolveTempIdsInPayload(v, map);
+    }
+  }
+  return out;
+}
+
+/** استخراج mapping از response پس از ارسال */
+function extractTempIdMapping(requestData: any, responseData: any, map: Map<string, string>) {
+  if (requestData?.clientTempId) {
+    const realId = typeof responseData === 'string' ? responseData : responseData?.id;
+    if (realId) map.set(requestData.clientTempId, String(realId));
+  }
+  // batch create: response = { itemResults: { tempId: realId } }
+  const batchMap = responseData?.itemResults ?? responseData?.ItemResults;
+  if (batchMap && typeof batchMap === 'object') {
+    Object.entries(batchMap).forEach(([k, v]) => {
+      if (typeof v === 'string') map.set(k, v);
+    });
+  }
+}
+
+
 export const offlineQueue = {
   // دریافت صف کامندهای ذخیره شده
   getQueue: async (): Promise<QueuedMutation[]> => {
@@ -35,29 +67,33 @@ export const offlineQueue = {
   },
 
   // اجرای کامندهای معوقه پس از وصل شدن اینترنت
+  
   processQueue: async () => {
     const queue = await offlineQueue.getQueue();
     if (queue.length === 0) return;
 
     console.log(`[Offline Queue] در حال همگام‌سازی ${queue.length} کامند معوقه...`);
+
+    const tempIdMap = new Map<string, string>();
     const remainingQueue: QueuedMutation[] = [];
 
     for (const item of queue) {
       try {
         const api = getAPI(item.moduleName);
-        await api.request({
+        const resolvedData = resolveTempIdsInPayload(item.data, tempIdMap);
+
+        const response = await api.request({
           url: item.url,
           method: item.method,
-          data: item.data,
+          data: resolvedData,
           withCredentials: true,
         });
+
+        extractTempIdMapping(item.data, response.data, tempIdMap);
         console.log(`[Offline Queue] کامند با موفقیت ارسال شد: ${item.url}`);
       } catch (error) {
         console.error(`[Offline Queue] خطا در ارسال کامند معوقه: ${item.url}`, error);
-        // اگر خطای شبکه بود نگه‌دار، اگر خطای 4xx/5xx سمت سرور بود حذف کن
-        if (!(error as any)?.response) {
-          remainingQueue.push(item);
-        }
+        if (!(error as any)?.response) remainingQueue.push(item);
       }
     }
 

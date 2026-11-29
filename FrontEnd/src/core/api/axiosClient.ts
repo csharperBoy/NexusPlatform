@@ -152,7 +152,13 @@ Object.entries(apiModules).forEach(([moduleName, baseURL]) => {
             moduleName: originalRequest.moduleName || "default",
             url: originalRequest.url,
             method: method as any,
-            data: originalRequest.data ? JSON.parse(originalRequest.data) : undefined,
+           data: (() => {
+                  if (originalRequest.data == null) return undefined;
+                  if (typeof originalRequest.data === 'string') {
+                    try { return JSON.parse(originalRequest.data); } catch { return undefined; }
+                  }
+                  return originalRequest.data;
+                })(),
           });
 
           // بازگرداندن پاسخ موفق فرضی با پرچم مخصوص جهت عدم کرش کامپوننت و اعمال آپدیت لوکال

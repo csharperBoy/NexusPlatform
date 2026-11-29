@@ -1,21 +1,20 @@
 ﻿using Core.Shared.Results;
 using EPM.Application.Abstractions.Category;
-using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using System;
 
 namespace EPM.Application.Commands.Category
 {
-
     public record CreateCategoryCommand(
         string Code,
         string Title,
-        CategoryType?    Type,
-        Guid?   ParentId,
-        int?   OrderNum,
-        string? Description
-
+        CategoryType? Type,
+        Guid? ParentId,
+        int? OrderNum,
+        string? Description,
+        string? ClientTempId = null   // ← جدید: برای mapping در batchCreate و offline
     ) : IRequest<Result<Guid>>;
 
     public class CreateCategoryCommandHandler
@@ -38,9 +37,7 @@ namespace EPM.Application.Commands.Category
         {
             try
             {
-                _logger.LogInformation(
-                    "Creating Category: {Title} ",
-                    request.Title);
+                _logger.LogInformation("Creating Category: {Title}", request.Title);
 
                 Guid id = await _service.CreateAsync(
                     request.Code,
@@ -48,20 +45,17 @@ namespace EPM.Application.Commands.Category
                     request.Type,
                     request.ParentId,
                     request.OrderNum,
-                    request.Description                    
-                    );
+                    request.Description);
 
                 await _service.SaveAsync();
 
-                _logger.LogInformation(
-                    "Category created: {Id} ({Title})", id, request.Title);
+                _logger.LogInformation("Category created: {Id} ({Title})", id, request.Title);
 
                 return Result<Guid>.Ok(id);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex,
-                    "Failed to create Category: {Title}", request.Title);
+                _logger.LogError(ex, "Failed to create Category: {Title}", request.Title);
                 return Result<Guid>.Fail(ex.Message);
             }
         }

@@ -2,10 +2,24 @@
 using EPM.Application.Abstractions.Category;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace EPM.Application.Commands.Category
 {
-    public record DeleteCategoryCommand(Guid Id , string? Title = null /*برای نمایش در لاگ */) : IRequest<Result<bool>>;
+    public enum DeleteMode
+    {
+        Restrict,
+        Cascade,
+        PromoteChildren
+    }
+
+    public record DeleteCategoryCommand(
+        Guid Id,
+        string? Title = null,
+        DeleteMode Mode = DeleteMode.Restrict
+    ) : IRequest<Result<bool>>;
 
     public class DeleteCategoryCommandHandler
         : IRequestHandler<DeleteCategoryCommand, Result<bool>>
@@ -27,21 +41,17 @@ namespace EPM.Application.Commands.Category
         {
             try
             {
-                _logger.LogInformation(
-                    "Deleting Category: {Title}", request.Title);
+                _logger.LogInformation("Deleting Category: {Title}", request.Title);
 
                 await _service.DeleteAsync(request.Id);
                 await _service.SaveAsync();
 
-                _logger.LogInformation(
-                    "Category deleted: {Id}", request.Id);
-
+                _logger.LogInformation("Category deleted: {Id}", request.Id);
                 return Result<bool>.Ok(true);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex,
-                    "Failed to delete Category: {Id} - {Title}", request.Id, request.Title);
+                _logger.LogError(ex, "Failed to delete Category: {Id} - {Title}", request.Id, request.Title);
                 return Result<bool>.Fail(ex.Message);
             }
         }

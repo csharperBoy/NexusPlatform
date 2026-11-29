@@ -37,7 +37,7 @@
      این کلاس پایه‌ی مکانیزم **Operation Result Pattern** در معماری ماژولار است
      و تضمین می‌کند که مدیریت موفقیت/شکست عملیات به صورت استاندارد، خوانا و قابل تست انجام شود.
     */
-    #region For Single Commands
+    #region Single Commands
 
     public record Result(bool Succeeded, string? Error = null)
     {
@@ -52,41 +52,86 @@
     }
 
     #endregion
-    #region For Batch Commands
 
-    public record BatchResult<T>(
-     bool Succeeded,
-     List<string>? SuccessMessages = null,
-     List<string>? Errors = null,
-     T? Data = default)
+    #region Batch Status
+
+    public enum BatchStatus
     {
-        // ساخت یک نتیجهٔ موفق با داده و پیام‌های اختیاری
-        public static BatchResult<T> Ok(T data, List<string>? successMessages = null)
-            => new(true, successMessages ?? new(), null, data);
-
-        // ساخت یک نتیجهٔ ناموفق با لیست خطاها (و دادهٔ اختیاری)
-        public static BatchResult<T> Fail(List<string> errors, T? data = default, List<string>? successMessages = null)
-            => new(false, successMessages, errors, data);
-
-        // متد کمکی برای خطای تکی
-        public static BatchResult<T> Fail(string error, T? data = default)
-            => new(false, null, new List<string> { error }, data);
+        AllSucceeded,
+        PartialSuccess,
+        AllFailed
     }
 
-    // همچنین برای مواقعی که داده‌ای نداریم، می‌توان یک نوع غیرجنریک تعریف کرد:
+    #endregion
+
+    #region Batch Commands
+
+    public record BatchResult<T>(
+        bool Succeeded,
+        List<string>? SuccessMessages = null,
+        List<string>? Errors = null,
+        T? Data = default,
+        BatchStatus? Status = null,
+        Dictionary<string, T>? ItemResults = null,
+        Dictionary<string, string>? ItemErrors = null)
+    {
+        /// <summary>
+        /// اگر Status ست نشده باشد، از Succeeded + وجود خطاها استنباط می‌شود.
+        /// </summary>
+        public BatchStatus EffectiveStatus
+        {
+            get
+            {
+                if (Status.HasValue) return Status.Value;
+                if (!Succeeded) return BatchStatus.AllFailed;
+                var hasErrors = (Errors?.Count > 0) || (ItemErrors?.Count > 0);
+                return hasErrors ? BatchStatus.PartialSuccess : BatchStatus.AllSucceeded;
+            }
+        }
+
+        public static BatchResult<T> Ok(T? data = default, List<string>? successMessages = null)
+            => new(true, successMessages ?? new(), null, data, BatchStatus.AllSucceeded);
+
+        public static BatchResult<T> Partial(
+            List<string>? successMessages,
+            List<string>? errors,
+            Dictionary<string, T>? itemResults = null,
+            Dictionary<string, string>? itemErrors = null)
+            => new(true, successMessages, errors, default, BatchStatus.PartialSuccess, itemResults, itemErrors);
+
+        public static BatchResult<T> Fail(List<string> errors, T? data = default, List<string>? successMessages = null)
+            => new(false, successMessages, errors, data, BatchStatus.AllFailed);
+
+        public static BatchResult<T> Fail(string error, T? data = default)
+            => new(false, null, new List<string> { error }, data, BatchStatus.AllFailed);
+    }
+
     public record BatchResult : BatchResult<object?>
     {
-        public BatchResult(bool succeeded, List<string>? successMessages = null, List<string>? errors = null)
-            : base(succeeded, successMessages, errors, null) { }
+        public BatchResult(
+            bool succeeded,
+            List<string>? successMessages = null,
+            List<string>? errors = null,
+            BatchStatus? status = null,
+            Dictionary<string, object?>? itemResults = null,
+            Dictionary<string, string>? itemErrors = null)
+            : base(succeeded, successMessages, errors, null, status, itemResults, itemErrors) { }
 
         public static BatchResult Ok(List<string>? successMessages = null)
-            => new(true, successMessages);
+            => new(true, successMessages, null, BatchStatus.AllSucceeded);
+
+        public static BatchResult Partial(
+            List<string>? successMessages,
+            List<string>? errors,
+            Dictionary<string, object?>? itemResults = null,
+            Dictionary<string, string>? itemErrors = null)
+            => new(true, successMessages, errors, BatchStatus.PartialSuccess, itemResults, itemErrors);
 
         public static BatchResult Fail(List<string> errors, List<string>? successMessages = null)
-            => new(false, successMessages, errors);
+            => new(false, successMessages, errors, BatchStatus.AllFailed);
 
         public static BatchResult Fail(string error)
-            => new(false, null, new List<string> { error });
+            => new(false, null, new List<string> { error }, BatchStatus.AllFailed);
     }
 
     #endregion
