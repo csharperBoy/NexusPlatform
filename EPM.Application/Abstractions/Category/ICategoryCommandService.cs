@@ -12,8 +12,8 @@ namespace EPM.Application.Abstractions.Category
     {
         
         Task SaveAsync();
-        Task<Guid> CreateAsync(string code, string title, CategoryType? type, Guid? parentId, byte? orderNum, string? description);
+        Task<Guid> CreateAsync(string code, string title, CategoryType? type, Guid? parentId, int? orderNum, string? description);
         Task DeleteAsync(Guid id);
-        Task<bool> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<byte?> orderNum, Optional<string?> description);
+        Task<bool> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<int?> orderNum, Optional<string?> description);
     }
 }

@@ -13,7 +13,7 @@ namespace EPM.Application.Commands.Category
         string Title,
         CategoryType?    Type,
         Guid?   ParentId,
-        byte?   OrderNum,
+        int?   OrderNum,
         string? Description
 
     ) : IRequest<Result<Guid>>;

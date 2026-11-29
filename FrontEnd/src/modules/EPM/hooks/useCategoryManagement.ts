@@ -67,7 +67,7 @@ export function useCategoryManagement() {
 
       getDisplayTitle: (c) => c.title || `دسته‌بندی #${c.id}`,
       excelMatchKey: "code",
-
+      excelParentHeader: "والد",   // عنوان ستونی که در اکسل والد را نگه می‌دارد
       tableFeatures: {
         enableSearch: true,
         enableColumnFilter: true,

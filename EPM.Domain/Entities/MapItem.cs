@@ -4,8 +4,19 @@ using System.Collections.Generic;
 
 namespace EPM.Domain.Entities;
 
-public partial class MapItem : BaseEntity, IAuditableEntity
+public partial class MapItem : BaseEntity, IAuditableEntity , ISoftRemovable
 {
+    #region ISoftRemovable Impelement
+    public bool IsRemove { get; private set; } = false;
+
+    public async Task SetIsRemove(bool value)
+    {
+        IsRemove = value;
+        Touch();
+        await Task.CompletedTask;
+    }
+    #endregion
+
     #region IAuditableEntity Impelement
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // 📌 زمان ایجاد
     public string? CreatedBy { get; set; }                      // 📌 کاربر ایجادکننده
@@ -14,6 +25,7 @@ public partial class MapItem : BaseEntity, IAuditableEntity
 
     public void Touch() => ModifiedAt = DateTime.UtcNow;
     #endregion
+
     public Guid? FkIndicatorId { get; set; }
 
     public Guid? FkCategoryId { get; set; }
@@ -31,10 +43,6 @@ public partial class MapItem : BaseEntity, IAuditableEntity
     public decimal? HighBound { get; set; }
 
     public string? Description { get; set; }
-
-    public string? SystemInfo { get; set; }
-
-    public bool FlgLogicalDelete { get; set; }
 
     public virtual Category? FkCategory { get; set; }
 

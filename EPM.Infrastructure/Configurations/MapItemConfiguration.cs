@@ -21,9 +21,6 @@ namespace EPM.Infrastructure.Configurations
 
             entity.ToTable(tb => tb.HasTrigger("trg_CheckLimitations"));
 
-            entity.Property(e => e.FkCategoryId).HasColumnName("FkCategoryID");
-            entity.Property(e => e.FkIndicatorCategoryId).HasColumnName("FkIndicatorCategoryID");
-            entity.Property(e => e.FkIndicatorId).HasColumnName("FkIndicatorID");
             entity.Property(e => e.HighBound).HasColumnType("decimal(18, 6)");
             entity.Property(e => e.LowBound).HasColumnType("decimal(18, 6)");
             entity.Property(e => e.Weight).HasColumnType("decimal(18, 6)");

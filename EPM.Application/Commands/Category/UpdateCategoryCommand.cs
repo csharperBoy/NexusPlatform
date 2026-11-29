@@ -13,7 +13,7 @@ namespace EPM.Application.Commands.Category
         Optional<string> Title,
         Optional<CategoryType> Type,
         Optional<Guid?> ParentId,
-        Optional<byte?> OrderNum,
+        Optional<int?> OrderNum,
         Optional<string?> Description
     ) : IRequest<Result<bool>>;
 

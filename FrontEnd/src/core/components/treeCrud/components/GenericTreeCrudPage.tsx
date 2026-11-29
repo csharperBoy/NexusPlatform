@@ -396,15 +396,13 @@ export function GenericTreeCrudPage<
                   >
                     {enableDragDrop && (
                       <td className="py-2 px-2 text-center">
-                        {!isNewRow && (
-                          <div
-                            draggable
-                            onDragStart={(e) => crud.handleDragStart(e, rowId)}
-                            className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-700 text-lg inline-block p-1"
-                          >
-                            ☰
-                          </div>
-                        )}
+                        <div
+                          draggable
+                          onDragStart={(e) => crud.handleDragStart(e, rowId)}
+                          className="cursor-grab active:cursor-grabbing text-gray-400 hover:text-gray-700 text-lg inline-block p-1"
+                        >
+                          ☰
+                        </div>
                       </td>
                     )}
 
@@ -435,8 +433,8 @@ export function GenericTreeCrudPage<
                               </span>
                             )}
 
-                            {/* دکمه افزودن فرزند inline */}
-                            {enableInlineAddChild && !isNewRow && (
+                           {/* دکمه افزودن فرزند inline */}
+                            {enableInlineAddChild && (
                               <button
                                 type="button"
                                 title={row.canAddChild ? "افزودن فرزند" : "حداکثر سطح مجاز پر شده است"}
@@ -454,6 +452,7 @@ export function GenericTreeCrudPage<
                                 ＋
                               </button>
                             )}
+
                             {isNewRow && (
                               <button
                                 type="button"

@@ -118,8 +118,8 @@ namespace EPM.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
-                    b.Property<byte?>("OrderNum")
-                        .HasColumnType("tinyint");
+                    b.Property<int?>("OrderNum")
+                        .HasColumnType("int");
 
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uniqueidentifier");
@@ -155,6 +155,10 @@ namespace EPM.Infrastructure.Migrations
                     b.HasIndex("ParentId");
 
                     b.HasIndex(new[] { "Type" }, "IX_Category_Type");
+
+                    b.HasIndex(new[] { "Code", "Type" }, "UNQ_Category_Code_Type")
+                        .IsUnique()
+                        .HasFilter("[Code] IS NOT NULL");
 
                     b.ToTable("Category", "epm");
                 });
@@ -507,22 +511,21 @@ namespace EPM.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid?>("FkCategoryId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("FkCategoryID");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("FkIndicatorCategoryId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("FkIndicatorCategoryID");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("FkIndicatorId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("FkIndicatorID");
-
-                    b.Property<bool>("FlgLogicalDelete")
-                        .HasColumnType("bit");
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("HighBound")
                         .HasColumnType("decimal(18, 6)");
+
+                    b.Property<bool>("IsRemove")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<decimal?>("LowBound")
                         .HasColumnType("decimal(18, 6)");
@@ -533,9 +536,6 @@ namespace EPM.Infrastructure.Migrations
                     b.Property<string>("ModifiedBy")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("SystemInfo")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("Weight")
                         .HasColumnType("decimal(18, 6)");
@@ -557,6 +557,9 @@ namespace EPM.Infrastructure.Migrations
 
                     b.HasIndex("Id")
                         .IsUnique();
+
+                    b.HasIndex("IsRemove")
+                        .HasDatabaseName("IX_MapItem_IsRemove");
 
                     b.HasIndex("ModifiedAt")
                         .HasDatabaseName("IX_MapItem_ModifiedAt");

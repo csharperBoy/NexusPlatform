@@ -31,6 +31,7 @@ export function useGenericTreeCrud<
   mapToCreateCommand,
   transformApiData,
   excelMatchKey,
+  excelParentHeader,
   getDisplayTitle,
   isItemModified,
   sortChildren,
@@ -442,22 +443,69 @@ const handleAddChild = useCallback(
 
   // ─── discard new ───
   const handleDiscardNew = useCallback(
-    (id: string) => {
-      setItems((prev) => prev.filter((it) => getItemId(it) !== id));
-      setNewItemIds((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-      setLastSelectedId((prev) => (prev === id ? null : prev));
-    },
-    [getItemId]
-  );
+  (id: string) => {
+    // ─── ساخت نقشهٔ والد → فرزندان ───
+    const childMap = new Map<string, string[]>();
+    items.forEach((it) => {
+      const pid = getParentId(it);
+      if (!pid) return;
+      if (!childMap.has(pid)) childMap.set(pid, []);
+      childMap.get(pid)!.push(getItemId(it));
+    });
+
+    // ─── BFS: جمع‌آوری همهٔ نوادگان ───
+    const descendants: string[] = [];
+    const queue: string[] = [...(childMap.get(id) || [])];
+    const seen = new Set<string>([id]);
+    while (queue.length) {
+      const cur = queue.shift()!;
+      if (seen.has(cur)) continue;
+      seen.add(cur);
+      descendants.push(cur);
+      queue.push(...(childMap.get(cur) || []));
+    }
+
+    // ─── تصمیم: پیش‌نویس‌ها حذف، ذخیره‌شده‌ها ریشه ───
+    const toRemove = new Set<string>([id]);
+    const toReset: string[] = [];
+    descendants.forEach((d) => {
+      if (newItemIds.has(d)) toRemove.add(d);
+      else toReset.push(d);
+    });
+
+    if (toReset.length > 0) {
+      const ok = window.confirm(
+        `این گره ${toReset.length} فرزند ذخیره‌شده دارد. ` +
+        `با حذف آن، این فرزندان به ریشه منتقل می‌شوند. ادامه می‌دهید؟`
+      );
+      if (!ok) return;
+    }
+
+    const resetSet = new Set(toReset);
+
+    setItems((prev) =>
+      prev
+        .filter((it) => !toRemove.has(getItemId(it)))
+        .map((it) =>
+          resetSet.has(getItemId(it))
+            ? ({ ...it, parentId: null } as T)
+            : it
+        )
+    );
+    setNewItemIds((prev) => {
+      const s = new Set(prev);
+      toRemove.forEach((x) => s.delete(x));
+      return s;
+    });
+    setSelectedIds((prev) => {
+      const s = new Set(prev);
+      toRemove.forEach((x) => s.delete(x));
+      return s;
+    });
+    setLastSelectedId((prev) => (prev && toRemove.has(prev) ? null : prev));
+  },
+  [getItemId, getParentId, items, newItemIds]
+);
 
   // ─── selection ───
   const handleRowClick = useCallback(
@@ -656,82 +704,111 @@ const handleAddChild = useCallback(
 
   // ─── save all ───
   const handleSaveChanges = useCallback(
-    async (options?: ApiOptions) => {
-      if (!hasChanges) return;
-      setSaving(true);
-      setError(null);
-      setSuccessMessage(null);
-      try {
-        const merged = { ...apiOptions, ...options };
+  async (options?: ApiOptions) => {
+    if (!hasChanges) return;
+    setSaving(true);
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      const merged = { ...apiOptions, ...options };
+      let offlineQueued = false;
+      const tempToReal = new Map<string, string>();
+      let createdCount = 0;
+      let updatedCount = 0;
 
-        const updateCmds: TUpdateCmd[] = Array.from(modifiedIds).map((id) => {
-          const item = itemsMap.get(id)!;
-          return mapToUpdateCommand
-            ? mapToUpdateCommand(item)
-            : (item as unknown as TUpdateCmd);
-        });
+      // ═══ فاز ۱: ایجاد رکوردهای جدید به ترتیب توپولوژیک ═══
+      if (newItemIds.size > 0) {
+        const pending = new Set(newItemIds);
 
-        const createCmds: TCreateCmd[] = Array.from(newItemIds).map((id) => {
-          const item = itemsMap.get(id)!;
-          if (mapToCreateCommand) {
-            return mapToCreateCommand(
-              item as unknown as Record<string, any>,
-              getParentId(item)
+        while (pending.size > 0) {
+          let progressed = false;
+
+          for (const id of Array.from(pending)) {
+            const item = itemsMap.get(id);
+            if (!item) { pending.delete(id); continue; }
+
+            const pid = getParentId(item);
+            const parentIsNew = pid != null && newItemIds.has(pid);
+            if (parentIsNew && !tempToReal.has(pid)) continue; // والد هنوز ساخته نشده
+
+            const resolvedParentId = pid
+              ? (tempToReal.get(pid) ?? pid)
+              : null;
+
+            const cmd = mapToCreateCommand
+              ? mapToCreateCommand(item as unknown as Record<string, any>, resolvedParentId)
+              : ({ ...item, parentId: resolvedParentId } as unknown as TCreateCmd);
+
+            const res = await api.create(cmd, merged);
+
+            if (res && (res as any)._isOfflineQueued) {
+              offlineQueued = true;
+              // بدون ID واقعی نمی‌توانیم فرزندان را بسازیم
+            } else if (typeof res === "string") {
+              tempToReal.set(id, res);
+            } else if (res && typeof res === "object" && (res as any).id != null) {
+              tempToReal.set(id, String((res as any).id));
+            } else {
+              throw new Error(
+                `پاسخ ایجاد رکورد (id=${id}) شناسهٔ معتبر برنگرداند — امکان ادامه نیست.`
+              );
+            }
+
+            pending.delete(id);
+            progressed = true;
+          }
+
+          if (!progressed && pending.size > 0) {
+            throw new Error(
+              `امکان ایجاد ${pending.size} رکورد جدید نیست: چرخه در ارتباط والد یا قطعی شبکه.`
             );
           }
-          return item as unknown as TCreateCmd;
+        }
+        createdCount = tempToReal.size;
+      }
+
+      // ═══ فاز ۲: به‌روزرسانی موارد تغییریافته (رزولوشن temp→real) ═══
+      if (modifiedIds.size > 0) {
+        const updateCmds: TUpdateCmd[] = Array.from(modifiedIds).map((id) => {
+          const item = itemsMap.get(id)!;
+          const pid = getParentId(item);
+          const resolvedParentId =
+            pid && tempToReal.has(pid) ? tempToReal.get(pid)! : pid;
+          const patched = { ...item, parentId: resolvedParentId } as T;
+          return mapToUpdateCommand
+            ? mapToUpdateCommand(patched)
+            : (patched as unknown as TUpdateCmd);
         });
 
-        let offlineQueued = false;
-        let createdCount = 0;
-        let updatedCount = 0;
-
-        if (createCmds.length) {
-          const results = await Promise.all(
-            createCmds.map((cmd) => api.create(cmd, merged))
-          );
-          createdCount = results.length;
-          if (results.some((r: any) => r && r._isOfflineQueued))
-            offlineQueued = true;
-        }
-
-        if (updateCmds.length) {
-          const res = await api.batchUpdate(updateCmds, merged);
-          updatedCount = updateCmds.length;
-          if (res && (res as any)._isOfflineQueued) offlineQueued = true;
-        }
-
-        if (offlineQueued) {
-          alert("ارتباط قطع است. تغییرات در صف ذخیره شد.");
-          setInitialItems(JSON.parse(JSON.stringify(items)));
-          setNewItemIds(new Set());
-        } else {
-          setSuccessMessage(
-            `${createdCount} رکورد جدید و ${updatedCount} تغییر با موفقیت ذخیره شد.`
-          );
-          await fetchData();
-          setTimeout(() => setSuccessMessage(null), 4000);
-        }
-      } catch (err: any) {
-        setError(err?.message || "خطا در ذخیره تغییرات");
-      } finally {
-        setSaving(false);
+        const res = await api.batchUpdate(updateCmds, merged);
+        updatedCount = updateCmds.length;
+        if (res && (res as any)._isOfflineQueued) offlineQueued = true;
       }
-    },
-    [
-      hasChanges,
-      modifiedIds,
-      newItemIds,
-      itemsMap,
-      mapToUpdateCommand,
-      mapToCreateCommand,
-      getParentId,
-      api,
-      apiOptions,
-      items,
-      fetchData,
-    ]
-  );
+
+      // ═══ فاز ۳: گزارش ═══
+      if (offlineQueued) {
+        alert("ارتباط قطع است. تغییرات در صف ذخیره شد.");
+        setInitialItems(JSON.parse(JSON.stringify(items)));
+        setNewItemIds(new Set());
+      } else {
+        setSuccessMessage(
+          `${createdCount} رکورد جدید و ${updatedCount} تغییر با موفقیت ذخیره شد.`
+        );
+        await fetchData();
+        setTimeout(() => setSuccessMessage(null), 4000);
+      }
+    } catch (err: any) {
+      setError(err?.message || "خطا در ذخیره تغییرات");
+    } finally {
+      setSaving(false);
+    }
+  },
+  [
+    hasChanges, modifiedIds, newItemIds, itemsMap,
+    mapToUpdateCommand, mapToCreateCommand, getParentId,
+    api, apiOptions, items, fetchData,
+  ]
+);
 
   // ─── reset ───
   const handleResetChanges = useCallback(() => {
@@ -800,16 +877,12 @@ const handleExcelImport = useCallback(
         const wb = XLSX.read(evt.target?.result, { type: "array" });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws);
-        if (!rows?.length) {
-          alert("فایل خالی است.");
-          return;
-        }
+        if (!rows?.length) { alert("فایل خالی است."); return; }
         if (!excelMatchKey) {
           alert("برای ایمپورت اکسل، excelMatchKey باید تنظیم شود.");
           return;
         }
 
-        // ─── header lookup با trim + lower ───
         const findHeaderKey = (
           row: Record<string, any>,
           col: TreeColumnDef<T>
@@ -835,41 +908,65 @@ const handleExcelImport = useCallback(
           return found ? found.value : null;
         };
 
-        // ─── snapshot از آیتم‌های فعلی (بدون دست‌زدن به state تا آخر) ───
-        const snapshot = items.map((p) => ({ ...p }));
-        const byMatchKey = new Map<string, number>();
-        snapshot.forEach((p, idx) => {
-          const v = (p as any)[excelMatchKey];
-          if (v != null && String(v).trim() !== "") {
-            byMatchKey.set(String(v).trim(), idx);
-          }
-        });
+        const mkCol = columns.find(
+          (c) => String(c.key) === String(excelMatchKey)
+        );
+        if (!mkCol) return;
 
-        const addedIds: string[] = [];
-        let updated = 0;
+        const parentHeader = (excelParentHeader || "").trim().toLowerCase();
+
+        // ─── Pass 0: جمع‌آوری ردیف‌ها + استخراج ستون والد ───
+        type Prepared = {
+          row: Record<string, any>;
+          matchVal: string;
+          parentMatchVal: string | null;
+        };
+        const prepared: Prepared[] = [];
         let skipped = 0;
 
         rows.forEach((row) => {
-          const mkCol = columns.find(
-            (c) => String(c.key) === String(excelMatchKey)
-          );
-          if (!mkCol) return;
           const mkKey = findHeaderKey(row, mkCol);
           if (!mkKey) { skipped++; return; }
           const matchVal = String(row[mkKey]).trim();
           if (!matchVal) { skipped++; return; }
 
-          const idx = byMatchKey.get(matchVal);
+          let parentMatchVal: string | null = null;
+          if (parentHeader) {
+            const pKey = Object.keys(row).find(
+              (k) => k.trim().toLowerCase() === parentHeader
+            );
+            if (pKey) {
+              const pRaw = row[pKey];
+              if (pRaw != null && String(pRaw).trim() !== "") {
+                parentMatchVal = String(pRaw).trim();
+              }
+            }
+          }
 
-          // ── ۱) ردیف جدید → ایجاد رکورد (ریشه) ──
+          prepared.push({ row, matchVal, parentMatchVal });
+        });
+
+        // ─── Pass 1: upsert ───
+        const snapshot = items.map((p) => ({ ...p }));
+        const idxByMatchKey = new Map<string, number>();
+        snapshot.forEach((p, idx) => {
+          const v = (p as any)[excelMatchKey];
+          if (v != null && String(v).trim() !== "") {
+            idxByMatchKey.set(String(v).trim(), idx);
+          }
+        });
+
+        const addedIds: string[] = [];
+        const changedIds = new Set<string>();
+
+        prepared.forEach(({ row, matchVal }) => {
+          const idx = idxByMatchKey.get(matchVal);
+
+          // ── ایجاد رکورد جدید ──
           if (idx == null) {
             const tempId = `temp-excel-${Date.now()}-${Math.random()
-              .toString(36)
-              .slice(2, 9)}`;
-            const draft: Record<string, any> = {
-              id: tempId,
-              parentId: null,
-            };
+              .toString(36).slice(2, 9)}`;
+            const draft: Record<string, any> = { id: tempId, parentId: null };
 
             columns.forEach((col) => {
               if (col.editable === false) return;
@@ -878,58 +975,45 @@ const handleExcelImport = useCallback(
               const raw = row[key];
               if (raw == null || raw === "") return;
 
+              const fieldKey = col.key as string;
               if (col.type === "multi-select" || col.type === "taginput") {
                 const sep = col.excelSeparator || /[،,;؛]/;
-                const parts = String(raw)
-                  .split(sep)
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                if (col.type === "taginput") {
-                  draft[col.key as string] = parts;
-                } else {
+                const parts = String(raw).split(sep).map((s) => s.trim()).filter(Boolean);
+                if (col.type === "taginput") draft[fieldKey] = parts;
+                else {
                   const list = col.staticOptions
                     ? col.staticOptions
-                    : col.selectionKey
-                      ? selectionLists[col.selectionKey] || []
-                      : [];
-                  draft[col.key as string] = parts
-                    .map((p) => findId(list, p))
-                    .filter(Boolean);
+                    : col.selectionKey ? selectionLists[col.selectionKey] || [] : [];
+                  draft[fieldKey] = parts.map((p) => findId(list, p)).filter(Boolean);
                 }
               } else if (col.type === "select") {
                 const list = col.staticOptions
                   ? col.staticOptions
-                  : col.selectionKey
-                    ? selectionLists[col.selectionKey] || []
-                    : [];
+                  : col.selectionKey ? selectionLists[col.selectionKey] || [] : [];
                 const id = findId(list, String(raw));
-                if (id) draft[col.key as string] = id;
+                if (id) draft[fieldKey] = id;
               } else if (col.type === "boolean") {
                 const s = String(raw).toLowerCase();
-                draft[col.key as string] =
-                  s === "true" || s === "1" || s === "بله" || s === "yes";
+                draft[fieldKey] = s === "true" || s === "1" || s === "بله" || s === "yes";
               } else if (col.valueType === "number" || col.type === "number") {
                 const n = Number(raw);
-                draft[col.key as string] = Number.isFinite(n) ? n : null;
+                draft[fieldKey] = Number.isFinite(n) ? n : null;
               } else {
-                draft[col.key as string] = String(raw).trim();
+                draft[fieldKey] = String(raw).trim();
               }
             });
 
             if (getCreateDefaults) Object.assign(draft, getCreateDefaults());
 
-            // push به انتهای snapshot → ایندکس‌های قبلی معتبر می‌مانند
-            const newIndex = snapshot.length;
             snapshot.push(draft as any);
-            byMatchKey.set(matchVal, newIndex);
+            idxByMatchKey.set(matchVal, snapshot.length - 1);
             addedIds.push(tempId);
             return;
           }
 
-          // ── ۲) ردیف موجود → به‌روزرسانی ──
+          // ── به‌روزرسانی رکورد موجود (بدون دست‌زدن به parentId اینجا) ──
           const target = snapshot[idx] as any;
           let changed = false;
-
           columns.forEach((col) => {
             if (String(col.key) === String(excelMatchKey)) return;
             if (col.editable === false) return;
@@ -942,31 +1026,21 @@ const handleExcelImport = useCallback(
             const isSelect = col.type === "select" || isMulti;
             const selectList = col.staticOptions
               ? col.staticOptions
-              : col.selectionKey
-                ? selectionLists[col.selectionKey] || []
-                : [];
+              : col.selectionKey ? selectionLists[col.selectionKey] || [] : [];
             const sep = col.excelSeparator || /[،,;؛]/;
 
             if (isSelect && selectList.length) {
               if (isMulti) {
-                const parts = String(raw)
-                  .split(sep)
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                const ids = parts
-                  .map((p) => findId(selectList, p))
-                  .filter(Boolean) as string[];
-                const cur = Array.isArray(target[col.key])
-                  ? target[col.key]
-                  : [];
+                const parts = String(raw).split(sep).map((s) => s.trim()).filter(Boolean);
+                const ids = parts.map((p) => findId(selectList, p)).filter(Boolean) as string[];
+                const cur = Array.isArray(target[col.key]) ? target[col.key] : [];
                 const curIds = cur.map((x: any) => String(x.id ?? x)).sort();
                 if (JSON.stringify(curIds) !== JSON.stringify(ids.sort())) {
                   target[col.key] = ids.map((id) => ({
                     id,
                     title:
                       selectList.find((o) => o.value === id)?.display ||
-                      selectList.find((o) => o.value === id)?.label ||
-                      id,
+                      selectList.find((o) => o.value === id)?.label || id,
                   }));
                   changed = true;
                 }
@@ -978,35 +1052,100 @@ const handleExcelImport = useCallback(
                 }
               }
             } else if (col.type === "taginput") {
-              const arr = String(raw)
-                .split(sep)
-                .map((s) => s.trim())
-                .filter(Boolean);
-              const cur = Array.isArray(target[col.key])
-                ? target[col.key]
-                : [];
+              const arr = String(raw).split(sep).map((s) => s.trim()).filter(Boolean);
+              const cur = Array.isArray(target[col.key]) ? target[col.key] : [];
               if (JSON.stringify(cur) !== JSON.stringify(arr)) {
                 target[col.key] = arr;
                 changed = true;
               }
             } else {
-              const v =
-                col.type === "number" ? Number(raw) : String(raw).trim();
+              const v = col.type === "number" ? Number(raw) : String(raw).trim();
               if (target[col.key] !== v) {
                 target[col.key] = v;
                 changed = true;
               }
             }
           });
-
-          if (changed) updated++;
+          if (changed) changedIds.add(target.id);
         });
 
-        // ─── Commit (خارج از updater، بدون side effect) ───
-        if (addedIds.length === 0 && updated === 0) {
+        // ─── Pass 2: حل ارتباط والد (NEW) ───
+        let parentResolved = 0;
+        let parentUnresolved = 0;
+        let parentSelfRef = 0;
+
+        if (parentHeader) {
+          prepared.forEach(({ matchVal, parentMatchVal }) => {
+            if (!parentMatchVal) return; // صریحاً ریشه
+            if (parentMatchVal === matchVal) { parentSelfRef++; return; }
+
+            const idx = idxByMatchKey.get(matchVal);
+            if (idx == null) return;
+
+            const parentIdx = idxByMatchKey.get(parentMatchVal);
+            if (parentIdx == null) { parentUnresolved++; return; }
+
+            const target = snapshot[idx] as any;
+            const parentId = String((snapshot[parentIdx] as any).id);
+            if (target.parentId !== parentId) {
+              target.parentId = parentId;
+              parentResolved++;
+              if (!addedIds.includes(target.id)) changedIds.add(target.id);
+            }
+          });
+
+          // ── چک چرخه + maxDepth روی ساختار جدید ──
+          const parentOf = new Map<string, string | null>();
+          snapshot.forEach((it) =>
+            parentOf.set(String(it.id), it.parentId == null ? null : String(it.parentId))
+          );
+
+          const depthOf = new Map<string, number>();
+          const visit = (id: string, seen: Set<string>): number => {
+            if (depthOf.has(id)) return depthOf.get(id)!;
+            if (seen.has(id)) return -1; // cycle
+            seen.add(id);
+            const pid = parentOf.get(id);
+            if (pid == null) { depthOf.set(id, 0); return 0; }
+            const d = visit(pid, seen);
+            if (d < 0) return -1;
+            depthOf.set(id, d + 1);
+            return d + 1;
+          };
+
+          let brokenByCycle = 0;
+          let brokenByDepth = 0;
+          const newIdsSet = new Set(addedIds);
+
+          snapshot.forEach((it) => {
+            const id = String(it.id);
+            if (!newIdsSet.has(id) && !changedIds.has(id)) return; // فقط موارد لمس‌شده
+
+            const d = visit(id, new Set());
+            if (d < 0) {
+              (it as any).parentId = null;
+              parentOf.set(id, null);
+              depthOf.delete(id);
+              brokenByCycle++;
+            } else if (maxDepth != null && d >= maxDepth) {
+              (it as any).parentId = null;
+              parentOf.set(id, null);
+              depthOf.delete(id);
+              brokenByDepth++;
+            }
+          });
+
+          if (brokenByCycle > 0)
+            console.warn(`${brokenByCycle} ارتباط به‌دلیل چرخه حذف شد (ریشه شدند).`);
+          if (brokenByDepth > 0)
+            console.warn(`${brokenByDepth} ارتباط به‌دلیل عبور از maxDepth (${maxDepth}) حذف شد.`);
+        }
+
+        // ─── Commit ───
+        if (addedIds.length === 0 && changedIds.size === 0) {
           alert(
             skipped > 0
-              ? `هیچ ردیف معتبری پیدا نشد (${skipped} ردیف بدون ${String(excelMatchKey)} یا تکراری).`
+              ? `هیچ ردیف معتبری پیدا نشد (${skipped} ردیف بدون ${String(excelMatchKey)}).`
               : "رکورد منطبقی یافت نشد یا هیچ تغییری اعمال نشد."
           );
           return;
@@ -1020,8 +1159,17 @@ const handleExcelImport = useCallback(
             return next;
           });
         }
+
+        const extras = [
+          parentResolved > 0 && `${parentResolved} ارتباط فرزندی`,
+          parentUnresolved > 0 && `${parentUnresolved} والد نامشخص (ریشه)`,
+          parentSelfRef > 0 && `${parentSelfRef} خودارجاعی (نادیده)`,
+        ].filter(Boolean).join("، ");
+
         setSuccessMessage(
-          `${addedIds.length} رکورد جدید و ${updated} رکورد به‌روزرسانی از اکسل اعمال شد. (ذخیره نشده — روی «ذخیره تغییرات» بزنید)`
+          `${addedIds.length} رکورد جدید و ${changedIds.size} رکورد به‌روزرسانی از اکسل اعمال شد` +
+          (extras ? ` — ${extras}` : "") +
+          ` (ذخیره نشده — روی «ذخیره تغییرات» بزنید)`
         );
         setTimeout(() => setSuccessMessage(null), 6000);
       } catch (err: any) {
@@ -1032,7 +1180,7 @@ const handleExcelImport = useCallback(
     };
     reader.readAsArrayBuffer(file);
   },
-  [columns, excelMatchKey, selectionLists, items, getCreateDefaults]
+  [columns, excelMatchKey, excelParentHeader, selectionLists, items, getCreateDefaults, maxDepth]
 );
 
   return {

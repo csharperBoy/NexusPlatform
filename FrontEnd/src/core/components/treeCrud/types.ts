@@ -76,6 +76,7 @@ export interface UseGenericTreeCrudOptions<
   transformApiData?: (data: T[]) => T[];
   excelMatchKey?: keyof T;
 
+  excelParentHeader?: string;  
   /** عنوان نمایشی برای مودال حذف - پیش‌فرض: String(id) */
   getDisplayTitle?: (item: T) => string;
 

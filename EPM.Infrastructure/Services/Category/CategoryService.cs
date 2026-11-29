@@ -33,9 +33,10 @@ namespace EPM.Infrastructure.Services.Category
         public async Task SaveAsync()
         {
             await _uow.SaveChangesAsync();
+            await removeCache();
         }
 
-        public async Task<Guid> CreateAsync(string code, string title, CategoryType? type, Guid? parentId, byte? orderNum, string? description)
+        public async Task<Guid> CreateAsync(string code, string title, CategoryType? type, Guid? parentId, int? orderNum, string? description)
         {
 
             var category = new CategoryEntity
@@ -50,6 +51,7 @@ namespace EPM.Infrastructure.Services.Category
             await _uow.Categories.AddAsync(category);
             _logger.LogDebug("Created category {CategoryId}", category.Id);
             category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
+
             return category.Id;
         }
 
@@ -63,9 +65,10 @@ namespace EPM.Infrastructure.Services.Category
             await _uow.Categories.UpdateAsync(category);
             _logger.LogDebug("Logically deleted category {CategoryId}", id);
             category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
+
         }
 
-        public async Task<bool> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<byte?> orderNum, Optional<string?> description)
+        public async Task<bool> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<int?> orderNum, Optional<string?> description)
         {
             var category = await _uow.Categories.GetByIdAsync(id);
             if (category is null || category.IsRemove)
@@ -79,6 +82,7 @@ namespace EPM.Infrastructure.Services.Category
                 await _uow.Categories.UpdateAsync(category);
                 _logger.LogDebug("Updated category {CategoryId}", id);
                 category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
+
             }
 
             return hasChanges;
@@ -125,7 +129,7 @@ namespace EPM.Infrastructure.Services.Category
 
             // 6. در صورت عدم وجود در کش، کوئری به دیتابیس اجرا می‌شود
             var query = await _uow.CategorySpecs.ListBySpecAsync(new CategorySearchSpec(search, take, skip));
-            
+
             var categories = query
                 .Select(category => new CategoryDto
                 {
@@ -186,6 +190,14 @@ namespace EPM.Infrastructure.Services.Category
             return categories;
         }
 
+        #endregion
+
+        #region Helper
+        private async Task removeCache()
+        {
+
+            await _cache.RemoveByPatternAsync($"{EpmCacheKeyHelper.epm_Category}:*");
+        }
         #endregion
     }
 }

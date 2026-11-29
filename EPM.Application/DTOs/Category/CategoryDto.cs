@@ -18,7 +18,7 @@ namespace EPM.Application.DTOs.Category
 
         public string? Title { get; set; }
 
-        public byte? OrderNum { get; set; }
+        public int? OrderNum { get; set; }
 
         public string? Description { get; set; }
 

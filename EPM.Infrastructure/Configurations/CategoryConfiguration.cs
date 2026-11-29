@@ -19,6 +19,7 @@ namespace EPM.Infrastructure.Configurations
 
             entity.HasIndex(e => e.Type, "IX_Category_Type");
 
+            entity.HasIndex(e => new { e.Code, e.Type }, "UNQ_Category_Code_Type").IsUnique();
             entity.Property(e => e.Code)
                 .HasMaxLength(100)
                 .IsUnicode(false)

@@ -53,7 +53,7 @@ public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHiera
 
     public string? Title { get; private set; }
 
-    public byte? OrderNum { get; private set; }
+    public int? OrderNum { get; private set; }
 
     public string? Description { get; private set; }
 
@@ -65,7 +65,7 @@ public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHiera
 
     public virtual ICollection<MapItem> MapItems { get; set; } = new List<MapItem>();
     
-    public bool ApplyChange(Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<byte?> orderNum, Optional<string?> description)
+    public bool ApplyChange(Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<int?> orderNum, Optional<string?> description)
     {
         var hasChanges = false;
 
@@ -103,7 +103,7 @@ public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHiera
 
         return hasChanges;
     }
-    public Category(string? _Code, CategoryType? _Type, Guid? _ParentId , string? _Title, byte? _OrderNum, string? _Description)
+    public Category(string? _Code, CategoryType? _Type, Guid? _ParentId , string? _Title, int? _OrderNum, string? _Description)
     {
         Code = _Code;
         Type = _Type ?? CategoryType.Unknown;

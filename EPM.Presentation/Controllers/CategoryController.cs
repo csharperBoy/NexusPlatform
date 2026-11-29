@@ -48,11 +48,12 @@ namespace EPM.Presentation.Controllers
         [HttpPut("{id:guid}")]
         [AuthorizeResource("epm.category", "Edit")]
         public async Task<IActionResult> UpdateCategory(Guid id, [FromBody] UpdateCategoryCommand command)
-        {
+        {       
             var updatedCommand = command with { Id = id };
             var result = await Mediator.Send(updatedCommand);
             return HandleResult(result);
         }
+
         [HttpPut("Batch")]
         [AuthorizeResource("epm.category", "Edit")]
         public async Task<IActionResult> BatchUpdateCategory( [FromBody] BatchUpdateCategoryCommand command)
