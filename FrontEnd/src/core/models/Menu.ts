@@ -1,3 +1,4 @@
+//src/core/models/Menu.ts
 export interface MenuDto {
   id: string;
   title: string;

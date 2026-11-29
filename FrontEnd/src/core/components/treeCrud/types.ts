@@ -1,3 +1,4 @@
+//src/core/components/treeCrud/types.ts
 import React from "react";
 import { SelectionListDto } from "@/core/models/SelectionListDto";
 import { TreeSelectionListDto } from "@/core/models/TreeSelectionListDto";

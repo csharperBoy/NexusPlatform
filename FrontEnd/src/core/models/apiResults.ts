@@ -1,4 +1,4 @@
-//src/
+//src/core/models/apiResults.ts
 export interface BatchResult<T> {
   succeeded: boolean;
   successMessages?: string[];

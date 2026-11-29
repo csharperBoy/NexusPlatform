@@ -1,3 +1,4 @@
+//src/core/components/treeCrud/components/GenericTreeCrudPage.tsx
 import React from "react";
 import { SearchableSelect } from "@/core/components/Selection/SearchableSelect";
 import { SearchableMultiSelect } from "@/core/components/Selection/SearchableMultiSelect";

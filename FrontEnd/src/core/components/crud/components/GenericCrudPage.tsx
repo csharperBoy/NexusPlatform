@@ -1,3 +1,4 @@
+//src/core/components/crud/components/GenericCrudPage.tsx
 import React, { useMemo } from "react";
 import {
   GenericColumnDef,
