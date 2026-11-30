@@ -1,0 +1,71 @@
+import type { ReactNode } from 'react';
+import type { SelectionListDto } from '../../api/entities';
+
+export type ColumnType =
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'multi-select'
+  | 'taginput'
+  | 'date'
+  | 'boolean'
+  | 'tree-select';
+
+/**
+ * نحوه‌ی ذخیره‌سازی مقدار ستون در draft.
+ * - "string" (پیش‌فرض) → بدون تغییر
+ * - "number"           → تبدیل به Number؛ ''/null → null؛ NaN → null
+ * - "boolean"          → تبدیل به Boolean
+ */
+export type ValueType = 'string' | 'number' | 'boolean';
+
+export interface ColumnDef<T> {
+  /** کلید فیلد در T، یا یک کلید مجازی (virtual column) */
+  key: keyof T | string;
+  label: string;
+
+  /** نوع کنترل UI. پیش‌فرض: 'text' */
+  type?: ColumnType;
+
+  /** نوع ذخیره‌سازی. پیش‌فرض: 'string' */
+  valueType?: ValueType;
+
+  // ─── Selection ──────────────────────────
+  /** گزینه‌های ثابت (مثلاً enum) که از سرور نمی‌آیند */
+  staticOptions?: SelectionListDto[];
+  /** کلید در selectionLists برای گرفتن لیست از سرور */
+  selectionKey?: string;
+
+  // ─── Editability ────────────────────────
+  /** قابل ویرایش در جدول. پیش‌فرض: true */
+  editable?: boolean;
+  /** ورود به فرم افزودن:
+   *  - undefined → از editable !== false پیروی می‌کند
+   *  - true      → همیشه در فرم افزودن هست
+   *  - false     → هرگز در فرم افزودن نیست */
+  editableInAdd?: boolean;
+  required?: boolean;
+
+  // ─── Rendering ──────────────────────────
+  dir?: 'ltr' | 'rtl';
+  className?: string;
+  /** رندر سفارشی (اگر editable=false یا نوع سفارشی) */
+  render?: (value: any, item: T) => ReactNode;
+  /** متن سفارشی برای جستجو؛ پیش‌فرض: از مقدار خام + options */
+  getFilterValue?: (item: T) => string;
+
+  // ─── Layout ─────────────────────────────
+  minWidth?: number;
+  noWrap?: boolean;
+  /** چسبیدن به لبه‌ی visual در اسکرول افقی */
+  sticky?: 'left' | 'right';
+  stickyWidth?: number;
+
+  // ─── Excel Import ───────────────────────
+  /** عناوین احتمالی این ستون در اکسل (پیش‌فرض: از label استفاده می‌شود) */
+  excelHeaders?: string[];
+  /** تطبیق بر اساس display (پیش‌فرض: true) */
+  excelMatchByDisplay?: boolean;
+  /** جداکننده برای multi-select/taginput در اکسل (پیش‌فرض: /[،,;؛]/) */
+  excelSeparator?: RegExp;
+}
