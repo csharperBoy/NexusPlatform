@@ -1,4 +1,4 @@
-//src
+//src/modules/EPM/models/IndicatorTypes.ts
 
 import { BaseEntity } from "@/core/components/Generic/api/entities";
 
@@ -70,6 +70,10 @@ export enum IndicatorType
     Indicator = 29,
     Action = 30
 }
+export const IndicatorTypeLabels: Record<IndicatorType, string> = {
+  [IndicatorType.Indicator]: "شاخص",
+  [IndicatorType.Action]: "اقدام",
+};
 
 export enum IndicatorManuality
 {
@@ -83,6 +87,18 @@ export enum IndicatorManuality
     FTP = 28
 }
 
+export const IndicatorManualityLabels: Record<IndicatorManuality, string> = {
+  [IndicatorManuality.Nothing]: "بدون ماهیت",
+  [IndicatorManuality.Foresight]: "آینده‌نگر",
+  [IndicatorManuality.Target]: "هدف",
+  [IndicatorManuality.Performance]: "عملکرد",
+  [IndicatorManuality.FT]: "مالی-فنی",
+  [IndicatorManuality.FP]: "مالی-عملکردی",
+  [IndicatorManuality.TP]: "فنی-عملکردی",
+  [IndicatorManuality.FTP]: "مالی-فنی-عملکردی",
+};
+
+
 export enum IndicatorPeriod
 {
     Annual = 51,
@@ -94,6 +110,16 @@ export enum IndicatorPeriod
     Shift = 57,
     Hour = 58
 }
+export const IndicatorPeriodLabels: Record<IndicatorPeriod, string> = {
+  [IndicatorPeriod.Annual]: "سالانه",
+  [IndicatorPeriod.Biannoal]: "دوسالانه",
+  [IndicatorPeriod.Seassional]: "فصلی",
+  [IndicatorPeriod.Monthly]: "ماهانه",
+  [IndicatorPeriod.Weekly]: "هفتگی",
+  [IndicatorPeriod.Day]: "روزانه",
+  [IndicatorPeriod.Shift]: "هر شیفت",
+  [IndicatorPeriod.Hour]: "ساعتی",
+};
 
 export enum IndicatorMeasure
 {
@@ -112,9 +138,24 @@ export enum IndicatorMeasure
    KiloWatt=71,
    WattPerHour=72,
    KiloWattPerHour=73
-
-
 }
+export const IndicatorMeasureLabels: Record<IndicatorMeasure, string> = {
+  [IndicatorMeasure.Nothing]: "بدون واحد",
+  [IndicatorMeasure.Percentage]: "درصد",
+  [IndicatorMeasure.Quantity]: "تعداد",
+  [IndicatorMeasure.Ton]: "تن",
+  [IndicatorMeasure.KiloGram]: "کیلوگرم",
+  [IndicatorMeasure.Gram]: "گرم",
+  [IndicatorMeasure.KiloMeter]: "کیلومتر",
+  [IndicatorMeasure.Meter]: "متر",
+  [IndicatorMeasure.MiliMeter]: "میلی‌متر",
+  [IndicatorMeasure.Litr]: "لیتر",
+  [IndicatorMeasure.MiliLitr]: "میلی‌لیتر",
+  [IndicatorMeasure.Watt]: "وات",
+  [IndicatorMeasure.KiloWatt]: "کیلووات",
+  [IndicatorMeasure.WattPerHour]: "وات‌ساعت",
+  [IndicatorMeasure.KiloWattPerHour]: "کیلووات‌ساعت",
+};
 
 export enum IndicatorDesirability
 {
@@ -124,3 +165,12 @@ export enum IndicatorDesirability
     Stable = 153
 
 }
+export const IndicatorDesirabilityLabels: Record<IndicatorDesirability, string> = {
+  [IndicatorDesirability.Nothing]: "بدون مطلوبیت",
+  [IndicatorDesirability.Ascending]: "صعودی (بیشتر بهتر)",
+  [IndicatorDesirability.Decending]: "نزولی (کمتر بهتر)",
+  [IndicatorDesirability.Stable]: "پایدار",
+};
+
+
+

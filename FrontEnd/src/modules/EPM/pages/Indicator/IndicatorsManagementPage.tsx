@@ -1,33 +1,153 @@
-//src/modules/EPM/pages/Indicator/IndicatorsManagementPage.tsx
-import React from "react";
+import React, { useMemo } from "react";
 import {
   GenericCrudPage,
-  GenericColumnDef,
-} from "@/core/components/crud";
-import {
+  type ColumnDef,
+  type GenericCrudPageFeatures,
+  type SelectionListDto,
+} from "@/core/components/Generic";
+import type {
   IndicatorDto,
   CreateIndicatorCommand,
   UpdateIndicatorCommand,
 } from "../../models";
+import {
+  IndicatorType,
+  IndicatorManuality,
+  IndicatorPeriod,
+  IndicatorMeasure,
+  IndicatorDesirability,
+  
+  IndicatorTypeLabels,
+  IndicatorManualityLabels,
+  IndicatorPeriodLabels,
+  IndicatorMeasureLabels,
+  IndicatorDesirabilityLabels,
+} from "../../models/IndicatorTypes";
+import { enumToSelectionList } from "@/core/helpers/enumHelpers";
 import { useIndicatorManagement } from "../../hooks/useIndicatorManagement";
 
-// columns داده‌ی Presentational است، جای درستش همین‌جاست
-const columns: GenericColumnDef<IndicatorDto>[] = [
-  { key: "title",       label: "عنوان",   type: "text",   valueType: "string",   required: true,  editable: true},
-  { key: "code",        label: "کد",      type: "text",   valueType: "string",   required: true,  editable: true},
-    { key: "type",        label: "نوع",     type: "select", valueType: "string",   required: true,  editable: true},
-    { key: "manuality",   label: "ماهیت",   type: "select", valueType: "string",   required: true,  editable: true},
-    { key: "desirability",label: "مطلوبیت", type: "select", valueType: "string",   required: true,  editable: true},
-    { key: "isCurrent",   label: "فعلی",    type: "boolean", valueType: "boolean", required: true,  editable: true},
-    { key: "measure",     label: "واحد",    type: "text",   valueType: "string",   required: true,  editable: true},
-    { key: "period",      label: "دوره",    type: "text",   valueType: "string",   required: true,  editable: true},
-    { key: "effectiveFrom", label: "از تاریخ", type: "date", valueType: "date", required: true,  editable: true},
-    { key: "effectiveTo",   label: "تا تاریخ", type: "date", valueType: "date", required: true,  editable: true},
-  { key: "description", label: "توضیحات", type: "text",   valueType: "string",   required: false, editable: true},
+// ─── Options از enumها (یک‌بار در ماژول، نه در هر render) ───
+const typeOptions: SelectionListDto[] = enumToSelectionList(
+  IndicatorType,
+  IndicatorTypeLabels,
+);
+
+const manualityOptions: SelectionListDto[] = enumToSelectionList(
+  IndicatorManuality,
+  IndicatorManualityLabels,
+);
+
+const periodOptions: SelectionListDto[] = enumToSelectionList(
+  IndicatorPeriod,
+  IndicatorPeriodLabels,
+);
+
+const measureOptions: SelectionListDto[] = enumToSelectionList(
+  IndicatorMeasure,
+  IndicatorMeasureLabels,
+);
+
+const desirabilityOptions: SelectionListDto[] = enumToSelectionList(
+  IndicatorDesirability,
+  IndicatorDesirabilityLabels,
+);
+
+// ─── Columns ─────────────────────────────────────────
+// نکته: valueType: "number" برای selectهای enum عددی الزامی است
+// تا SearchableSelect مقدار string ("29") را به عدد (29) تبدیل کند
+const columns: ColumnDef<IndicatorDto>[] = [
+  { key: "title", label: "عنوان", type: "text", required: true, minWidth: 220 },
+  { key: "code", label: "کد", type: "text", required: true, minWidth: 120 },
+  {
+    key: "type",
+    label: "نوع",
+    type: "select",
+    valueType: "number",
+    staticOptions: typeOptions,
+    required: true,
+    minWidth: 120,
+  },
+  {
+    key: "manuality",
+    label: "ماهیت",
+    type: "select",
+    valueType: "number",
+    staticOptions: manualityOptions,
+    required: true,
+    minWidth: 140,
+  },
+  {
+    key: "desirability",
+    label: "مطلوبیت",
+    type: "select",
+    valueType: "number",
+    staticOptions: desirabilityOptions,
+    required: true,
+    minWidth: 160,
+  },
+  {
+    key: "period",
+    label: "دوره",
+    type: "select",
+    valueType: "number",
+    staticOptions: periodOptions,
+    required: true,
+    minWidth: 120,
+  },
+  {
+    key: "measure",
+    label: "واحد",
+    type: "select",
+    valueType: "number",
+    staticOptions: measureOptions,
+    required: true,
+    minWidth: 120,
+  },
+  {
+    key: "isCurrent",
+    label: "فعلی",
+    type: "boolean",
+    valueType: "boolean",
+    required: true,
+    minWidth: 80,
+  },
+  {
+    key: "effectiveFrom",
+    label: "از تاریخ",
+    type: "date",
+    required: true,
+    minWidth: 130,
+  },
+  {
+    key: "effectiveTo",
+    label: "تا تاریخ",
+    type: "date",
+    required: true,
+    minWidth: 130,
+  },
+  {
+    key: "description",
+    label: "توضیحات",
+    type: "text",
+    required: false,
+    minWidth: 200,
+  },
 ];
 
+const pageFeatures: GenericCrudPageFeatures = {
+  enableAdd: true,
+  enableEdit: true,
+  enableDelete: true,
+  enableSearch: true,
+  enableColumnFilter: true,
+  enableStatusColumn: true,
+  enablePagination: true,
+  addPresentation: "modal",
+  editPresentation: "modal",
+};
+
 export const IndicatorsManagementPage: React.FC = () => {
-  const { Options } = useIndicatorManagement();
+  const { storeConfig } = useIndicatorManagement();
 
   return (
     <GenericCrudPage<
@@ -37,7 +157,8 @@ export const IndicatorsManagementPage: React.FC = () => {
     >
       title="مدیریت ساختار شاخص‌ها"
       columns={columns}
-      crudOptions={{ ...Options, columns }}      
+      storeConfig={storeConfig}
+      pageFeatures={pageFeatures}
     />
   );
 };

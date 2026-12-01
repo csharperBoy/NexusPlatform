@@ -1,26 +1,69 @@
-//src/modules/EPM/pages/Category/CategoriesManagementPage.tsx
 import React from "react";
 import {
   GenericTreeCrudPage,
-  TreeColumnDef,
-} from "@/core/components/treeCrud";
-import {
+  type ColumnDef,
+  type GenericTreeCrudPageFeatures,
+} from "@/core/components/Generic";
+import type {
   CategoryDto,
   CreateCategoryCommand,
   UpdateCategoryCommand,
 } from "../../models";
 import { useCategoryManagement } from "../../hooks/useCategoryManagement";
 
-// columns داده‌ی Presentational است، جای درستش همین‌جاست
-const columns: TreeColumnDef<CategoryDto>[] = [
-  { key: "title",       label: "عنوان",   type: "text",   valueType: "string",   required: true,  editable: true, excelHeaders: ["عنوان", "title", "نام"] },
-  { key: "code",        label: "کد",      type: "text",   valueType: "string",   required: true,  editable: true, excelHeaders: ["کد", "code"] },
-  { key: "orderNum",    label: "ترتیب",   type: "number", valueType: "number", required: true,  editable: true, excelHeaders: ["ترتیب", "orderNum"] },
-  { key: "description", label: "توضیحات", type: "text",   valueType: "string",   required: false, editable: true, excelHeaders: ["توضیحات", "description"] },
+// columns داده‌ی presentational است — همین‌جا تعریف می‌شود
+const columns: ColumnDef<CategoryDto>[] = [
+  {
+    key: "title",
+    label: "عنوان",
+    type: "text",
+    required: true,
+    minWidth: 240,
+    excelHeaders: ["عنوان", "title", "نام"],
+  },
+  {
+    key: "code",
+    label: "کد",
+    type: "text",
+    required: true,
+    minWidth: 120,
+    excelHeaders: ["کد", "code"],
+  },
+  {
+    key: "orderNum",
+    label: "ترتیب",
+    type: "number",
+    valueType: "number",
+    required: true,
+    minWidth: 100,
+    excelHeaders: ["ترتیب", "orderNum"],
+  },
+  {
+    key: "description",
+    label: "توضیحات",
+    type: "text",
+    required: false,
+    minWidth: 200,
+    excelHeaders: ["توضیحات", "description"],
+  },
 ];
 
+const pageFeatures: GenericTreeCrudPageFeatures = {
+  enableAddAsRoot: true,
+  enableInlineAddChild: true,
+  enableEdit: true,
+  enableDelete: true,
+  enableDragDrop: true,
+  enableSearch: true,
+  enableColumnFilter: true,
+  enableStatusColumn: true,
+  enableExpandCollapseAll: true,
+  addMode: "modal",
+  editMode: "modal",
+};
+
 export const CategoriesManagementPage: React.FC = () => {
-  const { Options } = useCategoryManagement();
+  const { storeConfig } = useCategoryManagement();
 
   return (
     <GenericTreeCrudPage<
@@ -30,7 +73,8 @@ export const CategoriesManagementPage: React.FC = () => {
     >
       title="مدیریت ساختار دسته‌بندی‌ها"
       columns={columns}
-      crudOptions={{ ...Options, columns }}      
+      storeConfig={storeConfig}
+      pageFeatures={pageFeatures}
     />
   );
 };

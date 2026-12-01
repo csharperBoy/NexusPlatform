@@ -49,7 +49,10 @@ interface GenericCrudPageProps<
 > {
   title: string;
   columns: ColumnDef<TDto>[];
-  storeConfig: FlatStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>;
+  storeConfig: Omit<
+    FlatStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
+    'columns'
+  >;
   pageFeatures?: GenericCrudPageFeatures;
 }
 

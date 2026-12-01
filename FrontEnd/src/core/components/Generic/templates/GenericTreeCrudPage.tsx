@@ -51,7 +51,10 @@ interface GenericTreeCrudPageProps<
 > {
   title: string;
   columns: ColumnDef<TDto>[];
-  storeConfig: TreeStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>;
+  storeConfig: Omit<
+    TreeStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
+    'columns'
+  >;
   sortChildren?: (a: TDto, b: TDto) => number;
   pageFeatures?: GenericTreeCrudPageFeatures;
 }

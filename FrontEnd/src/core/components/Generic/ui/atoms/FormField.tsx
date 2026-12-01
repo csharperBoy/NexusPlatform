@@ -91,7 +91,7 @@ export function FormField<T>({
       <input
         id={fieldId}
         type="date"
-        value={value == null ? '' : String(value)}
+        value={value == null ? '' : String(value).slice(0, 10)}
         disabled={disabled}
         dir={col.dir || 'rtl'}
         onChange={(e) => onChange(e.target.value)}
