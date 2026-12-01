@@ -1,3 +1,4 @@
+//src/modules/EPM/pages/Category/CategoriesManagementPage.tsx
 import React from "react";
 import {
   GenericTreeCrudPage,

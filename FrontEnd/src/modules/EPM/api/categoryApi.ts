@@ -1,4 +1,4 @@
-//src
+//src/modules/EPM/api/categoryApi.ts
 import getAPI from "@/core/api/axiosClient";
 import type {
   CategoryDto,

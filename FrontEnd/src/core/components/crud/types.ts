@@ -28,8 +28,9 @@ export interface GenericColumnDef<T> {
    * - "string"  (پیش‌فرض) → بدون تغییر
    * - "number"  → تبدیل به Number؛ خالی/null → null
    * - "boolean" → تبدیل به Boolean
+   * - "date" → تبدیل به Date
    */
-  valueType?: "string" | "number" | "boolean";
+  valueType?: "string" | "number" | "boolean"| "date";
 
   editable?: boolean;
 
