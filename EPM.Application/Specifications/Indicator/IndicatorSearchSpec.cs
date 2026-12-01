@@ -1,0 +1,21 @@
+﻿using Core.Domain.Specifications;
+using EPM.Domain.Entities;
+
+namespace EPM.Application.Specifications.Indicator;
+
+public sealed class IndicatorSearchSpec : BaseSpecification<EPM.Domain.Entities.Indicator>
+{
+    public IndicatorSearchSpec(
+        string? search, int? take, int? skip)
+        : base(r => r.IsRemove != true &&
+                      (search == null || r.Code.Contains(search.Trim()) || r.Title.Contains(search.Trim()) || r.Description.Contains(search.Trim()))
+                 )
+
+    {
+        if (take > 0 && take != null)
+        {
+            ApplyPaging(take.Value, skip ?? 0);
+        }
+        ApplyOrderBy(indicator => indicator.Title);
+    }
+}

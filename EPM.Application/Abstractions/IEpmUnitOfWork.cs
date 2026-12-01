@@ -2,6 +2,7 @@
 using EPM.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using CategoryEntity = EPM.Domain.Entities.Category;
+using IndicatorEntity = EPM.Domain.Entities.Indicator;
 namespace EPM.Application.Abstractions;
 
 public interface IEpmUnitOfWork<TDbContext> : IUnitOfWork<TDbContext>
@@ -9,7 +10,7 @@ public interface IEpmUnitOfWork<TDbContext> : IUnitOfWork<TDbContext>
 {
 
     IRepository<TDbContext, CategoryEntity, Guid> Categories { get; }
-    IRepository<TDbContext, Indicator, Guid> Indicators { get; }
+    IRepository<TDbContext, IndicatorEntity, Guid> Indicators { get; }
     IRepository<TDbContext, IndicatorCategory, Guid> IndicatorCategories { get; }
     IRepository<TDbContext, IndicatorValue, Guid> IndicatorValues { get; }
     IRepository<TDbContext, ClaimUserOnIndicator, Guid> ClaimUserOnIndicators { get; }
@@ -18,7 +19,7 @@ public interface IEpmUnitOfWork<TDbContext> : IUnitOfWork<TDbContext>
 
 
     ISpecificationRepository<CategoryEntity, Guid> CategorySpecs { get; }
-    ISpecificationRepository<Indicator, Guid> IndicatorSpecs { get; }
+    ISpecificationRepository<IndicatorEntity, Guid> IndicatorSpecs { get; }
     ISpecificationRepository<IndicatorCategory, Guid> IndicatorCategorySpecs { get; }
     ISpecificationRepository<IndicatorValue, Guid> IndicatorValueSpecs { get; }
     ISpecificationRepository<ClaimUserOnIndicator, Guid> ClaimUserOnIndicatorSpecs { get; }

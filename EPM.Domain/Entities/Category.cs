@@ -64,7 +64,21 @@ public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHiera
 
 
     public virtual ICollection<MapItem> MapItems { get; set; } = new List<MapItem>();
-    
+    public Category()
+    {
+
+    }
+    public Category(string? _Code, CategoryType? _Type, Guid? _ParentId, string? _Title, int? _OrderNum, string? _Description)
+    {
+        Code = _Code;
+        Type = _Type ?? CategoryType.Unknown;
+        ParentId = _ParentId;
+        Title = _Title;
+        OrderNum = _OrderNum;
+        Description = _Description;
+        CreatedAt = DateTime.UtcNow;
+    }
+
     public bool ApplyChange(Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<int?> orderNum, Optional<string?> description)
     {
         var hasChanges = false;
@@ -103,18 +117,6 @@ public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHiera
 
         return hasChanges;
     }
-    public Category(string? _Code, CategoryType? _Type, Guid? _ParentId , string? _Title, int? _OrderNum, string? _Description)
-    {
-        Code = _Code;
-        Type = _Type ?? CategoryType.Unknown;
-        ParentId = _ParentId;
-        Title = _Title;
-        OrderNum = _OrderNum;
-        Description = _Description;
-        CreatedAt = DateTime.UtcNow;
-    }
-    public Category()
-    {
-        
-    }
+   
+   
 }
