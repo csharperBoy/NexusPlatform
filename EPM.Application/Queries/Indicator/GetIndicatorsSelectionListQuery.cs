@@ -3,16 +3,14 @@ using Core.Shared.Results;
 using EPM.Application.Abstractions.Indicator;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using EPM.Domain.Entities;
-using EPM.Application.DTOs.Indicator;
-using EPM.Application.Abstractions.Indicator;
+
 namespace EPM.Application.Queries.Indicator
 {
     public record GetIndicatorsSelectionListQuery(string? searchText = null)
-        : IRequest<Result<IList<TreeSelectionListDto>>>;
+        : IRequest<Result<IList<SelectionListDto>>>;
 
     public class GetIndicatorsSelectionListQueryHandler
-        : IRequestHandler<GetIndicatorsSelectionListQuery, Result<IList<TreeSelectionListDto>>>
+        : IRequestHandler<GetIndicatorsSelectionListQuery, Result<IList<SelectionListDto>>>
     {
         private readonly IIndicatorQueryService _service;
         private readonly ILogger<GetIndicatorsSelectionListQueryHandler> _logger;
@@ -25,21 +23,21 @@ namespace EPM.Application.Queries.Indicator
             _logger = logger;
         }
 
-        public async Task<Result<IList<TreeSelectionListDto>>> Handle(
+        public async Task<Result<IList<SelectionListDto>>> Handle(
             GetIndicatorsSelectionListQuery request,
             CancellationToken cancellationToken)
         {
             try
             {
-                IReadOnlyList<TreeSelectionListDto> entities = await _service.GetSelectionListAsync(request.searchText);
+                IReadOnlyList<SelectionListDto> entities = await _service.GetSelectionListAsync(request.searchText);
 
 
-                return Result<IList<TreeSelectionListDto>>.Ok(entities.ToList());
+                return Result<IList<SelectionListDto>>.Ok(entities.ToList());
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to get Indicator Selection List");
-                return Result<IList<TreeSelectionListDto>>.Fail(ex.Message);
+                return Result<IList<SelectionListDto>>.Fail(ex.Message);
             }
         }
     }
