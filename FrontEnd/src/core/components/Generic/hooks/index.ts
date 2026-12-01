@@ -22,6 +22,8 @@ import type { TreeStoreState } from '../slices/storeType';
 export { useCrudForm } from './useCrudForm';
 export { useFilteredItems } from './useFilteredItems';
 export { useCrudChanges } from './useCrudChanges';
+export { useTreeRows } from './useTreeRows';
+
 export function useCrudData<TDto extends BaseEntity, C, U, S = unknown>() {
   return useCrudStore<DataSlice<TDto> & { columns: ColumnDef<TDto>[] }, DataSlice<TDto> & { columns: ColumnDef<TDto>[] }>(
     useShallow((s) => ({

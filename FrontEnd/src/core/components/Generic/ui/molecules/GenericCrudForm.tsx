@@ -31,18 +31,18 @@ export function GenericCrudForm<TDto extends BaseEntity>({
   onSubmit,
   onCancel,
 }: GenericCrudFormProps<TDto>) {
-  const visibleColumns = useMemo(() => {
+
+const visibleColumns = useMemo(() => {
     return columns.filter((col) => {
-      if (col.editable === false) return false;
       if (mode === 'add') {
         if (col.editableInAdd === false) return false;
         if (col.editableInAdd === true) return true;
-        return true;
+        return col.editable !== false;
       }
       if (mode === 'edit') {
         if (col.editableInEdit === false) return false;
         if (col.editableInEdit === true) return true;
-        return true;
+        return col.editable !== false;
       }
       return false;
     });

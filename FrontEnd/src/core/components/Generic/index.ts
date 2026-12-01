@@ -4,7 +4,7 @@ export * from './api/apiOptions';
 export type * from './api/types';
 export { createCrudApi, type CrudApiConfig } from './api/createCrudApi';
 
-// Domain (فقط typeهای عمومی)
+// Domain (types عمومی)
 export type { ColumnDef, ColumnType, ValueType } from './domain/columns/types';
 export type {
   FlattenedNode,
@@ -27,3 +27,7 @@ export {
   GenericCrudPage,
   type GenericCrudPageFeatures,
 } from './templates/GenericCrudPage';
+export {
+  GenericTreeCrudPage,
+  type GenericTreeCrudPageFeatures,
+} from './templates/GenericTreeCrudPage';

@@ -8,6 +8,7 @@ export { GenericCrudForm } from './molecules/GenericCrudForm';
 export { CrudBanners } from './molecules/CrudBanners';
 export { CrudSearchBar } from './molecules/CrudSearchBar';
 export { CrudHeaderBar } from './molecules/CrudHeaderBar';
+export { RootDropZone } from './molecules/RootDropZone';
 
 // Organisms
 export { CrudFormModal } from './organisms/CrudFormModal';
@@ -18,3 +19,4 @@ export { CrudPagination } from './organisms/CrudPagination';
 
 // Rows
 export { FlatRow } from './rows/FlatRow';
+export { TreeRow } from './rows/TreeRow';
