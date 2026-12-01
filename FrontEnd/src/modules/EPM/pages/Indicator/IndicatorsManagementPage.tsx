@@ -1,4 +1,4 @@
-//src/modules/EPM/pages/Indicator/CategoriesManagementPage.tsx
+//src/modules/EPM/pages/Indicator/IndicatorsManagementPage.tsx
 import React from "react";
 import {
   GenericCrudPage,

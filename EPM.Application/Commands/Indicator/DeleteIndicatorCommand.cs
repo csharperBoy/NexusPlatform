@@ -8,17 +8,11 @@ using System.Threading.Tasks;
 
 namespace EPM.Application.Commands.Indicator
 {
-    public enum DeleteMode
-    {
-        Restrict,
-        Cascade,
-        PromoteChildren
-    }
+   
 
     public record DeleteIndicatorCommand(
         Guid Id,
-        string? Title = null,
-        DeleteMode Mode = DeleteMode.Restrict
+        string? Title = null
     ) : IRequest<Result<bool>>;
 
     public class DeleteIndicatorCommandHandler
