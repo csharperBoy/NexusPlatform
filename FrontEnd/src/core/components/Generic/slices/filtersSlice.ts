@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { BaseEntity } from '../api/entities';
 import type { FiltersSlice } from './types';
-import type { FlatStoreState } from './storeType';
+import type { CrudBaseState } from './storeType';
 
 export const createFiltersSlice = <
   TDto extends BaseEntity,
@@ -9,7 +9,7 @@ export const createFiltersSlice = <
   TUpdateCmd,
   TSearchReq = unknown,
 >(): StateCreator<
-  FlatStoreState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
+  CrudBaseState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
   [],
   [],
   FiltersSlice

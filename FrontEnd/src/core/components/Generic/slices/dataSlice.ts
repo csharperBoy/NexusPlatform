@@ -2,7 +2,7 @@ import type { StateCreator } from 'zustand';
 import type { BaseEntity } from '../api/entities';
 import type { CrudApiOptions } from '../api/apiOptions';
 import type { DataSlice } from './types';
-import type { FlatStoreState } from './storeType';
+import type { CrudBaseState  } from './storeType';
 
 export const createDataSlice = <
   TDto extends BaseEntity,
@@ -10,7 +10,7 @@ export const createDataSlice = <
   TUpdateCmd,
   TSearchReq = unknown,
 >(): StateCreator<
-  FlatStoreState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
+  CrudBaseState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
   [],
   [],
   DataSlice<TDto>

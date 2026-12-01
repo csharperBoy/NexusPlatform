@@ -2,8 +2,13 @@ import type { CrudApi } from '../../api/types';
 import type { CrudApiOptions } from '../../api/apiOptions';
 import type { BaseEntity } from '../../api/entities';
 
-export interface SaveContext<TDto extends BaseEntity, TCreateCmd, TUpdateCmd> {
-  api: CrudApi<TDto, TCreateCmd, TUpdateCmd, unknown>;
+export interface SaveContext<
+  TDto extends BaseEntity,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+> {
+  api: CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq>;
   apiOptions?: CrudApiOptions;
 
   items: TDto[];
@@ -12,12 +17,8 @@ export interface SaveContext<TDto extends BaseEntity, TCreateCmd, TUpdateCmd> {
   modifiedIds: Set<string>;
   deletedIds: Set<string>;
 
-  /** تبدیل DTO به CreateCmd؛ اگر تعریف نشود، خود DTO ارسال می‌شود */
   mapToCreate?: (item: TDto) => TCreateCmd;
-  /** تبدیل DTO به UpdateCmd؛ اگر تعریف نشود، خود DTO ارسال می‌شود */
   mapToUpdate?: (item: TDto) => TUpdateCmd;
-
-  getId: (item: TDto) => string;
 }
 
 export interface SaveResult {
@@ -29,9 +30,12 @@ export interface SaveResult {
   itemErrors: Record<string, string>;
 }
 
-export type SaveStrategy<TDto extends BaseEntity, TCreateCmd, TUpdateCmd> = (
-  ctx: SaveContext<TDto, TCreateCmd, TUpdateCmd>,
-) => Promise<SaveResult>;
+export type SaveStrategy<
+  TDto extends BaseEntity,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+> = (ctx: SaveContext<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) => Promise<SaveResult>;
 
 export const emptySaveResult = (): SaveResult => ({
   createdCount: 0,

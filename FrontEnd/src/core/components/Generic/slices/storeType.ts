@@ -1,11 +1,19 @@
-import type { BaseEntity } from '../api/entities';
-import type { CrudSliceCore, DataSlice, SelectionListsSlice, FiltersSlice } from './types';
+import type { BaseEntity, HierarchicalEntity } from '../api/entities';
+import type {
+  CrudSliceCore,
+  DataSlice,
+  SelectionListsSlice,
+  FiltersSlice,
+  EditingSlice,
+  SelectionSlice,
+  DeleteSlice,
+  SaveSlice,
+  PaginationSlice,
+  FormSlice,
+  TreeSlice,
+} from './types';
 
-/**
- * تایپ کامل store برای حالت فلت.
- * با اضافه شدن sliceهای جدید، این تایپ هم گسترش می‌یابد.
- */
-export type FlatStoreState<
+export type CrudBaseState<
   TDto extends BaseEntity,
   TCreateCmd,
   TUpdateCmd,
@@ -13,4 +21,24 @@ export type FlatStoreState<
 > = CrudSliceCore<TDto, TCreateCmd, TUpdateCmd, TSearchReq> &
   DataSlice<TDto> &
   SelectionListsSlice &
-  FiltersSlice;
+  FiltersSlice &
+  EditingSlice<TDto> &
+  SelectionSlice &
+  DeleteSlice<TDto> &
+  SaveSlice &
+  PaginationSlice &
+  FormSlice<TDto>;
+
+export type FlatStoreState<
+  TDto extends BaseEntity,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+> = CrudBaseState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>;
+
+export type TreeStoreState<
+  TDto extends HierarchicalEntity,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+> = CrudBaseState<TDto, TCreateCmd, TUpdateCmd, TSearchReq> & TreeSlice<TDto>;

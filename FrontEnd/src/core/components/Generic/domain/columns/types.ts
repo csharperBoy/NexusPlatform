@@ -44,6 +44,15 @@ export interface ColumnDef<T> {
    *  - true      → همیشه در فرم افزودن هست
    *  - false     → هرگز در فرم افزودن نیست */
   editableInAdd?: boolean;
+  /** ورود به فرم ویرایش:
+   *  - undefined → از editable !== false پیروی می‌کند
+   *  - true      → همیشه در فرم ویرایش هست
+   *  - false     → هرگز در فرم ویرایش نیست */
+  editableInEdit?: boolean;
+  /** متن راهنمای زیر فیلد در فرم */
+  formHint?: string;
+  /** placeholder اختصاصی فرم (پیش‌فرض: label) */
+  formPlaceholder?: string;
   required?: boolean;
 
   // ─── Rendering ──────────────────────────

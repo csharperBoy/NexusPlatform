@@ -1,7 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { SelectionListDto } from '../api/entities';
 import type { SelectionListsSlice } from './types';
-import type { FlatStoreState } from './storeType';
+import type { CrudBaseState } from './storeType';
 
 export const createSelectionListsSlice = <
   TDto extends import('../api/entities').BaseEntity,
@@ -9,7 +9,7 @@ export const createSelectionListsSlice = <
   TUpdateCmd,
   TSearchReq = unknown,
 >(): StateCreator<
-  FlatStoreState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
+  CrudBaseState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
   [],
   [],
   SelectionListsSlice
