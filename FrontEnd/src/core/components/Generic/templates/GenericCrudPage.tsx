@@ -1,0 +1,257 @@
+import React, { useCallback } from 'react';
+import { CrudProvider } from '../store/CrudProvider';
+import {
+  createFlatStore,
+  type FlatStoreConfig,
+  type FlatStoreInstance,
+} from '../store/createFlatStore';
+import type { BaseEntity } from '../api/entities';
+import type { ColumnDef } from '../domain/columns/types';
+import {
+  useCrudData,
+  useCrudEditing,
+  useCrudDelete,
+  useCrudSave,
+  useCrudFilters,
+  useCrudForm,
+  useCrudSelection,
+  useCrudSelectionLists,
+  useCrudChanges,
+  useCrudPagination,
+  useFilteredItems,
+} from '../hooks';
+import { CrudHeaderBar } from '../ui/molecules/CrudHeaderBar';
+import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
+import { CrudBanners } from '../ui/molecules/CrudBanners';
+import { CrudTableShell } from '../ui/organisms/CrudTableShell';
+import { CrudDeleteModal } from '../ui/organisms/CrudDeleteModal';
+import { CrudFormModal } from '../ui/organisms/CrudFormModal';
+import { CrudPagination } from '../ui/organisms/CrudPagination';
+import { FlatRow } from '../ui/rows/FlatRow';
+
+export interface GenericCrudPageFeatures {
+  enableAdd?: boolean;
+  enableEdit?: boolean;
+  enableDelete?: boolean;
+  enableSearch?: boolean;
+  enableColumnFilter?: boolean;
+  enableStatusColumn?: boolean;
+  enablePagination?: boolean;
+  addPresentation?: 'modal' | 'page';
+  editPresentation?: 'modal' | 'page';
+}
+
+interface GenericCrudPageProps<
+  TDto extends BaseEntity,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+> {
+  title: string;
+  columns: ColumnDef<TDto>[];
+  storeConfig: FlatStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>;
+  pageFeatures?: GenericCrudPageFeatures;
+}
+
+export function GenericCrudPage<
+  TDto extends BaseEntity,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+>({ title, columns, storeConfig, pageFeatures }: GenericCrudPageProps<
+  TDto,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq
+>) {
+  const storeRef = React.useRef<FlatStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
+  if (!storeRef.current) {
+    storeRef.current = createFlatStore<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({
+      ...storeConfig,
+      columns,
+    });
+  }
+
+  return (
+    <CrudProvider store={storeRef.current}>
+      <CrudPageBody
+        title={title}
+        columns={columns}
+        pageFeatures={pageFeatures}
+      />
+    </CrudProvider>
+  );
+}
+
+interface CrudPageBodyProps<TDto extends BaseEntity> {
+  title: string;
+  columns: ColumnDef<TDto>[];
+  pageFeatures?: GenericCrudPageFeatures;
+}
+
+function CrudPageBody<TDto extends BaseEntity>({
+  title,
+  columns,
+  pageFeatures,
+}: CrudPageBodyProps<TDto>) {
+  const {
+    enableAdd = true,
+    enableEdit = true,
+    enableDelete = true,
+    enableSearch = true,
+    enableColumnFilter = true,
+    enableStatusColumn = true,
+    enablePagination = true,
+    addPresentation = 'modal',
+    editPresentation = 'modal',
+  } = pageFeatures ?? {};
+
+  const { items, isLoading, error: dataError } = useCrudData<TDto, any, any>();
+  const { newItemIds, modifiedIds, setField, resetChanges } = useCrudEditing<TDto, any, any>();
+  const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } =
+    useCrudSelection<any, any>();
+  const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } =
+    useCrudFilters<any, any>();
+  const { selectionLists } = useCrudSelectionLists<any, any>();
+  const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
+  const { deleteTarget, isDeleting, deleteError, openDeleteModal, closeDeleteModal, confirmDelete } =
+    useCrudDelete<TDto, any, any>();
+  const { formMode, formTarget, formParentId, formPresentation, isFormSaving, formError,
+    openAddForm, openEditForm, closeForm, submitForm } = useCrudForm<TDto, any, any>();
+  const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
+  const { pagination, setPagination } = useCrudPagination<any, any>();
+  const { filteredItems, pagedItems } = useFilteredItems<TDto>();
+
+  const handleRowClick = useCallback(
+    (e: React.MouseEvent, id: string) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+      if (e.ctrlKey || e.metaKey) {
+        toggleSelection(id);
+      } else if (e.shiftKey && lastSelectedId) {
+        const orderedIds = pagedItems.map((it) => it.id);
+        selectRange(lastSelectedId, id, orderedIds);
+      } else {
+        selectOnly(id);
+      }
+    },
+    [toggleSelection, lastSelectedId, pagedItems, selectRange, selectOnly],
+  );
+
+  const handleAdd = useCallback(() => {
+    openAddForm({ presentation: addPresentation });
+  }, [openAddForm, addPresentation]);
+
+  const handleEdit = useCallback(
+    (item: TDto) => {
+      openEditForm(item, { presentation: editPresentation });
+    },
+    [openEditForm, editPresentation],
+  );
+
+  const handleDelete = useCallback(
+    (item: TDto) => {
+      const displayTitle = String((item as any).title ?? (item as any).name ?? item.id);
+      openDeleteModal(item, displayTitle);
+    },
+    [openDeleteModal],
+  );
+
+  const formInitialValues: Record<string, unknown> | undefined =
+    formMode === 'edit' && formTarget
+      ? (formTarget as unknown as Record<string, unknown>)
+      : formMode === 'add' && formParentId != null
+        ? { parentId: formParentId }
+        : undefined;
+
+  const showActionsColumn = enableEdit || enableDelete;
+  const displayError = dataError ?? saveError;
+
+  return (
+    <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
+      <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">
+        <CrudHeaderBar
+          title={title}
+          totalCount={items.length}
+          selectedCount={selectedIds.size}
+          newCount={newCount}
+          modifiedCount={modifiedCount}
+          hasChanges={hasChanges}
+          saving={saving}
+          onSave={() => runSave()}
+          onReset={resetChanges}
+          onAdd={enableAdd ? handleAdd : undefined}
+        />
+
+        <CrudBanners error={displayError} success={successMessage} />
+
+        {enableSearch && (
+          <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
+        )}
+      </div>
+
+      <CrudTableShell<TDto>
+        columns={columns}
+        rows={pagedItems}
+        getRowKey={(item) => item.id}
+        isLoading={isLoading}
+        emptyMessage="رکوردی یافت نشد."
+        showColumnFilters={enableColumnFilter}
+        columnFilters={columnFilters}
+        onColumnFilterChange={setColumnFilter}
+        showActionsColumn={showActionsColumn}
+        renderRow={(item) => (
+          <FlatRow<TDto>
+            item={item}
+            columns={columns}
+            selectionLists={selectionLists}
+            isSelected={selectedIds.has(item.id)}
+            isModified={modifiedIds.has(item.id)}
+            isNew={newItemIds.has(item.id)}
+            showStatusColumn={enableStatusColumn}
+            showActionsColumn={showActionsColumn}
+            enableEdit={enableEdit}
+            enableDelete={enableDelete}
+            onFieldChange={setField}
+            onRowClick={handleRowClick}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        )}
+      />
+
+      {enablePagination && pagination && (
+        <CrudPagination
+          pagination={pagination}
+          onChange={setPagination}
+          totalFiltered={filteredItems.length}
+        />
+      )}
+
+      {formMode !== 'closed' && formPresentation === 'modal' && (
+        <CrudFormModal<TDto>
+          open
+          mode={formMode}
+          columns={columns}
+          selectionLists={selectionLists}
+          initialValues={formInitialValues}
+          isSaving={isFormSaving}
+          error={formError}
+          onSubmit={submitForm}
+          onClose={closeForm}
+        />
+      )}
+
+      <CrudDeleteModal
+        open={!!deleteTarget}
+        title={deleteTarget?.title ?? ''}
+        isModified={deleteTarget?.isModified}
+        isDeleting={isDeleting}
+        error={deleteError}
+        onCancel={closeDeleteModal}
+        onConfirm={confirmDelete}
+      />
+    </div>
+  );
+}

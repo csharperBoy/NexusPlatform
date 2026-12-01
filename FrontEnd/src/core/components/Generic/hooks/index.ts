@@ -20,7 +20,8 @@ import type {
 import type { TreeStoreState } from '../slices/storeType';
 
 export { useCrudForm } from './useCrudForm';
-
+export { useFilteredItems } from './useFilteredItems';
+export { useCrudChanges } from './useCrudChanges';
 export function useCrudData<TDto extends BaseEntity, C, U, S = unknown>() {
   return useCrudStore<DataSlice<TDto> & { columns: ColumnDef<TDto>[] }, DataSlice<TDto> & { columns: ColumnDef<TDto>[] }>(
     useShallow((s) => ({
@@ -147,23 +148,6 @@ export function useCrudTree<
       moveNodes: s.moveNodes,
       addChild: s.addChild,
       discardNew: s.discardNew,
-    })),
-  );
-}
-
-/** hook کمکی: hasChanges و counts */
-export function useCrudChanges<C, U, S = unknown>() {
-  return useCrudStore<
-    { newItemIds: Set<string>; modifiedIds: Set<string>; deletedIds: Set<string> },
-    { hasChanges: boolean; newCount: number; modifiedCount: number; deletedCount: number; totalChanges: number }
-  >(
-    useShallow((s: any) => ({
-      hasChanges:
-        s.modifiedIds.size > 0 || s.newItemIds.size > 0 || s.deletedIds.size > 0,
-      newCount: s.newItemIds.size,
-      modifiedCount: s.modifiedIds.size,
-      deletedCount: s.deletedIds.size,
-      totalChanges: s.modifiedIds.size + s.newItemIds.size + s.deletedIds.size,
     })),
   );
 }
