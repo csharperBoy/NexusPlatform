@@ -199,7 +199,10 @@ function TreeRowInner<T extends HierarchicalEntity>({
       })}
 
       {showStatusColumn && (
-        <td className="py-2 px-4 text-center">
+        <td
+          className="py-2 px-4 text-center"
+          style={{ minWidth: 100 }}
+        >
           <StatusBadge variant={statusVariant} />
         </td>
       )}

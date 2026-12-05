@@ -415,6 +415,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   showColumnFilters={enableColumnFilter}
   columnFilters={columnFilters}
   onColumnFilterChange={setColumnFilter}
+  showStatusColumn={enableStatusColumn}  
   showActionsColumn={showActionsColumn}
   stickyAction={stickyAction}
   stickyActionWidth={stickyActionWidth}

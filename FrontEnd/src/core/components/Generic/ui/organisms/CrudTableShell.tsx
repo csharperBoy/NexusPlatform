@@ -4,18 +4,20 @@ import type { ColumnDef } from '../../domain/columns/types';
 import {
   computeStickyLayout,
   stickyCellStyle,
+  type StickyLayout,
 } from '../sticky';
 
 interface CrudTableShellProps<T extends BaseEntity> {
   columns: ColumnDef<T>[];
   rows: T[];
   getRowKey: (item: T) => string;
-  renderRow: (item: T, stickyLayout: import('../sticky').StickyLayout) => ReactNode;
+  renderRow: (item: T, stickyLayout: StickyLayout) => ReactNode;
   isLoading: boolean;
   emptyMessage?: string;
   showColumnFilters: boolean;
   columnFilters: Record<string, string>;
   onColumnFilterChange: (colKey: string, value: string) => void;
+  showStatusColumn?: boolean;
   showActionsColumn: boolean;
   actionsLabel?: string;
   stickyAction?: 'left' | 'right';
@@ -32,6 +34,7 @@ export function CrudTableShell<T extends BaseEntity>({
   showColumnFilters,
   columnFilters,
   onColumnFilterChange,
+  showStatusColumn = false,
   showActionsColumn,
   actionsLabel = 'عملیات',
   stickyAction,
@@ -42,19 +45,20 @@ export function CrudTableShell<T extends BaseEntity>({
     [columns, stickyAction, stickyActionWidth],
   );
 
-  // عرض ثابت برای ستون action — تا header و body هم‌عرض باشند
   const actionWidth = stickyActionWidth ?? 100;
+  const statusWidth = 100; // هم‌عرض با سلول Status در FlatRow/TreeRow
 
-  const colSpan = columns.length + (showActionsColumn ? 1 : 0);
+  const colSpan =
+    columns.length +
+    (showStatusColumn ? 1 : 0) +
+    (showActionsColumn ? 1 : 0);
 
-  // پس‌زمینه‌ی سالید برای sticky cells (مستقل از inherit)
   const HEADER_BG = 'bg-gray-50 dark:bg-gray-700';
 
   return (
     <div className="overflow-x-auto w-full max-w-full min-w-0 [contain:inline-size] rounded-xl border border-gray-200 shadow-sm bg-white dark:border-gray-700 dark:bg-gray-800">
       <table className="w-full min-w-max text-right text-sm text-gray-700 dark:text-gray-300">
         <thead className="text-xs text-gray-700 dark:text-gray-300">
-          {/* ─── Header row ─── */}
           <tr className={HEADER_BG}>
             {columns.map((col) => {
               const info = stickyMap[String(col.key)];
@@ -73,6 +77,14 @@ export function CrudTableShell<T extends BaseEntity>({
                 </th>
               );
             })}
+            {showStatusColumn && (
+              <th
+                className="p-3 font-semibold text-center whitespace-nowrap"
+                style={{ minWidth: statusWidth }}
+              >
+                وضعیت
+              </th>
+            )}
             {showActionsColumn && (
               <th
                 className={`p-3 font-semibold text-center whitespace-nowrap ${
@@ -88,7 +100,6 @@ export function CrudTableShell<T extends BaseEntity>({
             )}
           </tr>
 
-          {/* ─── Filter row ─── */}
           {showColumnFilters && (
             <tr className={HEADER_BG}>
               {columns.map((col) => {
@@ -111,6 +122,9 @@ export function CrudTableShell<T extends BaseEntity>({
                   </th>
                 );
               })}
+              {showStatusColumn && (
+                <th className="px-2 py-1.5" style={{ minWidth: statusWidth }} />
+              )}
               {showActionsColumn && (
                 <th
                   className={`px-2 py-1.5 ${stickyAction ? HEADER_BG : ''}`}

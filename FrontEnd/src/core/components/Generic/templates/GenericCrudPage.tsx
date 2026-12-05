@@ -209,6 +209,7 @@ function CrudPageBody<TDto extends BaseEntity>({
         showColumnFilters={enableColumnFilter}
         columnFilters={columnFilters}
         onColumnFilterChange={setColumnFilter}
+        showStatusColumn={enableStatusColumn}    
         showActionsColumn={showActionsColumn}
         stickyAction={stickyAction}
         stickyActionWidth={stickyActionWidth}

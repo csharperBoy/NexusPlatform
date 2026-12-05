@@ -89,7 +89,10 @@ function FlatRowInner<T extends BaseEntity>({
       })}
 
       {showStatusColumn && (
-        <td className="p-2 text-center">
+        <td
+          className="p-2 text-center"
+          style={{ minWidth: 100 }}
+        >
           <StatusBadge variant={statusVariant} />
         </td>
       )}
