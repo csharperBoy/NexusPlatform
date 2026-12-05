@@ -40,7 +40,7 @@ export function CrudFormModal<TDto extends BaseEntity>({
       }}
     >
       <div className="w-full max-w-lg max-h-[90vh] rounded-xl bg-white shadow-xl dark:bg-gray-800 flex flex-col">
-        <h3 className="mb-4 mt-6 mx-6 text-lg font-bold text-gray-900 dark:text-white shrink-0">
+        <h3 className="mt-6 mb-4 mx-6 text-lg font-bold text-gray-900 dark:text-white shrink-0">
           {title}
         </h3>
         <div className="px-6 pb-6 overflow-y-auto min-h-0">
