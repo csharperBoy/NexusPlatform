@@ -17,6 +17,8 @@ interface CrudTableShellProps<T extends BaseEntity> {
   showColumnFilters: boolean;
   columnFilters: Record<string, string>;
   onColumnFilterChange: (colKey: string, value: string) => void;
+  /** ستون درگ‌واِدراپ (فقط درخت) */
+  showDragColumn?: boolean;
   showStatusColumn?: boolean;
   showActionsColumn: boolean;
   actionsLabel?: string;
@@ -34,6 +36,7 @@ export function CrudTableShell<T extends BaseEntity>({
   showColumnFilters,
   columnFilters,
   onColumnFilterChange,
+  showDragColumn = false,
   showStatusColumn = false,
   showActionsColumn,
   actionsLabel = 'عملیات',
@@ -46,10 +49,11 @@ export function CrudTableShell<T extends BaseEntity>({
   );
 
   const actionWidth = stickyActionWidth ?? 100;
-  const statusWidth = 100; // هم‌عرض با سلول Status در FlatRow/TreeRow
+  const statusWidth = 100;
 
   const colSpan =
     columns.length +
+    (showDragColumn ? 1 : 0) +
     (showStatusColumn ? 1 : 0) +
     (showActionsColumn ? 1 : 0);
 
@@ -60,6 +64,9 @@ export function CrudTableShell<T extends BaseEntity>({
       <table className="w-full min-w-max text-right text-sm text-gray-700 dark:text-gray-300">
         <thead className="text-xs text-gray-700 dark:text-gray-300">
           <tr className={HEADER_BG}>
+            {showDragColumn && (
+              <th className="p-3 w-10 text-center font-semibold">جابه‌جایی</th>
+            )}
             {columns.map((col) => {
               const info = stickyMap[String(col.key)];
               return (
@@ -102,6 +109,7 @@ export function CrudTableShell<T extends BaseEntity>({
 
           {showColumnFilters && (
             <tr className={HEADER_BG}>
+              {showDragColumn && <th className="px-2 py-1.5 w-10" />}
               {columns.map((col) => {
                 const info = stickyMap[String(col.key)];
                 return (

@@ -17,6 +17,7 @@ export interface TreeRowProps<T extends HierarchicalEntity> {
   enableDragDrop: boolean;
   enableInlineAddChild: boolean;
   stickyLayout: StickyLayout;
+  actionWidth?: number;
   onFieldChange: (id: string, field: string, value: unknown) => void;
   onRowClick: (e: React.MouseEvent, id: string) => void;
   onEdit: (item: T) => void;
@@ -42,6 +43,7 @@ function TreeRowInner<T extends HierarchicalEntity>({
   enableDragDrop,
   enableInlineAddChild,
   stickyLayout,
+  actionWidth,
   onFieldChange,
   onRowClick,
   onEdit,
@@ -199,10 +201,7 @@ function TreeRowInner<T extends HierarchicalEntity>({
       })}
 
       {showStatusColumn && (
-        <td
-          className="py-2 px-4 text-center"
-          style={{ minWidth: 100 }}
-        >
+        <td className="py-2 px-4 text-center" style={{ minWidth: 100 }}>
           <StatusBadge variant={statusVariant} />
         </td>
       )}
@@ -212,7 +211,10 @@ function TreeRowInner<T extends HierarchicalEntity>({
           className={`py-2 px-3 text-center whitespace-nowrap ${
             stickyLayout['__action__'] ? stickyBg : ''
           }`}
-          style={stickyCellStyle(stickyLayout['__action__'], 5)}
+          style={{
+            minWidth: actionWidth,
+            ...stickyCellStyle(stickyLayout['__action__'], 5),
+          }}
         >
           <div className="inline-flex items-center gap-1">
             {enableEdit && (

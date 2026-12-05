@@ -406,50 +406,52 @@ function TreePageBody<TDto extends HierarchicalEntity>({
         />
       )}
 
-      <CrudTableShell<TDto>
-  columns={columns}
-  rows={rows.map((r) => r.node)}
-  getRowKey={(item) => item.id}
-  isLoading={isLoading}
-  emptyMessage="رکوردی یافت نشد."
-  showColumnFilters={enableColumnFilter}
-  columnFilters={columnFilters}
-  onColumnFilterChange={setColumnFilter}
-  showStatusColumn={enableStatusColumn}  
-  showActionsColumn={showActionsColumn}
-  stickyAction={stickyAction}
-  stickyActionWidth={stickyActionWidth}
-  renderRow={(item, stickyLayout) => {
-    const row = rows.find((r) => r.node.id === item.id);
-    if (!row) return <tr key={item.id} />;
-    return (
-      <TreeRow<TDto>
-        row={row}
+            <CrudTableShell<TDto>
         columns={columns}
-        selectionLists={selectionLists}
+        rows={rows.map((r) => r.node)}
+        getRowKey={(item) => item.id}
+        isLoading={isLoading}
+        emptyMessage="رکوردی یافت نشد."
+        showColumnFilters={enableColumnFilter}
+        columnFilters={columnFilters}
+        onColumnFilterChange={setColumnFilter}
+        showDragColumn={enableDragDrop}
         showStatusColumn={enableStatusColumn}
         showActionsColumn={showActionsColumn}
-        enableEdit={enableEdit}
-        enableDelete={enableDelete}
-        enableDragDrop={enableDragDrop}
-        enableInlineAddChild={enableInlineAddChild}
-        stickyLayout={stickyLayout}
-        onFieldChange={setField}
-        onRowClick={handleRowClick}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        onToggleExpand={toggleExpand}
-        onAddChild={handleAddChild}
-        onDiscardNew={discardNew}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onDragEnd={handleDragEnd}
+        stickyAction={stickyAction}
+        stickyActionWidth={stickyActionWidth}
+        renderRow={(item, stickyLayout) => {
+          const row = rows.find((r) => r.node.id === item.id);
+          if (!row) return <tr key={item.id} />;
+          return (
+            <TreeRow<TDto>
+              row={row}
+              columns={columns}
+              selectionLists={selectionLists}
+              showStatusColumn={enableStatusColumn}
+              showActionsColumn={showActionsColumn}
+              enableEdit={enableEdit}
+              enableDelete={enableDelete}
+              enableDragDrop={enableDragDrop}
+              enableInlineAddChild={enableInlineAddChild}
+              stickyLayout={stickyLayout}
+              actionWidth={stickyActionWidth ?? 100}
+              onFieldChange={setField}
+              onRowClick={handleRowClick}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onToggleExpand={toggleExpand}
+              onAddChild={handleAddChild}
+              onDiscardNew={discardNew}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onDragEnd={handleDragEnd}
+            />
+          );
+        }}
       />
-    );
-  }}
-/>
 
       {formMode !== 'closed' && formPresentation === 'modal' && (
         <CrudFormModal<TDto>
