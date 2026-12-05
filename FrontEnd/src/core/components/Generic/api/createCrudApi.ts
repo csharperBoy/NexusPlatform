@@ -17,6 +17,12 @@ export interface CrudApiConfig {
   moduleName: string;
   /** مسیر resource — مثلاً 'Category' (بدون /) */
   resourcePath: string;
+  
+  /**
+   * پیشوند مسیر API. مثلاً '/api/epm'.
+   * اگر تنظیم نشود، خالی است (URL = '/{resourcePath}/...').
+   */
+  apiPrefix?: string;
 }
 
 const generateTempId = (): string =>
@@ -61,8 +67,8 @@ export function createCrudApi<
   TUpdateCmd,
   TSearchReq = unknown,
 >(config: CrudApiConfig): CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq> {
-  const { moduleName, resourcePath } = config;
-  const base = `/${resourcePath}`;
+  const { moduleName, resourcePath, apiPrefix = '' } = config;
+  const base = `${apiPrefix}/${resourcePath}`;
 
   const getApi = () => getAPI(moduleName);
 

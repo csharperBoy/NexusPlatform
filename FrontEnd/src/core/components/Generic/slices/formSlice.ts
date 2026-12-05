@@ -61,40 +61,89 @@ export const createFormSlice = <
     set({ isFormSaving: true, formError: null });
 
     try {
+      // ═══════════ ADD ═══════════
       if (state.formMode === 'add') {
-        const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
         const defaults = state.getCreateDefaults?.() ?? {};
-
-        const draft: Record<string, unknown> = {
+        const draft = {
           ...defaults,
           ...data,
-          id: tempId,
           ...(state.formParentId != null ? { parentId: state.formParentId } : {}),
-        };
+        } as unknown as TDto;
+
+        const cmd = state.mapToCreate
+          ? state.mapToCreate(draft)
+          : (draft as unknown as TCreateCmd);
+
+        const res = await state.api.create(cmd, state.apiOptions);
+        const newItem = { ...draft, id: res.id } as TDto;
 
         set((s) => ({
-          items: [draft as TDto, ...s.items],
-          newItemIds: new Set(s.newItemIds).add(tempId),
-          selectedIds: new Set([tempId]),
-          lastSelectedId: tempId,
+          items: [newItem, ...s.items],
+          initialItems: res.offlineQueued
+            ? s.initialItems
+            : [newItem, ...s.initialItems],
+          newItemIds: res.offlineQueued
+            ? new Set(s.newItemIds).add(res.id)
+            : s.newItemIds,
+          selectedIds: new Set([res.id]),
+          lastSelectedId: res.id,
           formMode: 'closed',
           formTarget: null,
           formParentId: null,
           isFormSaving: false,
+          successMessage: res.offlineQueued
+            ? 'ارتباط قطع است. رکورد در صف ذخیره شد.'
+            : 'رکورد جدید ثبت شد.',
         }));
-      } else {
-        const target = state.formTarget;
-        if (!target) throw new Error('edit target missing');
 
+        const msg = get().successMessage;
+        if (msg) {
+          setTimeout(() => {
+            if (get().successMessage === msg) set({ successMessage: null });
+          }, 4000);
+        }
+        return;
+      }
+
+      // ═══════════ EDIT ═══════════
+      const target = state.formTarget;
+      if (!target) throw new Error('edit target missing');
+
+      const updated = { ...target, ...data } as TDto;
+
+      // آیتم جدید (افزوده‌شده به‌صورت inline) هنوز در سرور نیست — local update
+      if (state.newItemIds.has(target.id)) {
         set((s) => ({
-          items: s.items.map((it) =>
-            it.id === target.id ? ({ ...it, ...data } as TDto) : it,
-          ),
+          items: s.items.map((it) => (it.id === target.id ? updated : it)),
           formMode: 'closed',
           formTarget: null,
           isFormSaving: false,
         }));
+        return;
       }
+
+      const cmd = state.mapToUpdate
+        ? state.mapToUpdate(updated)
+        : (updated as unknown as TUpdateCmd);
+
+      await state.api.update(target.id, cmd, state.apiOptions);
+
+      set((s) => ({
+        items: s.items.map((it) => (it.id === target.id ? updated : it)),
+        initialItems: s.initialItems.map((it) =>
+          it.id === target.id ? updated : it,
+        ),
+        formMode: 'closed',
+        formTarget: null,
+        isFormSaving: false,
+        successMessage: 'تغییرات ذخیره شد.',
+      }));
+
+      setTimeout(() => {
+        if (get().successMessage === 'تغییرات ذخیره شد.') {
+          set({ successMessage: null });
+        }
+      }, 4000);
     } catch (err: any) {
       set({
         isFormSaving: false,

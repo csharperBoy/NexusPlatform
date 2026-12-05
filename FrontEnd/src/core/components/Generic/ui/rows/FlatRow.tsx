@@ -52,20 +52,31 @@ function FlatRowInner<T extends BaseEntity>({
       className={`transition-colors cursor-pointer ${rowBg}`}
       onClick={(e) => onRowClick(e, item.id)}
     >
-      {columns.map((col) => (
-        <td
-          key={String(col.key)}
-          className="p-2 align-middle"
-          style={col.minWidth ? { minWidth: `${col.minWidth}px` } : undefined}
-        >
-          <CrudCell
-            col={col}
-            item={item}
-            selectionLists={selectionLists}
-            onFieldChange={onFieldChange}
-          />
-        </td>
-      ))}
+      {columns.map((col) => {
+        const stickyStyle: React.CSSProperties = col.sticky === 'left'
+          ? { position: 'sticky', left: 0, zIndex: 5 }
+          : col.sticky === 'right'
+            ? { position: 'sticky', right: 0, zIndex: 5 }
+            : {};
+
+        return (
+          <td
+            key={String(col.key)}
+            className={`p-2 align-middle ${col.sticky ? 'bg-inherit' : ''}`}
+            style={{
+              ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
+              ...stickyStyle,
+            }}
+          >
+            <CrudCell
+              col={col}
+              item={item}
+              selectionLists={selectionLists}
+              onFieldChange={onFieldChange}
+            />
+          </td>
+        );
+      })}
 
       {showStatusColumn && (
         <td className="p-2 text-center">
@@ -74,7 +85,10 @@ function FlatRowInner<T extends BaseEntity>({
       )}
 
       {showActionsColumn && (
-        <td className="p-2 text-center whitespace-nowrap">
+        <td
+          className="p-2 text-center whitespace-nowrap bg-inherit"
+          style={{ position: 'sticky', right: 0, zIndex: 5 }}
+        >
           <div className="inline-flex items-center gap-1">
             {enableEdit && (
               <button

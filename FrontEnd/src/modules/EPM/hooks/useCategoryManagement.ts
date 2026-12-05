@@ -15,8 +15,9 @@ export const categoryCrudApi = createCrudApi<
   CreateCategoryCommand,
   UpdateCategoryCommand
 >({
-  moduleName: "EPM",
+  moduleName: "epm",
   resourcePath: "Category",
+  apiPrefix: "/api/epm",
 });
 
 export function useCategoryManagement() {

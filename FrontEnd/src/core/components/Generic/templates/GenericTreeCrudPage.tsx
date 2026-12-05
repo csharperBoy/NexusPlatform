@@ -286,14 +286,15 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   // ─── Add / Edit / Delete ───
   const handleAddChild = useCallback(
     (parentId: string | null) => {
-      if (addMode === 'inline') {
+      const isTempParent = parentId != null && newItemIds.has(parentId);
+      if (addMode === 'inline' || isTempParent) {
         const tempId = addChild(parentId);
         if (tempId === null) alert(`حداکثر ${maxDepth ?? '—'} سطح مجاز است!`);
       } else {
         openAddForm({ parentId, presentation: 'modal' });
       }
     },
-    [addMode, addChild, openAddForm, maxDepth],
+    [addMode, addChild, openAddForm, maxDepth, newItemIds],
   );
 
   const handleEdit = useCallback(

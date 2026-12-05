@@ -11,8 +11,9 @@ export const indicatorCrudApi = createCrudApi<
   CreateIndicatorCommand,
   UpdateIndicatorCommand
 >({
-  moduleName: "EPM",
+  moduleName: "epm",
   resourcePath: "Indicator",
+  apiPrefix: "/api/epm",
 });
 
 export function useIndicatorManagement() {

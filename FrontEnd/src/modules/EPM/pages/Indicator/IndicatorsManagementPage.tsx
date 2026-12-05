@@ -56,7 +56,15 @@ const desirabilityOptions: SelectionListDto[] = enumToSelectionList(
 // نکته: valueType: "number" برای selectهای enum عددی الزامی است
 // تا SearchableSelect مقدار string ("29") را به عدد (29) تبدیل کند
 const columns: ColumnDef<IndicatorDto>[] = [
-  { key: "title", label: "عنوان", type: "text", required: true, minWidth: 220 },
+ {
+    key: 'title',
+    label: 'عنوان',
+    type: 'text',
+    required: true,
+    minWidth: 220,
+    sticky: 'right',      
+    stickyWidth: 220,
+  },
   { key: "code", label: "کد", type: "text", required: true, minWidth: 120 },
   {
     key: "type",
@@ -124,6 +132,12 @@ const columns: ColumnDef<IndicatorDto>[] = [
     type: "date",
     required: true,
     minWidth: 130,
+  },{
+    key: "lkpForm",
+    label: "فرم",
+    type: "text",
+    required: true,
+    minWidth: 50,
   },
   {
     key: "description",
@@ -141,7 +155,7 @@ const pageFeatures: GenericCrudPageFeatures = {
   enableSearch: true,
   enableColumnFilter: true,
   enableStatusColumn: true,
-  enablePagination: true,
+  enablePagination: true,  
   addPresentation: "modal",
   editPresentation: "modal",
 };

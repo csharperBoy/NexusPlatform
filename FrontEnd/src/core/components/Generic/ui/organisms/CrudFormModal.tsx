@@ -34,25 +34,27 @@ export function CrudFormModal<TDto extends BaseEntity>({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSaving) onClose();
       }}
     >
-      <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
-        <h3 className="mb-4 text-lg font-bold text-gray-900 dark:text-white">
+      <div className="w-full max-w-lg max-h-[90vh] rounded-xl bg-white shadow-xl dark:bg-gray-800 flex flex-col">
+        <h3 className="mb-4 mt-6 mx-6 text-lg font-bold text-gray-900 dark:text-white shrink-0">
           {title}
         </h3>
-        <GenericCrudForm
-          mode={mode}
-          columns={columns}
-          selectionLists={selectionLists}
-          initialValues={initialValues}
-          isSaving={isSaving}
-          error={error}
-          onSubmit={onSubmit}
-          onCancel={onClose}
-        />
+        <div className="px-6 pb-6 overflow-y-auto min-h-0">
+          <GenericCrudForm
+            mode={mode}
+            columns={columns}
+            selectionLists={selectionLists}
+            initialValues={initialValues}
+            isSaving={isSaving}
+            error={error}
+            onSubmit={onSubmit}
+            onCancel={onClose}
+          />
+        </div>
       </div>
     </div>
   );

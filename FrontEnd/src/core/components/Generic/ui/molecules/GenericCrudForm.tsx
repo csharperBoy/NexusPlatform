@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { BaseEntity, SelectionListDto } from '../../api/entities';
 import type { ColumnDef } from '../../domain/columns/types';
 import type { FormMode } from '../../slices/types';
+import { normalizeValue } from '../../domain/columns/normalize';
 import { FormField } from '../atoms/FormField';
 
 interface GenericCrudFormProps<TDto extends BaseEntity> {
@@ -15,12 +16,6 @@ interface GenericCrudFormProps<TDto extends BaseEntity> {
   onCancel: () => void;
 }
 
-/**
- * فرم عمومی ساخته‌شده از columns.
- * - در `add`: ستون‌های `editableInAdd !== false` و `editable !== false`
- * - در `edit`: ستون‌های `editableInEdit !== false` و `editable !== false`
- * - validation: فقط `required`
- */
 export function GenericCrudForm<TDto extends BaseEntity>({
   mode,
   columns,
@@ -31,8 +26,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
   onSubmit,
   onCancel,
 }: GenericCrudFormProps<TDto>) {
-
-const visibleColumns = useMemo(() => {
+  const visibleColumns = useMemo(() => {
     return columns.filter((col) => {
       if (mode === 'add') {
         if (col.editableInAdd === false) return false;
@@ -51,7 +45,6 @@ const visibleColumns = useMemo(() => {
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  // ─── مقدار اولیه ───
   useEffect(() => {
     const init: Record<string, unknown> = {};
     visibleColumns.forEach((col) => {
@@ -92,21 +85,28 @@ const visibleColumns = useMemo(() => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // همه‌ی فیلدها را touched کن
+
     const allTouched: Record<string, boolean> = {};
     visibleColumns.forEach((c) => (allTouched[String(c.key)] = true));
     setTouched(allTouched);
 
     if (!canSubmit) return;
 
-    const payload = { ...values };
-    // حذف فیلدهای غیرضروری که در edit نباید ارسال شوند؟ نه — بگذار همه بروند
+    // ─── نرمال‌سازی مقادیر بر اساس valueType ستون ───
+    const payload: Record<string, unknown> = { ...values };
+    visibleColumns.forEach((col) => {
+      const key = String(col.key);
+      if (key in payload) {
+        payload[key] = normalizeValue(col, payload[key]);
+      }
+    });
+
     onSubmit(payload);
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="max-h-[60vh] overflow-y-auto space-y-4 px-1">
+      <div className="space-y-4 px-1">
         {visibleColumns.map((col) => {
           const key = String(col.key);
           const isInvalid =
