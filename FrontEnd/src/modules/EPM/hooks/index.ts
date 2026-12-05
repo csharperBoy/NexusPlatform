@@ -1,2 +1,3 @@
 //src/modules/Trader/hooks/index.ts
-export { useCategoryManagement, CategoryCrudApi } from "./useCategoryManagement";
+export { useCategoryManagement, categoryCrudApi } from "./useCategoryManagement";
+export { useIndicatorManagement, indicatorCrudApi } from "./useIndicatorManagement";
