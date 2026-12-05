@@ -20,3 +20,6 @@ export { CrudPagination } from './organisms/CrudPagination';
 // Rows
 export { FlatRow } from './rows/FlatRow';
 export { TreeRow } from './rows/TreeRow';
+
+export { computeStickyLayout, stickyCellStyle } from './sticky';
+export type { StickyInfo, StickyLayout } from './sticky';

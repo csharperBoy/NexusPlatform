@@ -3,6 +3,7 @@ import type { BaseEntity, SelectionListDto } from '../../api/entities';
 import type { ColumnDef } from '../../domain/columns/types';
 import { CrudCell } from '../atoms/CrudCell';
 import { StatusBadge } from '../atoms/StatusBadge';
+import { stickyCellStyle, type StickyLayout } from '../sticky';
 
 export interface FlatRowProps<T extends BaseEntity> {
   item: T;
@@ -15,6 +16,9 @@ export interface FlatRowProps<T extends BaseEntity> {
   showActionsColumn: boolean;
   enableEdit: boolean;
   enableDelete: boolean;
+  stickyLayout: StickyLayout;
+  /** عرض ثابت ستون action (برای هم‌عرضی با header) */
+  actionWidth?: number;
   onFieldChange: (id: string, field: string, value: unknown) => void;
   onRowClick: (e: React.MouseEvent, id: string) => void;
   onEdit: (item: T) => void;
@@ -32,6 +36,8 @@ function FlatRowInner<T extends BaseEntity>({
   showActionsColumn,
   enableEdit,
   enableDelete,
+  stickyLayout,
+    actionWidth,
   onFieldChange,
   onRowClick,
   onEdit,
@@ -45,27 +51,31 @@ function FlatRowInner<T extends BaseEntity>({
         ? 'bg-amber-50/40'
         : 'hover:bg-gray-50/80';
 
+  // ─── پس‌زمینه‌ی سالید برای سلول‌های sticky ───
+  const stickyBg = isNew
+    ? 'bg-emerald-50'
+    : isSelected
+      ? 'bg-blue-100'
+      : isModified
+        ? 'bg-amber-50'
+        : 'bg-white group-hover:bg-gray-50';
+
   const statusVariant = isNew ? 'new' : isModified ? 'modified' : 'none';
 
   return (
     <tr
-      className={`transition-colors cursor-pointer ${rowBg}`}
+      className={`group transition-colors cursor-pointer ${rowBg}`}
       onClick={(e) => onRowClick(e, item.id)}
     >
       {columns.map((col) => {
-        const stickyStyle: React.CSSProperties = col.sticky === 'left'
-          ? { position: 'sticky', left: 0, zIndex: 5 }
-          : col.sticky === 'right'
-            ? { position: 'sticky', right: 0, zIndex: 5 }
-            : {};
-
+        const info = stickyLayout[String(col.key)];
         return (
           <td
             key={String(col.key)}
-            className={`p-2 align-middle ${col.sticky ? 'bg-inherit' : ''}`}
+            className={`p-2 align-middle ${info ? stickyBg : ''}`}
             style={{
               ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
-              ...stickyStyle,
+              ...stickyCellStyle(info, 5),
             }}
           >
             <CrudCell
@@ -85,10 +95,15 @@ function FlatRowInner<T extends BaseEntity>({
       )}
 
       {showActionsColumn && (
-        <td
-          className="p-2 text-center whitespace-nowrap bg-inherit"
-          style={{ position: 'sticky', right: 0, zIndex: 5 }}
-        >
+      <td
+        className={`p-2 text-center whitespace-nowrap ${
+          stickyLayout['__action__'] ? stickyBg : ''
+        }`}
+        style={{
+          minWidth: actionWidth,
+          ...stickyCellStyle(stickyLayout['__action__'], 5),
+        }}
+      >
           <div className="inline-flex items-center gap-1">
             {enableEdit && (
               <button

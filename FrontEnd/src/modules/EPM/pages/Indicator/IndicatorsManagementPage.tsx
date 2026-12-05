@@ -158,6 +158,9 @@ const pageFeatures: GenericCrudPageFeatures = {
   enablePagination: true,  
   addPresentation: "modal",
   editPresentation: "modal",
+  
+  stickyAction: 'left',  
+    stickyActionWidth: 100,
 };
 
 export const IndicatorsManagementPage: React.FC = () => {

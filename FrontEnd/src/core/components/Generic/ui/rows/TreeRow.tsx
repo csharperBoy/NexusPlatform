@@ -4,6 +4,7 @@ import type { ColumnDef } from '../../domain/columns/types';
 import type { FlattenedNode } from '../../domain/tree/flatten';
 import { CrudCell } from '../atoms/CrudCell';
 import { StatusBadge } from '../atoms/StatusBadge';
+import { stickyCellStyle, type StickyLayout } from '../sticky';
 
 export interface TreeRowProps<T extends HierarchicalEntity> {
   row: FlattenedNode<T>;
@@ -15,6 +16,7 @@ export interface TreeRowProps<T extends HierarchicalEntity> {
   enableDelete: boolean;
   enableDragDrop: boolean;
   enableInlineAddChild: boolean;
+  stickyLayout: StickyLayout;
   onFieldChange: (id: string, field: string, value: unknown) => void;
   onRowClick: (e: React.MouseEvent, id: string) => void;
   onEdit: (item: T) => void;
@@ -39,6 +41,7 @@ function TreeRowInner<T extends HierarchicalEntity>({
   enableDelete,
   enableDragDrop,
   enableInlineAddChild,
+  stickyLayout,
   onFieldChange,
   onRowClick,
   onEdit,
@@ -52,7 +55,18 @@ function TreeRowInner<T extends HierarchicalEntity>({
   onDrop,
   onDragEnd,
 }: TreeRowProps<T>) {
-  const { node, depth, hasChildren, isExpanded, isModified, isSelected, isDragging, isDragOver, isNew, canAddChild } = row;
+  const {
+    node,
+    depth,
+    hasChildren,
+    isExpanded,
+    isModified,
+    isSelected,
+    isDragging,
+    isDragOver,
+    isNew,
+    canAddChild,
+  } = row;
 
   const rowBg = isNew
     ? 'bg-emerald-50/60'
@@ -66,6 +80,16 @@ function TreeRowInner<T extends HierarchicalEntity>({
             ? 'bg-amber-50/40'
             : 'hover:bg-gray-50/80 cursor-pointer';
 
+  const stickyBg = isNew
+    ? 'bg-emerald-50'
+    : isSelected
+      ? 'bg-blue-100'
+      : isDragOver
+        ? 'bg-blue-200'
+        : isModified
+          ? 'bg-amber-50'
+          : 'bg-white group-hover:bg-gray-50';
+
   const statusVariant = isNew ? 'new' : isModified ? 'modified' : 'none';
 
   return (
@@ -74,7 +98,7 @@ function TreeRowInner<T extends HierarchicalEntity>({
       onDragOver={(e) => enableDragDrop && onDragOver(e, node.id)}
       onDragLeave={() => enableDragDrop && onDragLeave(node.id)}
       onDrop={(e) => enableDragDrop && onDrop(e, node.id)}
-      className={`transition-colors ${rowBg}`}
+      className={`group transition-colors ${rowBg}`}
     >
       {enableDragDrop && (
         <td className="py-2 px-2 text-center">
@@ -90,83 +114,89 @@ function TreeRowInner<T extends HierarchicalEntity>({
         </td>
       )}
 
-      {columns.map((col, idx) => (
-        <td
-          key={String(col.key)}
-          className="py-2 px-4 align-middle"
-          style={col.minWidth ? { minWidth: `${col.minWidth}px` } : undefined}
-        >
-          {idx === 0 ? (
-            <div
-              className="flex items-center gap-1"
-              style={{ paddingRight: `${depth * 24}px` }}
-            >
-              {hasChildren ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleExpand(node.id);
-                  }}
-                  className="w-5 h-5 flex items-center justify-center rounded text-gray-500 hover:bg-gray-200 text-xs"
-                  title={isExpanded ? 'جمع‌کردن' : 'گسترش'}
-                >
-                  {isExpanded ? '▼' : '◀'}
-                </button>
-              ) : (
-                <span className="w-5 text-center text-gray-300">•</span>
-              )}
+      {columns.map((col, idx) => {
+        const info = stickyLayout[String(col.key)];
+        return (
+          <td
+            key={String(col.key)}
+            className={`py-2 px-4 align-middle ${info ? stickyBg : ''}`}
+            style={{
+              ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
+              ...stickyCellStyle(info, 5),
+            }}
+          >
+            {idx === 0 ? (
+              <div
+                className="flex items-center gap-1"
+                style={{ paddingRight: `${depth * 24}px` }}
+              >
+                {hasChildren ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleExpand(node.id);
+                    }}
+                    className="w-5 h-5 flex items-center justify-center rounded text-gray-500 hover:bg-gray-200 text-xs"
+                    title={isExpanded ? 'جمع‌کردن' : 'گسترش'}
+                  >
+                    {isExpanded ? '▼' : '◀'}
+                  </button>
+                ) : (
+                  <span className="w-5 text-center text-gray-300">•</span>
+                )}
 
-              {enableInlineAddChild && (
-                <button
-                  type="button"
-                  title={canAddChild ? 'افزودن فرزند' : 'حداکثر سطح مجاز پر شده است'}
-                  disabled={!canAddChild}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (canAddChild) onAddChild(node.id);
-                  }}
-                  className={`w-5 h-5 flex items-center justify-center rounded font-bold text-sm leading-none transition-colors ${
-                    canAddChild
-                      ? 'text-emerald-600 hover:bg-emerald-100 cursor-pointer'
-                      : 'text-gray-300 cursor-not-allowed'
-                  }`}
-                >
-                  ＋
-                </button>
-              )}
+                {enableInlineAddChild && (
+                  <button
+                    type="button"
+                    title={canAddChild ? 'افزودن فرزند' : 'حداکثر سطح مجاز پر شده است'}
+                    disabled={!canAddChild}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (canAddChild) onAddChild(node.id);
+                    }}
+                    className={`w-5 h-5 flex items-center justify-center rounded font-bold text-sm leading-none transition-colors ${
+                      canAddChild
+                        ? 'text-emerald-600 hover:bg-emerald-100 cursor-pointer'
+                        : 'text-gray-300 cursor-not-allowed'
+                    }`}
+                  >
+                    ＋
+                  </button>
+                )}
 
-              {isNew && (
-                <button
-                  type="button"
-                  title="حذف پیش‌نویس"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDiscardNew(node.id);
-                  }}
-                  className="w-5 h-5 flex items-center justify-center rounded text-red-600 hover:bg-red-100 font-bold text-sm leading-none"
-                >
-                  ×
-                </button>
-              )}
+                {isNew && (
+                  <button
+                    type="button"
+                    title="حذف پیش‌نویس"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDiscardNew(node.id);
+                    }}
+                    className="w-5 h-5 flex items-center justify-center rounded text-red-600 hover:bg-red-100 font-bold text-sm leading-none"
+                  >
+                    ×
+                  </button>
+                )}
 
+                <CrudCell
+                  col={col}
+                  item={node}
+                  selectionLists={selectionLists}
+                  onFieldChange={onFieldChange}
+                />
+              </div>
+            ) : (
               <CrudCell
                 col={col}
                 item={node}
                 selectionLists={selectionLists}
                 onFieldChange={onFieldChange}
               />
-            </div>
-          ) : (
-            <CrudCell
-              col={col}
-              item={node}
-              selectionLists={selectionLists}
-              onFieldChange={onFieldChange}
-            />
-          )}
-        </td>
-      ))}
+            )}
+          </td>
+        );
+      })}
 
       {showStatusColumn && (
         <td className="py-2 px-4 text-center">
@@ -175,7 +205,12 @@ function TreeRowInner<T extends HierarchicalEntity>({
       )}
 
       {showActionsColumn && (
-        <td className="py-2 px-3 text-center whitespace-nowrap">
+        <td
+          className={`py-2 px-3 text-center whitespace-nowrap ${
+            stickyLayout['__action__'] ? stickyBg : ''
+          }`}
+          style={stickyCellStyle(stickyLayout['__action__'], 5)}
+        >
           <div className="inline-flex items-center gap-1">
             {enableEdit && (
               <button

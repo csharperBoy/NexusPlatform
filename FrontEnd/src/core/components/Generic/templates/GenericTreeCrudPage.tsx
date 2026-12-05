@@ -41,6 +41,8 @@ export interface GenericTreeCrudPageFeatures {
   enableExpandCollapseAll?: boolean;
   addMode?: 'modal' | 'inline';
   editMode?: 'modal' | 'inline';
+  stickyAction?: 'left' | 'right';
+  stickyActionWidth?: number;
 }
 
 interface GenericTreeCrudPageProps<
@@ -104,7 +106,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   sortChildren,
   pageFeatures,
 }: TreePageBodyProps<TDto>) {
-  const {
+    const {
     enableAddAsRoot = true,
     enableInlineAddChild = true,
     enableEdit = true,
@@ -116,6 +118,8 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     enableExpandCollapseAll = true,
     addMode = 'modal',
     editMode = 'modal',
+    stickyAction,
+    stickyActionWidth,
   } = pageFeatures ?? {};
 
   const { items, isLoading, error: dataError } = useCrudData<TDto, any, any>();
@@ -403,46 +407,48 @@ function TreePageBody<TDto extends HierarchicalEntity>({
       )}
 
       <CrudTableShell<TDto>
+  columns={columns}
+  rows={rows.map((r) => r.node)}
+  getRowKey={(item) => item.id}
+  isLoading={isLoading}
+  emptyMessage="رکوردی یافت نشد."
+  showColumnFilters={enableColumnFilter}
+  columnFilters={columnFilters}
+  onColumnFilterChange={setColumnFilter}
+  showActionsColumn={showActionsColumn}
+  stickyAction={stickyAction}
+  stickyActionWidth={stickyActionWidth}
+  renderRow={(item, stickyLayout) => {
+    const row = rows.find((r) => r.node.id === item.id);
+    if (!row) return <tr key={item.id} />;
+    return (
+      <TreeRow<TDto>
+        row={row}
         columns={columns}
-        rows={rows.map((r) => r.node)}
-        getRowKey={(item) => item.id}
-        isLoading={isLoading}
-        emptyMessage="رکوردی یافت نشد."
-        showColumnFilters={enableColumnFilter}
-        columnFilters={columnFilters}
-        onColumnFilterChange={setColumnFilter}
+        selectionLists={selectionLists}
+        showStatusColumn={enableStatusColumn}
         showActionsColumn={showActionsColumn}
-        renderRow={(item) => {
-          // پیدا کردن ردیف متناظر — چون rows از flatten آمده و همه‌ی آیتم‌ها را دارد
-          const row = rows.find((r) => r.node.id === item.id);
-          if (!row) return <tr key={item.id} />;
-          return (
-            <TreeRow<TDto>
-              row={row}
-              columns={columns}
-              selectionLists={selectionLists}
-              showStatusColumn={enableStatusColumn}
-              showActionsColumn={showActionsColumn}
-              enableEdit={enableEdit}
-              enableDelete={enableDelete}
-              enableDragDrop={enableDragDrop}
-              enableInlineAddChild={enableInlineAddChild}
-              onFieldChange={setField}
-              onRowClick={handleRowClick}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-              onToggleExpand={toggleExpand}
-              onAddChild={handleAddChild}
-              onDiscardNew={discardNew}
-              onDragStart={handleDragStart}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onDragEnd={handleDragEnd}
-            />
-          );
-        }}
+        enableEdit={enableEdit}
+        enableDelete={enableDelete}
+        enableDragDrop={enableDragDrop}
+        enableInlineAddChild={enableInlineAddChild}
+        stickyLayout={stickyLayout}
+        onFieldChange={setField}
+        onRowClick={handleRowClick}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        onToggleExpand={toggleExpand}
+        onAddChild={handleAddChild}
+        onDiscardNew={discardNew}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        onDragEnd={handleDragEnd}
       />
+    );
+  }}
+/>
 
       {formMode !== 'closed' && formPresentation === 'modal' && (
         <CrudFormModal<TDto>

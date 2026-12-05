@@ -39,6 +39,9 @@ export interface GenericCrudPageFeatures {
   enablePagination?: boolean;
   addPresentation?: 'modal' | 'page';
   editPresentation?: 'modal' | 'page';
+  
+  stickyAction?: 'left' | 'right';
+  stickyActionWidth?: number;
 }
 
 interface GenericCrudPageProps<
@@ -107,6 +110,9 @@ function CrudPageBody<TDto extends BaseEntity>({
     enablePagination = true,
     addPresentation = 'modal',
     editPresentation = 'modal',
+    
+    stickyAction,
+    stickyActionWidth,
   } = pageFeatures ?? {};
 
   const { items, isLoading, error: dataError } = useCrudData<TDto, any, any>();
@@ -204,7 +210,9 @@ function CrudPageBody<TDto extends BaseEntity>({
         columnFilters={columnFilters}
         onColumnFilterChange={setColumnFilter}
         showActionsColumn={showActionsColumn}
-        renderRow={(item) => (
+        stickyAction={stickyAction}
+        stickyActionWidth={stickyActionWidth}
+        renderRow={(item, stickyLayout) => (
           <FlatRow<TDto>
             item={item}
             columns={columns}
@@ -216,6 +224,8 @@ function CrudPageBody<TDto extends BaseEntity>({
             showActionsColumn={showActionsColumn}
             enableEdit={enableEdit}
             enableDelete={enableDelete}
+            stickyLayout={stickyLayout}
+            actionWidth={stickyActionWidth ?? 100}
             onFieldChange={setField}
             onRowClick={handleRowClick}
             onEdit={handleEdit}
