@@ -47,10 +47,14 @@ export function useCrudEditing<TDto extends BaseEntity, C, U, S = unknown>() {
       newItemIds: s.newItemIds,
       modifiedIds: s.modifiedIds,
       deletedIds: s.deletedIds,
+      editingRowId: s.editingRowId,
       setField: s.setField,
       resetChanges: s.resetChanges,
       addRowInline: s.addRowInline,
       discardNewRow: s.discardNewRow,
+      openRowEdit: s.openRowEdit,
+      commitRowEdit: s.commitRowEdit,
+      cancelRowEdit: s.cancelRowEdit,
     })),
   );
 }

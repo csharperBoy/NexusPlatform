@@ -44,6 +44,7 @@ export interface GenericCrudPageFeatures {
   enableAddInline?: boolean;
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
+   cellEditMode?: 'open' | 'locked';
 }
 
 interface GenericCrudPageProps<
@@ -115,17 +116,17 @@ function CrudPageBody<TDto extends BaseEntity>({
     enableAddInline = false,
     stickyAction,
     stickyActionWidth,
+    cellEditMode = 'locked',
   } = pageFeatures ?? {};
 
   const { items, isLoading, error: dataError } = useCrudData<TDto, any, any>();
+
   const {
-    newItemIds,
-    modifiedIds,
-    setField,
-    resetChanges,
-    addRowInline,
-    discardNewRow,
-  } = useCrudEditing<TDto, any, any>();
+  newItemIds, modifiedIds, setField, resetChanges,
+  addRowInline, discardNewRow,
+  editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
+} = useCrudEditing<TDto, any, any>();
+
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } =
     useCrudSelection<any, any>();
   const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } =
@@ -251,6 +252,8 @@ function CrudPageBody<TDto extends BaseEntity>({
             isSelected={selectedIds.has(item.id)}
             isModified={modifiedIds.has(item.id)}
             isNew={newItemIds.has(item.id)}
+            isEditingRow={editingRowId === item.id}
+            cellEditMode={cellEditMode}
             showStatusColumn={enableStatusColumn}
             showActionsColumn={showActionsColumn}
             enableEdit={enableEdit}
@@ -259,9 +262,11 @@ function CrudPageBody<TDto extends BaseEntity>({
             actionWidth={stickyActionWidth ?? 100}
             onFieldChange={setField}
             onRowClick={handleRowClick}
-            onEdit={handleEdit}
+            onOpenRowEdit={openRowEdit}
+            onCommitRowEdit={commitRowEdit}
+            onCancelRowEdit={cancelRowEdit}
             onDelete={handleDelete}
-            onDiscardNew={handleDiscardNewRow}
+            onDiscardNew={discardNewRow}
           />
         )}
       />

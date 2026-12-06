@@ -18,11 +18,11 @@ export const createEditingSlice = <
   newItemIds: new Set<string>(),
   modifiedIds: new Set<string>(),
   deletedIds: new Set<string>(),
+  editingRowId: null,
 
   setField: (id, field, value) => {
     const col = get().columns.find((c) => String(c.key) === field);
     const normalized = normalizeValue(col, value);
-
     set((s) => ({
       items: s.items.map((it) =>
         it.id === id ? ({ ...it, [field]: normalized } as TDto) : it,
@@ -30,13 +30,13 @@ export const createEditingSlice = <
     }));
   },
 
-  resetChanges: () => {
+  resetChanges: () =>
     set({
       items: JSON.parse(JSON.stringify(get().initialItems)),
       newItemIds: new Set(),
       deletedIds: new Set(),
-    });
-  },
+      editingRowId: null,
+    }),
 
   addRowInline: () => {
     const state = get();
@@ -76,7 +76,41 @@ export const createEditingSlice = <
         newItemIds: nextNew,
         selectedIds: nextSelected,
         lastSelectedId: s.lastSelectedId === id ? null : s.lastSelectedId,
+        editingRowId: s.editingRowId === id ? null : s.editingRowId,
       };
     });
+  },
+
+  openRowEdit: (id) => {
+    const state = get();
+    if (state.newItemIds.has(id)) return; // جدیدها همیشه editable هستند
+    set({ editingRowId: id, selectedIds: new Set([id]), lastSelectedId: id });
+  },
+
+  commitRowEdit: () => set({ editingRowId: null }),
+
+  cancelRowEdit: () => {
+    const state = get();
+    const id = state.editingRowId;
+    if (!id) return;
+
+    // اگر ردیف جدید است (نباید اتفاق بیفتد، چون openRowEdit برای جدیدها کار نمی‌کند)
+    if (state.newItemIds.has(id)) {
+      state.discardNewRow(id);
+      return;
+    }
+
+    const original = state.initialItems.find((it) => it.id === id);
+    if (!original) {
+      set({ editingRowId: null });
+      return;
+    }
+
+    set((s) => ({
+      items: s.items.map((it) =>
+        it.id === id ? (JSON.parse(JSON.stringify(original)) as TDto) : it,
+      ),
+      editingRowId: null,
+    }));
   },
 });

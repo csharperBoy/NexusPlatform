@@ -55,14 +55,18 @@ export interface EditingSlice<TDto extends BaseEntity> {
   newItemIds: Set<string>;
   modifiedIds: Set<string>;
   deletedIds: Set<string>;
+  /** شناسه‌ی ردیفی که در حالت ویرایش inline است (فقط یکی) */
+  editingRowId: string | null;
 
   setField: (id: string, field: string, value: unknown) => void;
   resetChanges: () => void;
 
-  /** افزودن ردیف خالی درون‌جدولی. tempId را برمی‌گرداند */
   addRowInline: () => string;
-  /** حذف ردیف پیش‌نویس */
   discardNewRow: (id: string) => void;
+
+  openRowEdit: (id: string) => void;
+  commitRowEdit: () => void;
+  cancelRowEdit: () => void;
 }
 
 // ─── Selection ──────────────────────────────────────────
