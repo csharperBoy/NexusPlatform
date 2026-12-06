@@ -3,8 +3,7 @@ import type { BaseEntity } from '../api/entities';
 import type { EditingSlice } from './types';
 import type { CrudBaseState } from './storeType';
 import { normalizeValue } from '../domain/columns/normalize';
-import { canEditRow } from '../domain/permissions/checks';
-
+import { canEditRow ,canCreateResource} from '../domain';
 export const createEditingSlice = <
   TDto extends BaseEntity,
   TCreateCmd,
@@ -39,6 +38,8 @@ export const createEditingSlice = <
 
   addRowInline: () => {
     const state = get();
+    if (!canCreateResource(state.permissionMode, state.resourcePermissions)) return null;
+   
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const draft: Record<string, unknown> = { id: tempId };
     state.columns.forEach((col) => {

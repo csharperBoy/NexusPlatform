@@ -54,7 +54,7 @@ export interface EditingSlice<TDto extends BaseEntity> {
   editingRowId: string | null;
   setField: (id: string, field: string, value: unknown) => void;
   resetChanges: () => void;
-  addRowInline: () => string;
+  addRowInline: () => string | null;
   discardNewRow: (id: string) => void;
   openRowEdit: (id: string) => void;
   commitRowEdit: () => void;

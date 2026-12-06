@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { CrudProvider, createTreeStore, type TreeStoreConfig, type TreeStoreInstance } from '../store';
 import type { HierarchicalEntity } from '../api';
-import { type ColumnDef, buildFieldPermissions } from '../domain';
+import { type ColumnDef, buildFieldPermissions, canCreateResource } from '../domain';
 import {
   useCrudData,
   useCrudEditing,
@@ -120,7 +120,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   const { formMode, formTarget, formParentId, formPresentation, isFormSaving, formError, openAddForm, openEditForm, closeForm, submitForm } = useCrudForm<TDto, any, any>();
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { resourcePermissions } = useCrudPermissions<any, any>();
-
+const canCreate = canCreateResource(permissionMode, resourcePermissions);
   const {
     draggedIds, dragOverId, isOverRootZone, maxDepth,
     toggleExpand, expandAll, collapseAll,
@@ -214,8 +214,12 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     setDragOverId(null);
   }, [draggedIds, moveNodes, maxDepth, setDraggedIds, setDragOverId, setIsOverRootZone]);
 
-  const handleAddChild = useCallback(
+   const handleAddChild = useCallback(
     (parentId: string | null) => {
+      if (!canCreate) {
+        alert('دسترسی افزودن ندارید.');
+        return;
+      }
       const isTempParent = parentId != null && newItemIds.has(parentId);
       if (addMode === 'inline' || isTempParent) {
         const tempId = addChild(parentId);
@@ -224,7 +228,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
         openAddForm({ parentId, presentation: 'modal' });
       }
     },
-    [addMode, addChild, openAddForm, maxDepth, newItemIds],
+    [canCreate, addMode, addChild, openAddForm, maxDepth, newItemIds],
   );
 
   const handleEdit = useCallback(
@@ -282,7 +286,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
           saving={saving}
           onSave={() => runSave()}
           onReset={resetChanges}
-          onAdd={enableAddAsRoot ? () => handleAddChild(null) : undefined}
+          onAdd={enableAddAsRoot && canCreate ? () => handleAddChild(null) : undefined}
           addLabel="افزودن ریشه"
         />
         <CrudBanners error={displayError} success={successMessage} />
@@ -340,7 +344,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
               enableEdit={enableEdit}
               enableDelete={enableDelete}
               enableDragDrop={enableDragDrop}
-              enableInlineAddChild={enableInlineAddChild}
+              enableInlineAddChild={enableInlineAddChild && canCreate}
               isEditingRow={editingRowId === item.id}
               cellEditMode={cellEditMode}
               permissionMode={permissionMode}

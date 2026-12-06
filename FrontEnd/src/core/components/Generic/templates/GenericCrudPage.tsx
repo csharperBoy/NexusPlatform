@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { CrudProvider, createFlatStore, type FlatStoreConfig, type FlatStoreInstance } from '../store';
 import type { BaseEntity } from '../api';
-import { type ColumnDef, buildFieldPermissions } from '../domain';
+import { type ColumnDef, buildFieldPermissions, canCreateResource } from '../domain';
 import {
   useCrudData,
   useCrudEditing,
@@ -117,6 +117,7 @@ function CrudPageBody<TDto extends BaseEntity>({
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { pagination, setPagination } = useCrudPagination<any, any>();
   const { resourcePermissions } = useCrudPermissions<any, any>();
+  const canCreate = canCreateResource(permissionMode, resourcePermissions);
   const { filteredItems, pagedItems } = useFilteredItems<TDto>();
 
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
@@ -138,8 +139,11 @@ function CrudPageBody<TDto extends BaseEntity>({
     openAddForm({ presentation: addPresentation === 'page' ? 'page' : 'modal' });
   }, [openAddForm, addPresentation]);
 
-  const handleAddInline = useCallback(() => addRowInline(), [addRowInline]);
-
+  const handleAddInline = useCallback(() => {
+    const id = addRowInline();
+    if (id === null) alert('دسترسی افزودن ندارید.');
+  }, [addRowInline]);
+  
   const handleEdit = useCallback(
     (item: TDto) => {
       if (editPresentation === 'inline') {
@@ -175,9 +179,8 @@ function CrudPageBody<TDto extends BaseEntity>({
 
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
-  const showModalAddButton = enableAdd && addPresentation !== 'inline';
-  const showInlineAddButton = enableAdd && (addPresentation === 'inline' || enableAddInline);
-
+    const showModalAddButton = enableAdd && canCreate && addPresentation !== 'inline';
+  const showInlineAddButton = enableAdd && canCreate && (addPresentation === 'inline' || enableAddInline);
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">

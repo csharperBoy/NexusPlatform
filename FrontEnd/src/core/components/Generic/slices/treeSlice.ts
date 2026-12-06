@@ -4,7 +4,7 @@ import type { TreeSlice } from './types';
 import type { TreeStoreState } from './storeType';
 import { canDrop } from '../domain/tree/drop';
 import { computeDepthInfo, canPlaceChildAt } from '../domain/tree/depth';
-
+import { canCreateResource } from '../domain';
 export interface TreeSliceConfig {
   maxDepth?: number;
 }
@@ -102,7 +102,8 @@ export const createTreeSlice = <
 
   addChild: (parentId) => {
     const state = get();
-
+    if (!canCreateResource(state.permissionMode, state.resourcePermissions)) return null;
+   
     if (parentId != null) {
       const parentDepth = state.depthInfo?.depth.get(parentId) ?? 0;
       if (!canPlaceChildAt(parentDepth, state.maxDepth)) return null;
