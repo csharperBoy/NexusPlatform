@@ -2,6 +2,7 @@
 using Core.Domain.Common;
 using Core.Domain.Common.EntityProperties;
 using Core.Shared.DTOs;
+using Core.Shared.Results;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Indicator;
 using EPM.Application.DTOs.Indicator;
@@ -174,6 +175,17 @@ namespace EPM.Infrastructure.Services.Indicator
                     Permissions = new Core.Shared.Results.RecordPermissions(true,true,null) // فرض بر این است که کاربر مجوزهای ویرایش و حذف را دارد. در صورت نیاز، این بخش باید با منطق واقعی مجوزها جایگزین شود.
                 }).ToList();
 
+           
+            for (int i = 0; i < indicators.Count; i++)
+            {
+                var isEven = i % 2 == 0;
+                indicators[i].Permissions = new RecordPermissions(
+                    CanEdit: !isEven,
+                    CanDelete: true,
+                    Fields: isEven
+                        ? null
+                        : new Dictionary<string, bool> { { "code", false } });
+            }
             #endregion
             #region cache set
 

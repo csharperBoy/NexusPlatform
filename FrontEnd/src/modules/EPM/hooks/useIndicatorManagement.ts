@@ -6,7 +6,7 @@ export function useIndicatorManagement() {
   const storeConfig = useMemo(
     () => ({
       api: IndicatorApi,
-      permissionMode: 'row' as const,
+      permissionMode: 'full' as const,
       initialPagination: { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' as const },
       mapToCreate: (e: IndicatorDto): CreateIndicatorCommand => ({
         title: String(e.title ?? ''),

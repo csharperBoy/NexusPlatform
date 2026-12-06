@@ -158,8 +158,8 @@ const pageFeatures: GenericCrudPageFeatures = {
   enableColumnFilter: true,
   enableStatusColumn: true,
   enablePagination: true,  
-  addPresentation: "modal",
-  editPresentation: "modal",
+  addPresentation: "inline",
+  editPresentation: "inline",
   
   stickyAction: 'left',  
     stickyActionWidth: 100,

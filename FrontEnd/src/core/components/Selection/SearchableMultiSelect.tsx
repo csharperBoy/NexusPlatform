@@ -99,12 +99,16 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
     onChange(value.filter((v) => v !== val));
   };
 
-  const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
+    const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
     if (disabled) return;
-    if (!isOpen && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
+    if (
+      !isOpen &&
+      (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp')
+    ) {
       e.preventDefault();
       openDropdown();
-    } else if (isOpen && e.key === 'Escape') {
+    } else if (isOpen && e.key === 'Escape') 
+    {
       e.preventDefault();
       closeDropdown(true);
     }

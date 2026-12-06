@@ -16,7 +16,7 @@ namespace EPM.Presentation.Controllers
         public IActionResult GetResourcePermissions()
         {
             // TODO: از permission service واقعی. برای MVP همه‌چیز مجاز.
-            return Ok(new Core.Shared.Results.ResourcePermissions(false, true, false, false));
+            return Ok(new Core.Shared.Results.ResourcePermissions(true, true, true, true));
         }
         /* ═══════════ Queries ═══════════ */
 

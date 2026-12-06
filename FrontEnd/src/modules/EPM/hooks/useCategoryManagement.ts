@@ -6,7 +6,7 @@ export function useCategoryManagement() {
   const storeConfig = useMemo(
     () => ({
       api: CategoryApi,
-      permissionMode: 'row' as const,   // ← فعال‌سازی row-level permissions
+      permissionMode: 'full' as const,   // ← فعال‌سازی row-level permissions
       mapToCreate: (e: CategoryDto): CreateCategoryCommand => ({
         title: String(e.title ?? ''),
         code: String(e.code ?? ''),
