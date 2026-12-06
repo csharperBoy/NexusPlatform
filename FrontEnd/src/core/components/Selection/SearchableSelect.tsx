@@ -34,6 +34,7 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
 
   const triggerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const selectedOption = options.find((opt) => opt.value === value);
 
@@ -47,7 +48,6 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
     );
   });
 
-  // ─── محاسبه/بروزرسانی موقعیت ───
   const updatePosition = () => {
     if (!triggerRef.current) return;
     setPosition(computeDropdownPosition(triggerRef.current));
@@ -58,7 +58,6 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
     updatePosition();
   }, [isOpen]);
 
-  // ─── کلیک بیرون + اسکرول + resize ───
   useEffect(() => {
     if (!isOpen) return;
 
@@ -74,7 +73,6 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
     };
 
     const handleScroll = (event: Event) => {
-      // اگر از داخل خود dropdown اسکرول شد، نبند
       if (dropdownRef.current?.contains(event.target as Node)) return;
       setIsOpen(false);
     };
@@ -94,16 +92,18 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
     if (disabled) return;
     updatePosition();
     setIsOpen(true);
+    setTimeout(() => searchInputRef.current?.focus(), 0);
   };
 
-  const closeDropdown = () => {
+  const closeDropdown = (returnFocus = false) => {
     setIsOpen(false);
     setSearchTerm('');
+    if (returnFocus) triggerRef.current?.focus();
   };
 
   const handleSelect = (option: T) => {
     onChange(option);
-    closeDropdown();
+    closeDropdown(true);
   };
 
   const handleClear = (e: React.MouseEvent) => {
@@ -112,12 +112,42 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
     setSearchTerm('');
   };
 
+  const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
+    if (disabled) return;
+    if (!isOpen && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      openDropdown();
+    } else if (isOpen && e.key === 'Escape') {
+      e.preventDefault();
+      closeDropdown(true);
+    }
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDropdown(true);
+    } else if (e.key === 'Enter' && filteredOptions.length > 0) {
+      e.preventDefault();
+      handleSelect(filteredOptions[0]);
+    } else if (e.key === 'Tab') {
+      // Tab → close dropdown و اجازه بده مرورگر فوکوس را از trigger به عنصر بعدی ببرد
+      closeDropdown(false);
+      triggerRef.current?.focus();
+    }
+  };
+
   return (
     <>
       <div ref={triggerRef} className={`relative w-full dir-rtl ${className}`}>
         <div
+          role="combobox"
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+          tabIndex={disabled ? -1 : 0}
           onClick={() => (isOpen ? closeDropdown() : openDropdown())}
-          className={`flex items-center justify-between w-full px-3 py-2 text-sm bg-white border rounded-lg shadow-sm cursor-pointer transition-all ${
+          onKeyDown={handleTriggerKeyDown}
+          className={`flex items-center justify-between w-full px-3 py-2 text-sm bg-white border rounded-lg shadow-sm cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-blue-200 ${
             disabled
               ? 'bg-gray-100 cursor-not-allowed border-gray-200 text-gray-400'
               : isOpen
@@ -125,16 +155,9 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
                 : 'border-gray-300 hover:border-gray-400'
           }`}
         >
-          <span
-            className={`truncate ${
-              selectedOption ? 'text-gray-900 font-medium' : 'text-gray-400'
-            }`}
-          >
-            {selectedOption
-              ? selectedOption.display || selectedOption.label
-              : placeholder}
+          <span className={`truncate ${selectedOption ? 'text-gray-900 font-medium' : 'text-gray-400'}`}>
+            {selectedOption ? (selectedOption.display || selectedOption.label) : placeholder}
           </span>
-
           <div className="flex items-center gap-1 shrink-0">
             {selectedOption && !disabled && (
               <button
@@ -142,92 +165,86 @@ export const SearchableSelect = <T extends SelectionListDto = SelectionListDto>(
                 onClick={handleClear}
                 className="p-1 text-gray-400 rounded-full hover:bg-gray-100 hover:text-gray-600 transition-colors"
                 title="پاک‌کردن"
+                tabIndex={-1}
               >
                 <X className="w-4 h-4" />
               </button>
             )}
             <ChevronDown
-              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
-                isOpen ? 'rotate-180' : ''
-              }`}
+              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
             />
           </div>
         </div>
       </div>
 
-      {isOpen &&
-        position &&
-        createPortal(
-          <div
-            ref={dropdownRef}
-            style={{
-              position: 'fixed',
-              top: position.top,
-              left: position.left,
-              width: position.width,
-              maxHeight: position.maxHeight,
-              zIndex: 9999,
-            }}
-            className="bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden dir-rtl"
-          >
-            <div className="p-2 border-b border-gray-100 bg-gray-50 flex items-center gap-2 shrink-0">
-              <Search className="w-4 h-4 text-gray-400 shrink-0" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={searchPlaceholder}
-                autoFocus
-                className="w-full text-sm bg-transparent border-none outline-none text-gray-800 placeholder-gray-400 focus:ring-0"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  className="text-xs text-gray-400 hover:text-gray-600 shrink-0"
-                >
-                  پاک‌کردن
-                </button>
-              )}
-            </div>
+      {isOpen && position && createPortal(
+        <div
+          ref={dropdownRef}
+          style={{
+            position: 'fixed',
+            top: position.top,
+            left: position.left,
+            width: position.width,
+            maxHeight: position.maxHeight,
+            zIndex: 9999,
+          }}
+          className="bg-white border border-gray-200 rounded-lg shadow-lg flex flex-col overflow-hidden dir-rtl"
+          role="listbox"
+        >
+          <div className="p-2 border-b border-gray-100 bg-gray-50 flex items-center gap-2 shrink-0">
+            <Search className="w-4 h-4 text-gray-400 shrink-0" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
+              placeholder={searchPlaceholder}
+              className="w-full text-sm bg-transparent border-none outline-none text-gray-800 placeholder-gray-400 focus:ring-0"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="text-xs text-gray-400 hover:text-gray-600 shrink-0"
+                tabIndex={-1}
+              >
+                پاک‌کردن
+              </button>
+            )}
+          </div>
 
-            <div className="overflow-y-auto divide-y divide-gray-50">
-              {filteredOptions.length > 0 ? (
-                filteredOptions.map((option) => {
-                  const isSelected = option.value === value;
-                  return (
-                    <div
-                      key={option.value}
-                      onClick={() => handleSelect(option)}
-                      className={`flex items-center justify-between px-3 py-2.5 text-sm cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-blue-50 text-blue-700 font-medium'
-                          : 'hover:bg-gray-50 text-gray-700'
-                      }`}
-                    >
-                      <div className="flex flex-col gap-0.5 truncate">
-                        <span className="truncate">{option.label}</span>
-                        {option.display && option.display !== option.label && (
-                          <span className="text-xs text-gray-400 truncate">
-                            {option.display}
-                          </span>
-                        )}
-                      </div>
-                      {isSelected && (
-                        <Check className="w-4 h-4 text-blue-600 shrink-0 mr-2" />
+          <div className="overflow-y-auto divide-y divide-gray-50">
+            {filteredOptions.length > 0 ? (
+              filteredOptions.map((option) => {
+                const isSelected = option.value === value;
+                return (
+                  <div
+                    key={option.value}
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelect(option)}
+                    className={`flex items-center justify-between px-3 py-2.5 text-sm cursor-pointer transition-colors ${
+                      isSelected ? 'bg-blue-50 text-blue-700 font-medium' : 'hover:bg-gray-50 text-gray-700'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-0.5 truncate">
+                      <span className="truncate">{option.label}</span>
+                      {option.display && option.display !== option.label && (
+                        <span className="text-xs text-gray-400 truncate">{option.display}</span>
                       )}
                     </div>
-                  );
-                })
-              ) : (
-                <div className="px-3 py-4 text-sm text-center text-gray-400">
-                  {emptyMessage}
-                </div>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
+                    {isSelected && <Check className="w-4 h-4 text-blue-600 shrink-0 mr-2" />}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="px-3 py-4 text-sm text-center text-gray-400">{emptyMessage}</div>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
     </>
   );
 };

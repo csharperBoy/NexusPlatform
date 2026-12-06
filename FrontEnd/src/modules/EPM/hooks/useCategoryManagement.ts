@@ -1,38 +1,22 @@
-import { useMemo } from "react";
-import { createCrudApi } from "@/core/components/Generic";
+import { useMemo } from 'react';
 import type {
   CategoryDto,
   CreateCategoryCommand,
   UpdateCategoryCommand,
-} from "../models";
-
-/**
- * API factory برای Category.
- * در سطح ماژول ساخته می‌شود (singleton) — همه‌ی صفحه‌ها از همین استفاده می‌کنند.
- */
-export const categoryCrudApi = createCrudApi<
-  CategoryDto,
-  CreateCategoryCommand,
-  UpdateCategoryCommand
->({
-  moduleName: "epm",
-  resourcePath: "Category",
-  apiPrefix: "/api/epm",
-});
+} from '../models';
+import { CategoryApi } from '../api';
 
 export function useCategoryManagement() {
   const storeConfig = useMemo(
     () => ({
-      api: categoryCrudApi,
-
+      api: CategoryApi,
       mapToCreate: (e: CategoryDto): CreateCategoryCommand => ({
-        title: String(e.title ?? ""),
-        code: String(e.code ?? ""),
+        title: String(e.title ?? ''),
+        code: String(e.code ?? ''),
         orderNum: Number(e.orderNum ?? 0),
         parentId: e.parentId ?? null,
         description: e.description ?? null,
       }),
-
       mapToUpdate: (e: CategoryDto): UpdateCategoryCommand => ({
         id: e.id,
         title: e.title ?? null,
@@ -45,5 +29,5 @@ export function useCategoryManagement() {
     [],
   );
 
-  return { categoryCrudApi, storeConfig };
+  return { storeConfig };
 }

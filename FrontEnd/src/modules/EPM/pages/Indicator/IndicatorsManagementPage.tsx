@@ -111,14 +111,15 @@ const columns: ColumnDef<IndicatorDto>[] = [
     required: true,
     minWidth: 120,
   },
-  {
-    key: "isCurrent",
-    label: "فعلی",
-    type: "boolean",
-    valueType: "boolean",
-    required: true,
-    minWidth: 80,
-  },
+  // {
+  //   key: "isCurrent",
+  //   label: "فعلی",
+  //   type: "boolean",
+  //   valueType: "boolean",
+  //   required: true,
+  //   minWidth: 80,
+  //   hideInTable: false,
+  // },
   {
     key: "effectiveFrom",
     label: "از تاریخ",
@@ -145,6 +146,7 @@ const columns: ColumnDef<IndicatorDto>[] = [
     type: "text",
     required: false,
     minWidth: 200,    
+    hideInTable: true,
   },
 ];
 

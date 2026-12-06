@@ -6,20 +6,12 @@ import type {
   UpdateIndicatorCommand,
 } from "../models";
 
-export const indicatorCrudApi = createCrudApi<
-  IndicatorDto,
-  CreateIndicatorCommand,
-  UpdateIndicatorCommand
->({
-  moduleName: "epm",
-  resourcePath: "Indicator",
-  apiPrefix: "/api/epm",
-});
+import { IndicatorApi } from '../api';
 
 export function useIndicatorManagement() {
   const storeConfig = useMemo(
     () => ({
-      api: indicatorCrudApi,
+      api: IndicatorApi,
 
       mapToCreate: (e: IndicatorDto): CreateIndicatorCommand => ({
         title: String(e.title ?? ""),
@@ -64,5 +56,5 @@ export function useIndicatorManagement() {
     [],
   );
 
-  return { indicatorCrudApi, storeConfig };
+  return { storeConfig };
 }

@@ -3,11 +3,14 @@ using EPM.Application.Abstractions.Category;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace EPM.Application.Commands.Category
 {
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum DeleteMode
     {
         Restrict,
