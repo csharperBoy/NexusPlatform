@@ -58,7 +58,7 @@ const pageFeatures: GenericTreeCrudPageFeatures = {
   enableColumnFilter: true,
   enableStatusColumn: true,
   enableExpandCollapseAll: true,
-  addMode: "modal",
+  addMode: "inline",  
   editMode: "modal",
 };
 
@@ -75,6 +75,7 @@ export const CategoriesManagementPage: React.FC = () => {
       columns={columns}
       storeConfig={storeConfig}
       pageFeatures={pageFeatures}
+
     />
   );
 };

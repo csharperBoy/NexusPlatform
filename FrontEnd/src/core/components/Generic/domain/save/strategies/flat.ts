@@ -21,14 +21,17 @@ export function createFlatSaveStrategy<
       Object.assign(result.itemErrors, res.itemErrors);
     }
 
-    if (ctx.newItemIds.size > 0) {
+       if (ctx.newItemIds.size > 0) {
       const newItems = Array.from(ctx.newItemIds)
         .map((id) => itemsMap.get(id))
         .filter((it): it is TDto => !!it);
 
-      const cmds = newItems.map((it) =>
-        ctx.mapToCreate ? ctx.mapToCreate(it) : (it as unknown as TCreateCmd),
-      );
+      const cmds = newItems.map((it) => {
+        if (ctx.mapToCreate) return ctx.mapToCreate(it);
+        const { id, ...rest } = it as any;
+        return rest as TCreateCmd;
+      });
+
       const res = await ctx.api.batchCreate(cmds, ctx.apiOptions);
       result.offlineQueued ||= res.offlineQueued;
       result.createdCount = Object.values(res.itemResults).filter(Boolean).length;

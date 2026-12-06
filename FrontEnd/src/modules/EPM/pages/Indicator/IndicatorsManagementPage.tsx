@@ -144,7 +144,7 @@ const columns: ColumnDef<IndicatorDto>[] = [
     label: "توضیحات",
     type: "text",
     required: false,
-    minWidth: 200,
+    minWidth: 200,    
   },
 ];
 

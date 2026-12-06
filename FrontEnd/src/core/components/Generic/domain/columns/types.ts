@@ -49,6 +49,9 @@ export interface ColumnDef<T> {
    *  - true      → همیشه در فرم ویرایش هست
    *  - false     → هرگز در فرم ویرایش نیست */
   editableInEdit?: boolean;
+    /** مخفی کردن این ستون در جدول — فقط در مودال add/edit نمایش داده می‌شود */
+  hideInTable?: boolean;
+
   /** متن راهنمای زیر فیلد در فرم */
   formHint?: string;
   /** placeholder اختصاصی فرم (پیش‌فرض: label) */

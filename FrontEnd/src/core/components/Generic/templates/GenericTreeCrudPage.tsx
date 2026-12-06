@@ -172,7 +172,10 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   } = useCrudTree<TDto, any, any>();
 
   const rows = useTreeRows<TDto>(sortChildren);
-
+  const tableColumns = useMemo(
+    () => columns.filter((c) => !c.hideInTable),
+    [columns],
+  );
   // ─── Row click ───
   const handleRowClick = useCallback(
     (e: React.MouseEvent, id: string) => {
@@ -406,8 +409,8 @@ function TreePageBody<TDto extends HierarchicalEntity>({
         />
       )}
 
-            <CrudTableShell<TDto>
-        columns={columns}
+                  <CrudTableShell<TDto>
+        columns={tableColumns}
         rows={rows.map((r) => r.node)}
         getRowKey={(item) => item.id}
         isLoading={isLoading}
@@ -426,7 +429,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
           return (
             <TreeRow<TDto>
               row={row}
-              columns={columns}
+              columns={tableColumns}
               selectionLists={selectionLists}
               showStatusColumn={enableStatusColumn}
               showActionsColumn={showActionsColumn}

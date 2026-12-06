@@ -49,11 +49,14 @@ export const createSaveSlice = <
           saving: false,
           saveError: result.errors.join('؛ '),
         });
-      } else {
+         } else {
         await get().fetchData();
         set({
           saving: false,
           successMessage: `${result.createdCount} جدید و ${result.updatedCount} تغییر ذخیره شد.`,
+          newItemIds: new Set(),
+          modifiedIds: new Set(),
+          deletedIds: new Set(),
         });
         setTimeout(() => {
           if (get().successMessage) set({ successMessage: null });

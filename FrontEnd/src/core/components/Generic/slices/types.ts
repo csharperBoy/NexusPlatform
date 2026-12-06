@@ -58,6 +58,11 @@ export interface EditingSlice<TDto extends BaseEntity> {
 
   setField: (id: string, field: string, value: unknown) => void;
   resetChanges: () => void;
+
+  /** افزودن ردیف خالی درون‌جدولی. tempId را برمی‌گرداند */
+  addRowInline: () => string;
+  /** حذف ردیف پیش‌نویس */
+  discardNewRow: (id: string) => void;
 }
 
 // ─── Selection ──────────────────────────────────────────

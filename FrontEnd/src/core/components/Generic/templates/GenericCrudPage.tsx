@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { CrudProvider } from '../store/CrudProvider';
 import {
   createFlatStore,
@@ -37,9 +37,11 @@ export interface GenericCrudPageFeatures {
   enableColumnFilter?: boolean;
   enableStatusColumn?: boolean;
   enablePagination?: boolean;
-  addPresentation?: 'modal' | 'page';
+  /** 'modal' پیش‌فرض — 'inline' جدول مستقیم، 'page' صفحه جدا (آینده) */
+  addPresentation?: 'modal' | 'inline' | 'page';
   editPresentation?: 'modal' | 'page';
-  
+  /** اگر true، علاوه بر دکمه اصلی، دکمه افزودن درون‌جدولی هم نمایش داده شود */
+  enableAddInline?: boolean;
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
 }
@@ -70,7 +72,7 @@ export function GenericCrudPage<
   TUpdateCmd,
   TSearchReq
 >) {
-  const storeRef = React.useRef<FlatStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
+  const storeRef = useRef<FlatStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
   if (!storeRef.current) {
     storeRef.current = createFlatStore<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({
       ...storeConfig,
@@ -110,47 +112,71 @@ function CrudPageBody<TDto extends BaseEntity>({
     enablePagination = true,
     addPresentation = 'modal',
     editPresentation = 'modal',
-    
+    enableAddInline = false,
     stickyAction,
     stickyActionWidth,
   } = pageFeatures ?? {};
 
   const { items, isLoading, error: dataError } = useCrudData<TDto, any, any>();
-  const { newItemIds, modifiedIds, setField, resetChanges } = useCrudEditing<TDto, any, any>();
+  const {
+    newItemIds,
+    modifiedIds,
+    setField,
+    resetChanges,
+    addRowInline,
+    discardNewRow,
+  } = useCrudEditing<TDto, any, any>();
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } =
     useCrudSelection<any, any>();
   const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } =
     useCrudFilters<any, any>();
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
-  const { deleteTarget, isDeleting, deleteError, openDeleteModal, closeDeleteModal, confirmDelete } =
-    useCrudDelete<TDto, any, any>();
-  const { formMode, formTarget, formParentId, formPresentation, isFormSaving, formError,
-    openAddForm, openEditForm, closeForm, submitForm } = useCrudForm<TDto, any, any>();
+  const {
+    deleteTarget, isDeleting, deleteError,
+    openDeleteModal, closeDeleteModal, confirmDelete,
+  } = useCrudDelete<TDto, any, any>();
+  const {
+    formMode, formTarget, formParentId, formPresentation,
+    isFormSaving, formError,
+    openAddForm, openEditForm, closeForm, submitForm,
+  } = useCrudForm<TDto, any, any>();
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { pagination, setPagination } = useCrudPagination<any, any>();
   const { filteredItems, pagedItems } = useFilteredItems<TDto>();
+
+  // ─── ستون‌های نمایش در جدول ───
+  const tableColumns = useMemo(
+    () => columns.filter((c) => !c.hideInTable),
+    [columns],
+  );
 
   const handleRowClick = useCallback(
     (e: React.MouseEvent, id: string) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
 
-      if (e.ctrlKey || e.metaKey) {
-        toggleSelection(id);
-      } else if (e.shiftKey && lastSelectedId) {
+      if (e.ctrlKey || e.metaKey) toggleSelection(id);
+      else if (e.shiftKey && lastSelectedId) {
         const orderedIds = pagedItems.map((it) => it.id);
         selectRange(lastSelectedId, id, orderedIds);
-      } else {
-        selectOnly(id);
-      }
+      } else selectOnly(id);
     },
     [toggleSelection, lastSelectedId, pagedItems, selectRange, selectOnly],
   );
 
-  const handleAdd = useCallback(() => {
-    openAddForm({ presentation: addPresentation });
+  const handleAddModal = useCallback(() => {
+    openAddForm({ presentation: addPresentation === 'page' ? 'page' : 'modal' });
   }, [openAddForm, addPresentation]);
+
+  const handleAddInline = useCallback(() => {
+    addRowInline();
+  }, [addRowInline]);
+
+  const handleDiscardNewRow = useCallback(
+    (id: string) => discardNewRow(id),
+    [discardNewRow],
+  );
 
   const handleEdit = useCallback(
     (item: TDto) => {
@@ -177,6 +203,9 @@ function CrudPageBody<TDto extends BaseEntity>({
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
 
+  const showModalAddButton = enableAdd && addPresentation !== 'inline';
+  const showInlineAddButton = enableAdd && (addPresentation === 'inline' || enableAddInline);
+
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">
@@ -190,7 +219,8 @@ function CrudPageBody<TDto extends BaseEntity>({
           saving={saving}
           onSave={() => runSave()}
           onReset={resetChanges}
-          onAdd={enableAdd ? handleAdd : undefined}
+          onAdd={showModalAddButton ? handleAddModal : undefined}
+          onAddInline={showInlineAddButton ? handleAddInline : undefined}
         />
 
         <CrudBanners error={displayError} success={successMessage} />
@@ -201,7 +231,7 @@ function CrudPageBody<TDto extends BaseEntity>({
       </div>
 
       <CrudTableShell<TDto>
-        columns={columns}
+        columns={tableColumns}
         rows={pagedItems}
         getRowKey={(item) => item.id}
         isLoading={isLoading}
@@ -209,16 +239,14 @@ function CrudPageBody<TDto extends BaseEntity>({
         showColumnFilters={enableColumnFilter}
         columnFilters={columnFilters}
         onColumnFilterChange={setColumnFilter}
-        
-  showDragColumn={false} 
-        showStatusColumn={enableStatusColumn}    
+        showStatusColumn={enableStatusColumn}
         showActionsColumn={showActionsColumn}
         stickyAction={stickyAction}
         stickyActionWidth={stickyActionWidth}
         renderRow={(item, stickyLayout) => (
           <FlatRow<TDto>
             item={item}
-            columns={columns}
+            columns={tableColumns}
             selectionLists={selectionLists}
             isSelected={selectedIds.has(item.id)}
             isModified={modifiedIds.has(item.id)}
@@ -233,6 +261,7 @@ function CrudPageBody<TDto extends BaseEntity>({
             onRowClick={handleRowClick}
             onEdit={handleEdit}
             onDelete={handleDelete}
+            onDiscardNew={handleDiscardNewRow}
           />
         )}
       />

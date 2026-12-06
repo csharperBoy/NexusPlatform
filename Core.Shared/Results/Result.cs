@@ -1,4 +1,6 @@
-﻿namespace Core.Shared.Results
+﻿using System.Text.Json.Serialization;
+
+namespace Core.Shared.Results
 {
     /*
      📌 Result & Result<T>
@@ -54,7 +56,7 @@
     #endregion
 
     #region Batch Status
-
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum BatchStatus
     {
         AllSucceeded,

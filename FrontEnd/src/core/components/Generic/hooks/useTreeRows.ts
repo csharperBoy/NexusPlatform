@@ -29,8 +29,9 @@ export function useTreeRows<T extends HierarchicalEntity>(
 
   return useMemo(() => {
     const isFiltering = isAnyFilterActive(globalSearch, columnFilters);
-    const matchesFilter = isFiltering
+        const matchesFilter = isFiltering
       ? (item: T) =>
+          newItemIds.has(item.id) ||
           matchesAllFilters(
             item,
             globalSearch,

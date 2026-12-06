@@ -37,4 +37,46 @@ export const createEditingSlice = <
       deletedIds: new Set(),
     });
   },
+
+  addRowInline: () => {
+    const state = get();
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const draft: Record<string, unknown> = { id: tempId };
+
+    state.columns.forEach((col) => {
+      const key = String(col.key);
+      if (col.type === 'multi-select' || col.type === 'taginput') draft[key] = [];
+      else if (col.type === 'boolean' || col.valueType === 'boolean') draft[key] = false;
+      else if (col.valueType === 'number') draft[key] = null;
+      else draft[key] = '';
+    });
+
+    const defaults = state.getCreateDefaults?.();
+    if (defaults) Object.assign(draft, defaults);
+
+    set((s) => ({
+      items: [draft as TDto, ...s.items],
+      newItemIds: new Set(s.newItemIds).add(tempId),
+      selectedIds: new Set([tempId]),
+      lastSelectedId: tempId,
+    }));
+
+    return tempId;
+  },
+
+  discardNewRow: (id) => {
+    if (!get().newItemIds.has(id)) return;
+    set((s) => {
+      const nextNew = new Set(s.newItemIds);
+      nextNew.delete(id);
+      const nextSelected = new Set(s.selectedIds);
+      nextSelected.delete(id);
+      return {
+        items: s.items.filter((it) => it.id !== id),
+        newItemIds: nextNew,
+        selectedIds: nextSelected,
+        lastSelectedId: s.lastSelectedId === id ? null : s.lastSelectedId,
+      };
+    });
+  },
 });

@@ -21,10 +21,13 @@ export function createTreeSaveStrategy<
         .map((id) => itemsMap.get(id))
         .filter((it): it is TDto => !!it);
 
-      const cmds = newItems.map((it) => {
+           const cmds = newItems.map((it) => {
         const base = ctx.mapToCreate
           ? ctx.mapToCreate(it)
-          : (it as unknown as TCreateCmd);
+          : (() => {
+              const { id, ...rest } = it as any;
+              return rest as TCreateCmd;
+            })();
         return { ...(base as object), clientTempId: it.id };
       });
 

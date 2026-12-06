@@ -3,7 +3,6 @@ using EPM.Application.Abstractions.Category;
 using EPM.Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using System;
 
 namespace EPM.Application.Commands.Category
 {
@@ -11,10 +10,10 @@ namespace EPM.Application.Commands.Category
         string Code,
         string Title,
         CategoryType? Type,
-        Guid? ParentId,
+        string? ParentId,        // ← از Guid? به string? تغییر کرد
         int? OrderNum,
         string? Description,
-        string? ClientTempId = null   // ← جدید: برای mapping در batchCreate و offline
+        string? ClientTempId = null
     ) : IRequest<Result<Guid>>;
 
     public class CreateCategoryCommandHandler
@@ -37,13 +36,27 @@ namespace EPM.Application.Commands.Category
         {
             try
             {
+                // ─── resolve کردن ParentId ───
+                // در ایجاد تک‌رکورد فقط GUID واقعی مجاز است (چون tempId از قبل وجود ندارد).
+                Guid? resolvedParentId = null;
+                if (!string.IsNullOrWhiteSpace(request.ParentId))
+                {
+                    if (!Guid.TryParse(request.ParentId, out var parsed))
+                    {
+                        return Result<Guid>.Fail(
+                            $"ParentId نامعتبر است: '{request.ParentId}'. " +
+                            "در ایجاد تک‌رکورد فقط شناسه واقعی مجاز است.");
+                    }
+                    resolvedParentId = parsed;
+                }
+
                 _logger.LogInformation("Creating Category: {Title}", request.Title);
 
                 Guid id = await _service.CreateAsync(
                     request.Code,
                     request.Title,
                     request.Type,
-                    request.ParentId,
+                    resolvedParentId,
                     request.OrderNum,
                     request.Description);
 

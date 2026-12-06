@@ -11,7 +11,9 @@ interface CrudHeaderBarProps {
   onSave: () => void;
   onReset: () => void;
   onAdd?: () => void;
+  onAddInline?: () => void;
   addLabel?: string;
+  addInlineLabel?: string;
   disableSave?: boolean;
 }
 
@@ -26,6 +28,8 @@ export function CrudHeaderBar({
   onSave,
   onReset,
   onAdd,
+  onAddInline,
+  addInlineLabel = 'افزودن درون‌جدولی',
   addLabel = 'افزودن جدید',
   disableSave,
 }: CrudHeaderBarProps) {
@@ -54,7 +58,7 @@ export function CrudHeaderBar({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
         {hasChanges && (
           <button
             type="button"
@@ -77,13 +81,22 @@ export function CrudHeaderBar({
         >
           {saving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
         </button>
+        {onAddInline && (
+          <button
+            type="button"
+            onClick={onAddInline}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          >
+            {addInlineLabel ?? 'افزودن درون‌جدولی'}
+          </button>
+        )}
         {onAdd && (
           <button
             type="button"
             onClick={onAdd}
             className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
           >
-            {addLabel}
+            {addLabel ?? 'افزودن جدید'}
           </button>
         )}
       </div>
