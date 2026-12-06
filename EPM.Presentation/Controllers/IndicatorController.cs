@@ -14,7 +14,7 @@ namespace EPM.Presentation.Controllers
         /* ═══════════ Queries ═══════════ */
 
         [HttpGet("GetList")]
-        [AuthorizeResource("epm.category", "View")]
+        [AuthorizeResource("epm.indicator", "View")]
         public async Task<IActionResult> GetList([FromQuery] GetIndicatorsListQuery? request = null)
         {
             var result = await Mediator.Send(request ?? new GetIndicatorsListQuery());
@@ -22,7 +22,7 @@ namespace EPM.Presentation.Controllers
         }
 
         [HttpGet("GetSelectionList")]
-        [AuthorizeResource("epm.category", "View")]
+        [AuthorizeResource("epm.indicator", "View")]
         public async Task<IActionResult> GetSelectionList([FromQuery] GetIndicatorsSelectionListQuery? request = null)
         {
             var result = await Mediator.Send(request ?? new GetIndicatorsSelectionListQuery());
@@ -32,7 +32,7 @@ namespace EPM.Presentation.Controllers
         /* ═══════════ Commands ═══════════ */
 
         [HttpPost("Create")]
-        [AuthorizeResource("epm.category", "Create")]
+        [AuthorizeResource("epm.indicator", "Create")]
         public async Task<IActionResult> CreateIndicator([FromBody] CreateIndicatorCommand command)
         {
             var result = await Mediator.Send(command);
@@ -40,15 +40,15 @@ namespace EPM.Presentation.Controllers
         }
 
         [HttpPost("Batch")]
-        [AuthorizeResource("epm.category", "Create")]
-        public async Task<IActionResult> BatchCreateCategories([FromBody] BatchCreateIndicatorCommand command)
+        [AuthorizeResource("epm.indicator", "Create")]
+        public async Task<IActionResult> BatchCreateIndicators([FromBody] BatchCreateIndicatorCommand command)
         {
             var result = await Mediator.Send(command);
             return HandleBatchResult(result);
         }
 
         [HttpPut("{id:guid}")]
-        [AuthorizeResource("epm.category", "Edit")]
+        [AuthorizeResource("epm.indicator", "Edit")]
         public async Task<IActionResult> UpdateIndicator(Guid id, [FromBody] UpdateIndicatorCommand command)
         {
             var updatedCommand = command with { Id = id };
@@ -57,7 +57,7 @@ namespace EPM.Presentation.Controllers
         }
 
         [HttpPut("Batch")]
-        [AuthorizeResource("epm.category", "Edit")]
+        [AuthorizeResource("epm.indicator", "Edit")]
         public async Task<IActionResult> BatchUpdateIndicator([FromBody] BatchUpdateIndicatorCommand command)
         {
             var result = await Mediator.Send(command);
@@ -65,7 +65,7 @@ namespace EPM.Presentation.Controllers
         }
 
         [HttpPost("delete/{id:guid}")]
-        [AuthorizeResource("epm.category", "Delete")]
+        [AuthorizeResource("epm.indicator", "Delete")]
         public async Task<IActionResult> Delete(Guid id, [FromBody] DeleteIndicatorCommand command)
         {
             var deletedCommand = command with { Id = id };
@@ -74,8 +74,8 @@ namespace EPM.Presentation.Controllers
         }
 
         [HttpPost("delete/Batch")]
-        [AuthorizeResource("epm.category", "Delete")]
-        public async Task<IActionResult> BatchDeleteCategories([FromBody] BatchDeleteIndicatorCommand command)
+        [AuthorizeResource("epm.indicator", "Delete")]
+        public async Task<IActionResult> BatchDeleteIndicators([FromBody] BatchDeleteIndicatorCommand command)
         {
             var result = await Mediator.Send(command);
             return HandleBatchResult(result);

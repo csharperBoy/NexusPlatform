@@ -14,7 +14,7 @@ import { BatchResultWithoutData } from "@/core/models/apiResults";
 
 const API_MODULE = "epm";
 const USE_MOCK = import.meta.env.VITE_epm_USE_MOCK === "true";
-const MOCK_KEY = "mock:epm:Categories";
+const MOCK_KEY = "mock:epm:Indicators";
 
 export const IndicatorApi = {
   /* ─── دریافت لیست ─── */

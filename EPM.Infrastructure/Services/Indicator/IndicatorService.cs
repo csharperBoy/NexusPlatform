@@ -17,7 +17,6 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Trader.Application.Specifications.CurrencyRates;
 using IndicatorEntity = EPM.Domain.Entities.Indicator; 
 
 namespace EPM.Infrastructure.Services.Indicator
@@ -94,10 +93,10 @@ namespace EPM.Infrastructure.Services.Indicator
                 _Desirability,
                 _LkpForm,
                 _Formula,
+                _Description,
                 _EffectiveFrom,
                 _EffectiveTo,
-                _IsCurrent,
-                _Description
+                _IsCurrent
                 );
 
             if (hasChanges)
@@ -188,13 +187,11 @@ namespace EPM.Infrastructure.Services.Indicator
         {
 
             #region cache search
-            int? take = null;
-            int? skip = null;
-            var cacheKeyPayload = new { search, take, skip };
+            var cacheKeyPayload = new { search };
 
             var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
 
-            var cacheKey = $"{EpmCacheKeyHelper.epm_Indicator_GetList}:{serializedParams}";
+            var cacheKey = $"{EpmCacheKeyHelper.epm_Indicator_GetSelectionList}:{serializedParams}";
 
             var cached = await _cache.GetAsync<IReadOnlyList<SelectionListDto>>(cacheKey);
             if (cached != null)

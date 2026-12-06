@@ -7,11 +7,11 @@ using EPM.Application.Abstractions.Category;
 using EPM.Application.DTOs.Category;
 using EPM.Application.Events.Category;
 using EPM.Application.Helper;
+using EPM.Application.Specifications.Category;
 using EPM.Domain.Enums;
 using EPM.Infrastructure.Data;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
-using Trader.Application.Specifications.CurrencyRates;
 using CategoryEntity = EPM.Domain.Entities.Category;
 
 namespace EPM.Infrastructure.Services.Category
@@ -156,13 +156,11 @@ namespace EPM.Infrastructure.Services.Category
         {
 
             #region cache search
-            int? take = null;
-            int? skip = null;
-            var cacheKeyPayload = new { search, take, skip };
+            var cacheKeyPayload = new { search };
 
             var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
 
-            var cacheKey = $"{EpmCacheKeyHelper.epm_Category_GetList}:{serializedParams}";
+            var cacheKey = $"{EpmCacheKeyHelper.epm_Category_GetSelectionList}:{serializedParams}";
 
             var cached = await _cache.GetAsync<IReadOnlyList<TreeSelectionListDto>>(cacheKey);
             if (cached != null)

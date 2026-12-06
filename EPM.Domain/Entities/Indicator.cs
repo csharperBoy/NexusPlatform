@@ -8,15 +8,15 @@ namespace EPM.Domain.Entities;
 
 public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISoftRemovable
 {
-    #region IAuditableEntity Impelement
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // 📌 زمان ایجاد
-    public string? CreatedBy { get; set; }                      // 📌 کاربر ایجادکننده
-    public DateTime? ModifiedAt { get; set; }                   // 📌 زمان آخرین تغییر
-    public string? ModifiedBy { get; set; }                     // 📌 کاربر آخرین تغییر
-
+    #region IAuditableEntity
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? CreatedBy { get; set; }
+    public DateTime? ModifiedAt { get; set; }
+    public string? ModifiedBy { get; set; }
     public void Touch() => ModifiedAt = DateTime.UtcNow;
     #endregion
-    #region ISoftRemovable Impelement
+
+    #region ISoftRemovable
     public bool IsRemove { get; private set; } = false;
 
     public async Task SetIsRemove(bool value)
@@ -26,7 +26,8 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
         await Task.CompletedTask;
     }
     #endregion
-    #region Impelement IHasEffectivePeriod
+
+    #region IHasEffectivePeriod
     public DateTime? EffectiveFrom { get; private set; }
     public DateTime? EffectiveTo { get; private set; }
     public bool IsCurrent { get; private set; }
@@ -50,42 +51,26 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
         await Task.CompletedTask;
     }
     #endregion
+
     public string Code { get; set; } = null!;
-
     public string Title { get; set; } = null!;
-
-
     public IndicatorType Type { get; set; }
-
     public IndicatorManuality Manuality { get; set; }
-
     public IndicatorPeriod Period { get; set; }
-
     public IndicatorMeasure Measure { get; set; }
-
     public IndicatorDesirability Desirability { get; set; }
 
     public string LkpForm { get; set; }
 
     public string? Formula { get; set; }
-
     public string? Description { get; set; }
 
-
-
     public virtual ICollection<ClaimUserOnIndicator> ClaimUserOnIndicators { get; set; } = new List<ClaimUserOnIndicator>();
-
-
     public virtual ICollection<IndicatorCategory> IndicatorCategories { get; set; } = new List<IndicatorCategory>();
-
     public virtual ICollection<IndicatorValue> IndicatorValues { get; set; } = new List<IndicatorValue>();
-
     public virtual ICollection<MapItem> MapItems { get; set; } = new List<MapItem>();
 
-    public Indicator()
-    {
-
-    }
+    public Indicator() { }
 
     public Indicator(
         string? _Code,
@@ -96,15 +81,14 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
         IndicatorMeasure _measure,
         IndicatorDesirability _desirability,
         string _lkpForm,
-        string _formula,
-          DateTime? _EffectiveFrom,
-     DateTime? _EffectiveTo,
-     bool _IsCurrent,
-    string _description
-        )
+        string? _formula,
+        string? _description,
+        DateTime? _EffectiveFrom,
+        DateTime? _EffectiveTo,
+        bool _IsCurrent)
     {
-        Code = _Code;
-        Title = _Title;
+        Code = _Code!;
+        Title = _Title!;
         Type = _Type ?? IndicatorType.Indicator;
         Manuality = _manuality;
         Period = _period;
@@ -128,25 +112,22 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
         Optional<IndicatorMeasure> measure,
         Optional<IndicatorDesirability> desirability,
         Optional<string> lkpForm,
-        Optional<string> formula,
+        Optional<string> formula,          // ← string?
+        Optional<string?> description,      // ← string?
         Optional<DateTime?> effectiveFrom,
         Optional<DateTime?> effectiveTo,
-        Optional<bool> isCurrent,
-        Optional<string> description
-    )
+        Optional<bool> isCurrent)
     {
-
         var hasChanges = false;
-
 
         if (code.IsSet && !string.Equals(code.Value?.Trim(), this.Code?.Trim(), StringComparison.Ordinal))
         {
-            this.Code = code.Value;
+            this.Code = code.Value!;
             hasChanges = true;
         }
         if (title.IsSet && !string.Equals(title.Value?.Trim(), this.Title?.Trim(), StringComparison.Ordinal))
         {
-            this.Title = title.Value;
+            this.Title = title.Value!;
             hasChanges = true;
         }
         if (type.IsSet && type.Value != this.Type)
@@ -174,7 +155,7 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
             this.Desirability = desirability.Value;
             hasChanges = true;
         }
-        if (lkpForm.IsSet && !string.Equals(lkpForm.Value?.Trim(), this.LkpForm?.Trim(), StringComparison.Ordinal))
+        if (lkpForm.IsSet && !string.Equals(lkpForm.Value.Trim(), this.LkpForm.Trim(), StringComparison.Ordinal))
         {
             this.LkpForm = lkpForm.Value;
             hasChanges = true;
@@ -184,24 +165,25 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
             this.Formula = formula.Value;
             hasChanges = true;
         }
-        if (effectiveFrom.IsSet && EffectiveFrom == effectiveFrom.Value)
+        if (description.IsSet && !string.Equals(description.Value?.Trim(), this.Description?.Trim(), StringComparison.Ordinal))
+        {
+            this.Description = description.Value;
+            hasChanges = true;
+        }
+        // ─── باگ اصلی: == بود، باید != باشد ───
+        if (effectiveFrom.IsSet && this.EffectiveFrom != effectiveFrom.Value)
         {
             this.EffectiveFrom = effectiveFrom.Value;
             hasChanges = true;
         }
-        if (effectiveTo.IsSet && EffectiveTo == effectiveTo.Value)
+        if (effectiveTo.IsSet && this.EffectiveTo != effectiveTo.Value)
         {
             this.EffectiveTo = effectiveTo.Value;
             hasChanges = true;
         }
-        if (isCurrent.IsSet && IsCurrent == isCurrent.Value)
+        if (isCurrent.IsSet && this.IsCurrent != isCurrent.Value)
         {
             this.IsCurrent = isCurrent.Value;
-            hasChanges = true;
-        }
-        if (description.IsSet && !string.Equals(description.Value?.Trim(), this.Description?.Trim(), StringComparison.Ordinal))
-        {
-            this.Description = description.Value;
             hasChanges = true;
         }
 
