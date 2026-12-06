@@ -3,6 +3,7 @@ import type { BaseEntity } from '../api/entities';
 import type { EditingSlice } from './types';
 import type { CrudBaseState } from './storeType';
 import { normalizeValue } from '../domain/columns/normalize';
+import { canEditRow } from '../domain/permissions/checks';
 
 export const createEditingSlice = <
   TDto extends BaseEntity,
@@ -24,9 +25,7 @@ export const createEditingSlice = <
     const col = get().columns.find((c) => String(c.key) === field);
     const normalized = normalizeValue(col, value);
     set((s) => ({
-      items: s.items.map((it) =>
-        it.id === id ? ({ ...it, [field]: normalized } as TDto) : it,
-      ),
+      items: s.items.map((it) => (it.id === id ? ({ ...it, [field]: normalized } as TDto) : it)),
     }));
   },
 
@@ -42,7 +41,6 @@ export const createEditingSlice = <
     const state = get();
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const draft: Record<string, unknown> = { id: tempId };
-
     state.columns.forEach((col) => {
       const key = String(col.key);
       if (col.type === 'multi-select' || col.type === 'taginput') draft[key] = [];
@@ -50,17 +48,14 @@ export const createEditingSlice = <
       else if (col.valueType === 'number') draft[key] = null;
       else draft[key] = '';
     });
-
     const defaults = state.getCreateDefaults?.();
     if (defaults) Object.assign(draft, defaults);
-
     set((s) => ({
       items: [draft as TDto, ...s.items],
       newItemIds: new Set(s.newItemIds).add(tempId),
       selectedIds: new Set([tempId]),
       lastSelectedId: tempId,
     }));
-
     return tempId;
   },
 
@@ -83,7 +78,10 @@ export const createEditingSlice = <
 
   openRowEdit: (id) => {
     const state = get();
-    if (state.newItemIds.has(id)) return; // جدیدها همیشه editable هستند
+    if (state.newItemIds.has(id)) return;
+    const item = state.items.find((it) => it.id === id);
+    if (!item) return;
+    if (!canEditRow(item, state.permissionMode, state.resourcePermissions)) return;
     set({ editingRowId: id, selectedIds: new Set([id]), lastSelectedId: id });
   },
 
@@ -93,23 +91,17 @@ export const createEditingSlice = <
     const state = get();
     const id = state.editingRowId;
     if (!id) return;
-
-    // اگر ردیف جدید است (نباید اتفاق بیفتد، چون openRowEdit برای جدیدها کار نمی‌کند)
     if (state.newItemIds.has(id)) {
       state.discardNewRow(id);
       return;
     }
-
     const original = state.initialItems.find((it) => it.id === id);
     if (!original) {
       set({ editingRowId: null });
       return;
     }
-
     set((s) => ({
-      items: s.items.map((it) =>
-        it.id === id ? (JSON.parse(JSON.stringify(original)) as TDto) : it,
-      ),
+      items: s.items.map((it) => (it.id === id ? (JSON.parse(JSON.stringify(original)) as TDto) : it)),
       editingRowId: null,
     }));
   },

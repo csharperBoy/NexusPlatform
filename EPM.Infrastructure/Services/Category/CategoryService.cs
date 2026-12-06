@@ -139,7 +139,8 @@ namespace EPM.Infrastructure.Services.Category
                     Code = category.Code,
                     Title = category.Title,
                     OrderNum = category.OrderNum,
-                    Description = category.Description
+                    Description = category.Description,
+                    Permissions = new Core.Shared.Results.RecordPermissions(true, true, null) // فرض بر این است که کاربر مجوزهای ویرایش و حذف را دارد. در صورت نیاز، این بخش باید با منطق واقعی مجوزها جایگزین شود.
                 }).ToList();
 
             #endregion

@@ -1,4 +1,5 @@
-﻿using EPM.Domain.Enums;
+﻿using Core.Shared.Results;
+using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace EPM.Application.DTOs.Indicator
 {
-    public class IndicatorDto
+    public class IndicatorDto : DtoPermissions
     {
         public Guid Id { get; set; }
 

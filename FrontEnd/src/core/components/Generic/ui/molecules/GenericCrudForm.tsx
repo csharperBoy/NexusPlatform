@@ -10,6 +10,7 @@ interface GenericCrudFormProps<TDto extends BaseEntity> {
   columns: ColumnDef<TDto>[];
   selectionLists: Record<string, SelectionListDto[]>;
   initialValues?: Record<string, unknown>;
+  fieldPermissions?: Record<string, boolean>;
   isSaving: boolean;
   error: string | null;
   onSubmit: (data: Record<string, unknown>) => void;
@@ -23,6 +24,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
   initialValues,
   isSaving,
   error,
+  fieldPermissions,
   onSubmit,
   onCancel,
 }: GenericCrudFormProps<TDto>) {
@@ -123,7 +125,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
                   value={values[key]}
                   onChange={(v) => setField(key, v)}
                   selectionLists={selectionLists}
-                  disabled={isSaving}
+                  disabled={isSaving || fieldPermissions?.[key] === false}
                 />
               </div>
               {col.formHint && (

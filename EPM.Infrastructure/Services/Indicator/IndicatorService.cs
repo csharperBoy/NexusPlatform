@@ -154,7 +154,7 @@ namespace EPM.Infrastructure.Services.Indicator
             // 6. در صورت عدم وجود در کش، کوئری به دیتابیس اجرا می‌شود
             var query = await _uow.IndicatorSpecs.ListBySpecAsync(new IndicatorSearchSpec(search, take, skip));
 
-            var categories = query
+            var indicators = query
                 .Select(indicator => new IndicatorDto
                 {
                     Id = indicator.Id,
@@ -170,18 +170,19 @@ namespace EPM.Infrastructure.Services.Indicator
                     LkpForm = indicator.LkpForm,
                     Manuality = indicator.Manuality,
                     Measure = indicator.Measure,
-                    Period = indicator.Period
+                    Period = indicator.Period,
+                    Permissions = new Core.Shared.Results.RecordPermissions(true,true,null) // فرض بر این است که کاربر مجوزهای ویرایش و حذف را دارد. در صورت نیاز، این بخش باید با منطق واقعی مجوزها جایگزین شود.
                 }).ToList();
 
             #endregion
             #region cache set
 
             // 7. ذخیره نتیجه در کش با همان کلید منحصربه‌فرد
-            await _cache.SetAsync(cacheKey, categories, TimeSpan.FromMinutes(30));
+            await _cache.SetAsync(cacheKey, indicators, TimeSpan.FromMinutes(30));
 
             #endregion
 
-            return categories;
+            return indicators;
         }
         public async Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search)
         {

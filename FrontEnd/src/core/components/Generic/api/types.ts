@@ -8,10 +8,8 @@ export interface BatchResponse<Key extends string = string, Value = unknown> {
   status: BatchStatus;
   successMessages: string[];
   errors: string[];
-  /** create: { tempId → realId } | update/delete: { id → boolean } */
   itemResults: Record<Key, Value>;
   itemErrors: Record<Key, string>;
-  /** true اگر درخواست در صف offline ذخیره شده باشد */
   offlineQueued: boolean;
 }
 
@@ -24,9 +22,27 @@ export interface CreateResponse {
   offlineQueued: boolean;
 }
 
+export interface ResourcePermissions {
+  canCreate: boolean;
+  canRead: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  canExport?: boolean;
+}
+
+export interface CrudListParams {
+  filters?: Record<string, unknown>;
+  pagination?: { pageIndex: number; pageSize: number };
+}
+
+export interface CrudListResult<T> {
+  items: T[];
+  totalCount: number;
+}
+
 export interface CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown> {
-  getList: (opts?: CrudApiOptions) => Promise<TDto[]>;
-  search?: (req: TSearchReq, opts?: CrudApiOptions) => Promise<TDto[]>;
+  getList: (params?: CrudListParams, opts?: CrudApiOptions) => Promise<CrudListResult<TDto>>;
+  search?: (req: TSearchReq, opts?: CrudApiOptions) => Promise<CrudListResult<TDto>>;
 
   create: (cmd: TCreateCmd, opts?: CrudApiOptions) => Promise<CreateResponse>;
   batchCreate: (cmds: TCreateCmd[], opts?: CrudApiOptions) => Promise<BatchCreateResponse>;
@@ -38,4 +54,5 @@ export interface CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown> {
   batchDelete: (ids: string[], mode?: DeleteMode, opts?: CrudApiOptions) => Promise<BatchDeleteResponse>;
 
   getSelectionList?: (opts?: CrudApiOptions) => Promise<SelectionListDto[]>;
+  getResourcePermissions?: (opts?: CrudApiOptions) => Promise<ResourcePermissions>;
 }

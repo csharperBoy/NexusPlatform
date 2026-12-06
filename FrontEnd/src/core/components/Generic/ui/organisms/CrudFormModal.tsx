@@ -10,6 +10,7 @@ interface CrudFormModalProps<TDto extends BaseEntity> {
   columns: ColumnDef<TDto>[];
   selectionLists: Record<string, SelectionListDto[]>;
   initialValues?: Record<string, unknown>;
+  fieldPermissions?: Record<string, boolean>;
   isSaving: boolean;
   error: string | null;
   onSubmit: (data: Record<string, unknown>) => void;
@@ -22,6 +23,7 @@ export function CrudFormModal<TDto extends BaseEntity>({
   columns,
   selectionLists,
   initialValues,
+  fieldPermissions,
   isSaving,
   error,
   onSubmit,
@@ -44,16 +46,17 @@ export function CrudFormModal<TDto extends BaseEntity>({
           {title}
         </h3>
         <div className="px-6 pb-6 overflow-y-auto min-h-0">
-          <GenericCrudForm
-            mode={mode}
-            columns={columns}
-            selectionLists={selectionLists}
-            initialValues={initialValues}
-            isSaving={isSaving}
-            error={error}
-            onSubmit={onSubmit}
-            onCancel={onClose}
-          />
+        <GenericCrudForm
+          mode={mode}
+          columns={columns}
+          selectionLists={selectionLists}
+          initialValues={initialValues}
+          fieldPermissions={fieldPermissions}
+          isSaving={isSaving}
+          error={error}
+          onSubmit={onSubmit}
+          onCancel={onClose}
+        />
         </div>
       </div>
     </div>

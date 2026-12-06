@@ -3,25 +3,14 @@ import type { CrudApiOptions } from './apiOptions';
 import { DEFAULT_CRUD_API_OPTIONS } from './apiOptions';
 import type { DeleteMode, SelectionListDto } from './entities';
 import type {
-  BatchCreateResponse,
-  BatchDeleteResponse,
-  BatchResponse,
-  BatchStatus,
-  BatchUpdateResponse,
-  CreateResponse,
-  CrudApi,
+  BatchCreateResponse, BatchDeleteResponse, BatchResponse, BatchStatus,
+  BatchUpdateResponse, CreateResponse, CrudApi, CrudListParams, CrudListResult,
+  ResourcePermissions,
 } from './types';
 
 export interface CrudApiConfig {
-  /** نام ماژول برای axiosClient — مثلاً 'EPM' */
   moduleName: string;
-  /** مسیر resource — مثلاً 'Category' (بدون /) */
   resourcePath: string;
-  
-  /**
-   * پیشوند مسیر API. مثلاً '/api/epm'.
-   * اگر تنظیم نشود، خالی است (URL = '/{resourcePath}/...').
-   */
   apiPrefix?: string;
 }
 
@@ -30,79 +19,69 @@ const generateTempId = (): string =>
 
 const isOfflineQueued = (data: any): boolean => data?._isOfflineQueued === true;
 
-/** نرمال‌سازی response بک‌اند به BatchResponse (پشتیبانی camelCase و PascalCase) */
-function normalizeBatchResponse<K extends string, V>(
-  raw: any,
-  offlineQueued = false,
-): BatchResponse<K, V> {
+function normalizeBatchResponse<K extends string, V>(raw: any, offlineQueued = false): BatchResponse<K, V> {
   const succeeded = raw?.succeeded ?? raw?.Succeeded ?? true;
   const successMessages: string[] = raw?.successMessages ?? raw?.SuccessMessages ?? [];
   const errors: string[] = raw?.errors ?? raw?.Errors ?? [];
   const itemResults: Record<string, V> = raw?.itemResults ?? raw?.ItemResults ?? {};
   const itemErrors: Record<string, string> = raw?.itemErrors ?? raw?.ItemErrors ?? {};
-
   const statusRaw: string | undefined = raw?.status ?? raw?.Status;
   const status: BatchStatus =
     (statusRaw as BatchStatus | undefined) ??
     (succeeded
-      ? errors.length > 0 || Object.keys(itemErrors).length > 0
-        ? 'PartialSuccess'
-        : 'AllSucceeded'
+      ? errors.length > 0 || Object.keys(itemErrors).length > 0 ? 'PartialSuccess' : 'AllSucceeded'
       : 'AllFailed');
+  return { succeeded, status, successMessages, errors, itemResults: itemResults as Record<K, V>, itemErrors, offlineQueued };
+}
 
+function normalizeListResponse<T>(data: any): CrudListResult<T> {
+  if (Array.isArray(data)) return { items: data, totalCount: data.length };
   return {
-    succeeded,
-    status,
-    successMessages,
-    errors,
-    itemResults: itemResults as Record<K, V>,
-    itemErrors: itemErrors as Record<K, string>,
-    offlineQueued,
+    items: (data?.items ?? data?.Items ?? []) as T[],
+    totalCount: data?.totalCount ?? data?.TotalCount ?? 0,
   };
 }
 
-export function createCrudApi<
-  TDto,
-  TCreateCmd,
-  TUpdateCmd,
-  TSearchReq = unknown,
->(config: CrudApiConfig): CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq> {
+export function createCrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown>(
+  config: CrudApiConfig,
+): CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq> {
   const { moduleName, resourcePath, apiPrefix = '' } = config;
   const base = `${apiPrefix}/${resourcePath}`;
-
   const getApi = () => getAPI(moduleName);
-
-  /** config پایه برای هر request تا axiosClient بتواند offline queue را فعال کند */
   const baseConfig = (opts?: CrudApiOptions) => ({
     offlineStrategy: opts?.offlineStrategy ?? DEFAULT_CRUD_API_OPTIONS.offlineStrategy,
     moduleName,
   });
 
   return {
-    getList: async (opts) => {
-      const res = await getApi().get(`${base}/GetList`, baseConfig(opts));
-      // اگر بک‌اند PagedResult برگرداند: { items, totalCount }
-      return (res.data?.items ?? res.data) as TDto[];
-    },
-
-    search: async (req, opts) => {
+    getList: async (params, opts): Promise<CrudListResult<TDto>> => {
+      const query: Record<string, unknown> = {};
+      if (params?.filters) {
+        for (const [k, v] of Object.entries(params.filters)) {
+          if (v !== '' && v != null) query[k] = v;
+        }
+      }
+      if (params?.pagination) {
+        query.pageIndex = params.pagination.pageIndex;
+        query.pageSize = params.pagination.pageSize;
+      }
       const res = await getApi().get(`${base}/GetList`, {
         ...baseConfig(opts),
-        params: req,
+        params: Object.keys(query).length > 0 ? query : undefined,
       });
-      return (res.data?.items ?? res.data) as TDto[];
+      return normalizeListResponse<TDto>(res.data);
+    },
+
+    search: async (req, opts): Promise<CrudListResult<TDto>> => {
+      const res = await getApi().get(`${base}/GetList`, { ...baseConfig(opts), params: req });
+      return normalizeListResponse<TDto>(res.data);
     },
 
     create: async (cmd, opts): Promise<CreateResponse> => {
       const clientTempId = (cmd as any)?.clientTempId ?? generateTempId();
       const enriched = { ...cmd, clientTempId };
-
       const res = await getApi().post(`${base}/Create`, enriched, baseConfig(opts));
-
-      if (isOfflineQueued(res.data)) {
-        return { id: clientTempId, offlineQueued: true };
-      }
-
+      if (isOfflineQueued(res.data)) return { id: clientTempId, offlineQueued: true };
       const id = typeof res.data === 'string' ? res.data : res.data?.id;
       if (!id) throw new Error('پاسخ Create شناسه معتبر برنگرداند.');
       return { id: String(id), offlineQueued: false };
@@ -113,29 +92,12 @@ export function createCrudApi<
         ...c,
         clientTempId: (c as any)?.clientTempId ?? generateTempId(),
       }));
-
-      const res = await getApi().post(
-        `${base}/Batch`,
-        { commands: enriched },
-        baseConfig(opts),
-      );
-
+      const res = await getApi().post(`${base}/Batch`, { commands: enriched }, baseConfig(opts));
       if (isOfflineQueued(res.data)) {
         const itemResults: Record<string, string> = {};
-        enriched.forEach((c: any) => {
-          itemResults[c.clientTempId] = c.clientTempId;
-        });
-        return {
-          succeeded: true,
-          status: 'AllSucceeded',
-          successMessages: [],
-          errors: [],
-          itemResults,
-          itemErrors: {},
-          offlineQueued: true,
-        };
+        enriched.forEach((c: any) => { itemResults[c.clientTempId] = c.clientTempId; });
+        return { succeeded: true, status: 'AllSucceeded', successMessages: [], errors: [], itemResults, itemErrors: {}, offlineQueued: true };
       }
-
       return normalizeBatchResponse<string, string>(res.data);
     },
 
@@ -146,64 +108,36 @@ export function createCrudApi<
     },
 
     batchUpdate: async (cmds, opts): Promise<BatchUpdateResponse> => {
-      const res = await getApi().put(
-        `${base}/Batch`,
-        { commands: cmds },
-        baseConfig(opts),
-      );
-
+      const res = await getApi().put(`${base}/Batch`, { commands: cmds }, baseConfig(opts));
       if (isOfflineQueued(res.data)) {
-        return {
-          succeeded: true,
-          status: 'AllSucceeded',
-          successMessages: [],
-          errors: [],
-          itemResults: {},
-          itemErrors: {},
-          offlineQueued: true,
-        };
+        return { succeeded: true, status: 'AllSucceeded', successMessages: [], errors: [], itemResults: {}, itemErrors: {}, offlineQueued: true };
       }
-
       return normalizeBatchResponse<string, boolean>(res.data);
     },
 
     delete: async (id, mode, opts) => {
-      const res = await getApi().post(
-        `${base}/delete/${id}`,
-        { id, mode: mode ?? 'restrict' },
-        baseConfig(opts),
-      );
+      const res = await getApi().post(`${base}/delete/${id}`, { id, mode: mode ?? 'restrict' }, baseConfig(opts));
       if (isOfflineQueued(res.data)) return true;
       return res.data === true || res.status === 200;
     },
 
     batchDelete: async (ids, mode, opts): Promise<BatchDeleteResponse> => {
       const commands = ids.map((id) => ({ id, mode: mode ?? 'restrict' }));
-
-      const res = await getApi().post(
-        `${base}/delete/Batch`,
-        { commands },
-        baseConfig(opts),
-      );
-
+      const res = await getApi().post(`${base}/delete/Batch`, { commands }, baseConfig(opts));
       if (isOfflineQueued(res.data)) {
-        return {
-          succeeded: true,
-          status: 'AllSucceeded',
-          successMessages: [],
-          errors: [],
-          itemResults: {},
-          itemErrors: {},
-          offlineQueued: true,
-        };
+        return { succeeded: true, status: 'AllSucceeded', successMessages: [], errors: [], itemResults: {}, itemErrors: {}, offlineQueued: true };
       }
-
       return normalizeBatchResponse<string, boolean>(res.data);
     },
 
     getSelectionList: async (opts): Promise<SelectionListDto[]> => {
       const res = await getApi().get(`${base}/GetSelectionList`, baseConfig(opts));
       return (res.data ?? []) as SelectionListDto[];
+    },
+
+    getResourcePermissions: async (opts): Promise<ResourcePermissions> => {
+      const res = await getApi().get(`${base}/GetResourcePermissions`, baseConfig(opts));
+      return res.data as ResourcePermissions;
     },
   };
 }

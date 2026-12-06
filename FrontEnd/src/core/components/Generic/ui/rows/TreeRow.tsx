@@ -1,10 +1,20 @@
 import React from 'react';
-import type { HierarchicalEntity, SelectionListDto } from '../../api/entities';
-import type { ColumnDef } from '../../domain/columns/types';
+import type { HierarchicalEntity, SelectionListDto } from '../../api';
+import type { ResourcePermissions } from '../../api/types';
+import {
+  type ColumnDef,
+  type PermissionMode,
+  canEditRow,
+  canDeleteRow,
+  canEditField,
+} from '../../domain';
 import type { FlattenedNode } from '../../domain/tree/flatten';
 import { CrudCell } from '../atoms/CrudCell';
+import { ReadonlyCell } from '../atoms/ReadonlyCell';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { stickyCellStyle, type StickyLayout } from '../sticky';
+
+export type CellEditMode = 'open' | 'locked';
 
 export interface TreeRowProps<T extends HierarchicalEntity> {
   row: FlattenedNode<T>;
@@ -16,11 +26,17 @@ export interface TreeRowProps<T extends HierarchicalEntity> {
   enableDelete: boolean;
   enableDragDrop: boolean;
   enableInlineAddChild: boolean;
+  isEditingRow: boolean;
+  cellEditMode: CellEditMode;
+  permissionMode: PermissionMode;
+  resourcePermissions: ResourcePermissions | null;
   stickyLayout: StickyLayout;
   actionWidth?: number;
   onFieldChange: (id: string, field: string, value: unknown) => void;
   onRowClick: (e: React.MouseEvent, id: string) => void;
   onEdit: (item: T) => void;
+  onCommitRowEdit: () => void;
+  onCancelRowEdit: () => void;
   onDelete: (item: T) => void;
   onToggleExpand: (id: string) => void;
   onAddChild: (parentId: string) => void;
@@ -42,11 +58,17 @@ function TreeRowInner<T extends HierarchicalEntity>({
   enableDelete,
   enableDragDrop,
   enableInlineAddChild,
+  isEditingRow,
+  cellEditMode,
+  permissionMode,
+  resourcePermissions,
   stickyLayout,
   actionWidth,
   onFieldChange,
   onRowClick,
   onEdit,
+  onCommitRowEdit,
+  onCancelRowEdit,
   onDelete,
   onToggleExpand,
   onAddChild,
@@ -94,6 +116,10 @@ function TreeRowInner<T extends HierarchicalEntity>({
 
   const statusVariant = isNew ? 'new' : isModified ? 'modified' : 'none';
 
+  const rowInEditMode = isNew || isEditingRow || cellEditMode === 'open';
+  const canEditThisRow = isNew || canEditRow(node, permissionMode, resourcePermissions);
+  const canDeleteThisRow = !isNew && canDeleteRow(node, permissionMode, resourcePermissions);
+
   return (
     <tr
       onClick={(e) => onRowClick(e, node.id)}
@@ -118,6 +144,11 @@ function TreeRowInner<T extends HierarchicalEntity>({
 
       {columns.map((col, idx) => {
         const info = stickyLayout[String(col.key)];
+        const fieldEditable =
+          isNew ||
+          (rowInEditMode &&
+            canEditField(node, col, permissionMode, resourcePermissions));
+
         return (
           <td
             key={String(col.key)}
@@ -128,10 +159,7 @@ function TreeRowInner<T extends HierarchicalEntity>({
             }}
           >
             {idx === 0 ? (
-              <div
-                className="flex items-center gap-1"
-                style={{ paddingRight: `${depth * 24}px` }}
-              >
+              <div className="flex items-center gap-1" style={{ paddingRight: `${depth * 24}px` }}>
                 {hasChildren ? (
                   <button
                     type="button"
@@ -167,34 +195,26 @@ function TreeRowInner<T extends HierarchicalEntity>({
                   </button>
                 )}
 
-                {isNew && (
-                  <button
-                    type="button"
-                    title="حذف پیش‌نویس"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDiscardNew(node.id);
-                    }}
-                    className="w-5 h-5 flex items-center justify-center rounded text-red-600 hover:bg-red-100 font-bold text-sm leading-none"
-                  >
-                    ×
-                  </button>
+                {fieldEditable ? (
+                  <CrudCell
+                    col={col}
+                    item={node}
+                    selectionLists={selectionLists}
+                    onFieldChange={onFieldChange}
+                  />
+                ) : (
+                  <ReadonlyCell col={col} item={node} selectionLists={selectionLists} />
                 )}
-
-                <CrudCell
-                  col={col}
-                  item={node}
-                  selectionLists={selectionLists}
-                  onFieldChange={onFieldChange}
-                />
               </div>
-            ) : (
+            ) : fieldEditable ? (
               <CrudCell
                 col={col}
                 item={node}
                 selectionLists={selectionLists}
                 onFieldChange={onFieldChange}
               />
+            ) : (
+              <ReadonlyCell col={col} item={node} selectionLists={selectionLists} />
             )}
           </td>
         );
@@ -216,48 +236,101 @@ function TreeRowInner<T extends HierarchicalEntity>({
             ...stickyCellStyle(stickyLayout['__action__'], 5),
           }}
         >
-          <div className="inline-flex items-center gap-1">
-            {enableEdit && (
+          {isNew ? (
+            <button
+              type="button"
+              title="حذف پیش‌نویس"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDiscardNew(node.id);
+              }}
+              className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg font-bold text-base leading-none"
+            >
+              ×
+            </button>
+          ) : isEditingRow ? (
+            <div className="inline-flex items-center gap-1">
               <button
                 type="button"
+                title="تایید"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onEdit(node);
+                  onCommitRowEdit();
                 }}
-                title="ویرایش"
-                className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                className="p-1.5 text-emerald-600 hover:bg-emerald-100 rounded-lg"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.8}
-                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />
                 </svg>
               </button>
-            )}
-            {enableDelete && !isNew && (
               <button
                 type="button"
+                title="لغو"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDelete(node);
+                  onCancelRowEdit();
                 }}
-                title="حذف"
-                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.8}
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1">
+              {enableEdit && cellEditMode === 'locked' && (
+                <button
+                  type="button"
+                  title={canEditThisRow ? 'ویرایش' : 'دسترسی ویرایش ندارید'}
+                  disabled={!canEditThisRow}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canEditThisRow) onEdit(node);
+                  }}
+                  className={`p-1.5 rounded-lg ${
+                    canEditThisRow
+                      ? 'text-gray-400 hover:text-blue-600 hover:bg-blue-50'
+                      : 'text-gray-300 cursor-not-allowed'
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={1.8}
+                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                    />
+                  </svg>
+                </button>
+              )}
+              {enableDelete && (
+                <button
+                  type="button"
+                  title={canDeleteThisRow ? 'حذف' : 'دسترسی حذف ندارید'}
+                  disabled={!canDeleteThisRow}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (canDeleteThisRow) onDelete(node);
+                  }}
+                  className={`p-1.5 rounded-lg ${
+                    canDeleteThisRow
+                      ? 'text-gray-400 hover:text-red-600 hover:bg-red-50'
+                      : 'text-gray-300 cursor-not-allowed'
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={1.8}
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                    />
+                  </svg>
+                </button>
+              )}
+            </div>
+          )}
         </td>
       )}
     </tr>

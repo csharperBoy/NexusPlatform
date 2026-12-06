@@ -1,21 +1,16 @@
-import { useMemo } from "react";
-import { createCrudApi } from "@/core/components/Generic";
-import type {
-  IndicatorDto,
-  CreateIndicatorCommand,
-  UpdateIndicatorCommand,
-} from "../models";
-
-import { IndicatorApi } from '../api';
+import { useMemo } from 'react';
+import type { IndicatorDto, CreateIndicatorCommand, UpdateIndicatorCommand } from '../models';
+import { IndicatorApi } from '../api/indicatorApi';
 
 export function useIndicatorManagement() {
   const storeConfig = useMemo(
     () => ({
       api: IndicatorApi,
-
+      permissionMode: 'row' as const,
+      initialPagination: { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' as const },
       mapToCreate: (e: IndicatorDto): CreateIndicatorCommand => ({
-        title: String(e.title ?? ""),
-        code: String(e.code ?? ""),
+        title: String(e.title ?? ''),
+        code: String(e.code ?? ''),
         type: e.type,
         manuality: e.manuality,
         desirability: e.desirability,
@@ -28,7 +23,6 @@ export function useIndicatorManagement() {
         lkpForm: e.lkpForm ?? null,
         description: e.description ?? null,
       }),
-
       mapToUpdate: (e: IndicatorDto): UpdateIndicatorCommand => ({
         id: e.id,
         title: e.title ?? null,
@@ -45,13 +39,6 @@ export function useIndicatorManagement() {
         lkpForm: e.lkpForm ?? null,
         description: e.description ?? null,
       }),
-
-      initialPagination: {
-        pageIndex: 0,
-        pageSize: 20,
-        totalCount: 0,
-        mode: "client" as const,
-      },
     }),
     [],
   );

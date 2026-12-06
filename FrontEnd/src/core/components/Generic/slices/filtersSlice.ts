@@ -16,13 +16,12 @@ export const createFiltersSlice = <
 > => (set) => ({
   globalSearch: '',
   columnFilters: {},
+  serverFilterValues: {},
 
-  setGlobalSearch: (q: string) => set({ globalSearch: q }),
-
-  setColumnFilter: (columnKey: string, value: string) =>
-    set((state) => ({
-      columnFilters: { ...state.columnFilters, [columnKey]: value },
-    })),
-
-  clearFilters: () => set({ globalSearch: '', columnFilters: {} }),
+  setGlobalSearch: (q) => set({ globalSearch: q }),
+  setColumnFilter: (columnKey, value) =>
+    set((s) => ({ columnFilters: { ...s.columnFilters, [columnKey]: value } })),
+  setServerFilter: (key, value) =>
+    set((s) => ({ serverFilterValues: { ...s.serverFilterValues, [key]: value } })),
+  clearFilters: () => set({ globalSearch: '', columnFilters: {}, serverFilterValues: {} }),
 });

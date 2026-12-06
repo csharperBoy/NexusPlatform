@@ -12,26 +12,32 @@ import type {
   FiltersSlice,
   FormSlice,
   PaginationSlice,
+  PermissionMode,
   SaveSlice,
   SelectionListsSlice,
   SelectionSlice,
-  TreeSlice,
-} from '../slices/types';
-import type { TreeStoreState } from '../slices/storeType';
-
+  TreeSlice,TreeStoreState
+} from '../slices';
+export { useCrudPermissions } from './useCrudPermissions';
 export { useCrudForm } from './useCrudForm';
 export { useFilteredItems } from './useFilteredItems';
 export { useCrudChanges } from './useCrudChanges';
 export { useTreeRows } from './useTreeRows';
 
+
 export function useCrudData<TDto extends BaseEntity, C, U, S = unknown>() {
-  return useCrudStore<DataSlice<TDto> & { columns: ColumnDef<TDto>[] }, DataSlice<TDto> & { columns: ColumnDef<TDto>[] }>(
+  return useCrudStore<
+    DataSlice<TDto> & { columns: ColumnDef<TDto>[]; permissionMode: PermissionMode },
+    DataSlice<TDto> & { columns: ColumnDef<TDto>[]; permissionMode: PermissionMode }
+  >(
     useShallow((s) => ({
       columns: s.columns,
       items: s.items,
       initialItems: s.initialItems,
+      totalCount: s.totalCount,
       isLoading: s.isLoading,
       error: s.error,
+      permissionMode: s.permissionMode,
       fetchData: s.fetchData,
       setItems: s.setItems,
       setInitialItems: s.setInitialItems,
@@ -64,8 +70,10 @@ export function useCrudFilters<C, U, S = unknown>() {
     useShallow((s) => ({
       globalSearch: s.globalSearch,
       columnFilters: s.columnFilters,
+      serverFilterValues: s.serverFilterValues,
       setGlobalSearch: s.setGlobalSearch,
       setColumnFilter: s.setColumnFilter,
+      setServerFilter: s.setServerFilter,
       clearFilters: s.clearFilters,
     })),
   );

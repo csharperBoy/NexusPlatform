@@ -1,12 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react';
-import { CrudProvider } from '../store/CrudProvider';
-import {
-  createFlatStore,
-  type FlatStoreConfig,
-  type FlatStoreInstance,
-} from '../store/createFlatStore';
-import type { BaseEntity } from '../api/entities';
-import type { ColumnDef } from '../domain/columns/types';
+import { CrudProvider, createFlatStore, type FlatStoreConfig, type FlatStoreInstance } from '../store';
+import type { BaseEntity } from '../api';
+import { type ColumnDef, buildFieldPermissions } from '../domain';
 import {
   useCrudData,
   useCrudEditing,
@@ -18,6 +13,7 @@ import {
   useCrudSelectionLists,
   useCrudChanges,
   useCrudPagination,
+  useCrudPermissions,
   useFilteredItems,
 } from '../hooks';
 import { CrudHeaderBar } from '../ui/molecules/CrudHeaderBar';
@@ -37,14 +33,13 @@ export interface GenericCrudPageFeatures {
   enableColumnFilter?: boolean;
   enableStatusColumn?: boolean;
   enablePagination?: boolean;
-  /** 'modal' پیش‌فرض — 'inline' جدول مستقیم، 'page' صفحه جدا (آینده) */
   addPresentation?: 'modal' | 'inline' | 'page';
-  editPresentation?: 'modal' | 'page';
-  /** اگر true، علاوه بر دکمه اصلی، دکمه افزودن درون‌جدولی هم نمایش داده شود */
+  editPresentation?: 'modal' | 'inline';
   enableAddInline?: boolean;
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
-   cellEditMode?: 'open' | 'locked';
+  /** 'locked' (پیش‌فرض): ردیف‌ها قفل تا ✏️. 'open': همه editable */
+  cellEditMode?: 'open' | 'locked';
 }
 
 interface GenericCrudPageProps<
@@ -55,10 +50,7 @@ interface GenericCrudPageProps<
 > {
   title: string;
   columns: ColumnDef<TDto>[];
-  storeConfig: Omit<
-    FlatStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
-    'columns'
-  >;
+  storeConfig: Omit<FlatStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>, 'columns'>;
   pageFeatures?: GenericCrudPageFeatures;
 }
 
@@ -67,12 +59,7 @@ export function GenericCrudPage<
   TCreateCmd,
   TUpdateCmd,
   TSearchReq = unknown,
->({ title, columns, storeConfig, pageFeatures }: GenericCrudPageProps<
-  TDto,
-  TCreateCmd,
-  TUpdateCmd,
-  TSearchReq
->) {
+>({ title, columns, storeConfig, pageFeatures }: GenericCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
   const storeRef = useRef<FlatStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
   if (!storeRef.current) {
     storeRef.current = createFlatStore<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({
@@ -83,11 +70,7 @@ export function GenericCrudPage<
 
   return (
     <CrudProvider store={storeRef.current}>
-      <CrudPageBody
-        title={title}
-        columns={columns}
-        pageFeatures={pageFeatures}
-      />
+      <CrudPageBody title={title} columns={columns} pageFeatures={pageFeatures} />
     </CrudProvider>
   );
 }
@@ -112,51 +95,36 @@ function CrudPageBody<TDto extends BaseEntity>({
     enableStatusColumn = true,
     enablePagination = true,
     addPresentation = 'modal',
-    editPresentation = 'modal',
+    editPresentation = 'inline',
     enableAddInline = false,
     stickyAction,
     stickyActionWidth,
     cellEditMode = 'locked',
   } = pageFeatures ?? {};
 
-  const { items, isLoading, error: dataError } = useCrudData<TDto, any, any>();
-
+  const { items, isLoading, error: dataError, permissionMode } = useCrudData<TDto, any, any>();
   const {
-  newItemIds, modifiedIds, setField, resetChanges,
-  addRowInline, discardNewRow,
-  editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
-} = useCrudEditing<TDto, any, any>();
-
-  const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } =
-    useCrudSelection<any, any>();
-  const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } =
-    useCrudFilters<any, any>();
+    newItemIds, modifiedIds, setField, resetChanges,
+    addRowInline, discardNewRow,
+    editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
+  } = useCrudEditing<TDto, any, any>();
+  const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
+  const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } = useCrudFilters<any, any>();
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
-  const {
-    deleteTarget, isDeleting, deleteError,
-    openDeleteModal, closeDeleteModal, confirmDelete,
-  } = useCrudDelete<TDto, any, any>();
-  const {
-    formMode, formTarget, formParentId, formPresentation,
-    isFormSaving, formError,
-    openAddForm, openEditForm, closeForm, submitForm,
-  } = useCrudForm<TDto, any, any>();
+  const { deleteTarget, isDeleting, deleteError, openDeleteModal, closeDeleteModal, confirmDelete } = useCrudDelete<TDto, any, any>();
+  const { formMode, formTarget, formParentId, formPresentation, isFormSaving, formError, openAddForm, openEditForm, closeForm, submitForm } = useCrudForm<TDto, any, any>();
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { pagination, setPagination } = useCrudPagination<any, any>();
+  const { resourcePermissions } = useCrudPermissions<any, any>();
   const { filteredItems, pagedItems } = useFilteredItems<TDto>();
 
-  // ─── ستون‌های نمایش در جدول ───
-  const tableColumns = useMemo(
-    () => columns.filter((c) => !c.hideInTable),
-    [columns],
-  );
+  const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
 
   const handleRowClick = useCallback(
     (e: React.MouseEvent, id: string) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-
       if (e.ctrlKey || e.metaKey) toggleSelection(id);
       else if (e.shiftKey && lastSelectedId) {
         const orderedIds = pagedItems.map((it) => it.id);
@@ -170,20 +138,17 @@ function CrudPageBody<TDto extends BaseEntity>({
     openAddForm({ presentation: addPresentation === 'page' ? 'page' : 'modal' });
   }, [openAddForm, addPresentation]);
 
-  const handleAddInline = useCallback(() => {
-    addRowInline();
-  }, [addRowInline]);
-
-  const handleDiscardNewRow = useCallback(
-    (id: string) => discardNewRow(id),
-    [discardNewRow],
-  );
+  const handleAddInline = useCallback(() => addRowInline(), [addRowInline]);
 
   const handleEdit = useCallback(
     (item: TDto) => {
-      openEditForm(item, { presentation: editPresentation });
+      if (editPresentation === 'inline') {
+        openRowEdit(item.id);
+      } else {
+        openEditForm(item, { presentation: 'modal' });
+      }
     },
-    [openEditForm, editPresentation],
+    [editPresentation, openRowEdit, openEditForm],
   );
 
   const handleDelete = useCallback(
@@ -194,16 +159,22 @@ function CrudPageBody<TDto extends BaseEntity>({
     [openDeleteModal],
   );
 
-  const formInitialValues: Record<string, unknown> | undefined =
-    formMode === 'edit' && formTarget
-      ? (formTarget as unknown as Record<string, unknown>)
-      : formMode === 'add' && formParentId != null
-        ? { parentId: formParentId }
-        : undefined;
+  const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
+    if (formMode === 'edit' && formTarget) return formTarget as unknown as Record<string, unknown>;
+    if (formMode === 'add' && formParentId != null) return { parentId: formParentId };
+    return undefined;
+  }, [formMode, formTarget, formParentId]);
+
+  const fieldPermissions = useMemo(
+    () =>
+      formMode === 'edit' && formTarget
+        ? buildFieldPermissions(formTarget, columns, permissionMode, resourcePermissions)
+        : undefined,
+    [formMode, formTarget, columns, permissionMode, resourcePermissions],
+  );
 
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
-
   const showModalAddButton = enableAdd && addPresentation !== 'inline';
   const showInlineAddButton = enableAdd && (addPresentation === 'inline' || enableAddInline);
 
@@ -223,12 +194,8 @@ function CrudPageBody<TDto extends BaseEntity>({
           onAdd={showModalAddButton ? handleAddModal : undefined}
           onAddInline={showInlineAddButton ? handleAddInline : undefined}
         />
-
         <CrudBanners error={displayError} success={successMessage} />
-
-        {enableSearch && (
-          <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
-        )}
+        {enableSearch && <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />}
       </div>
 
       <CrudTableShell<TDto>
@@ -254,6 +221,8 @@ function CrudPageBody<TDto extends BaseEntity>({
             isNew={newItemIds.has(item.id)}
             isEditingRow={editingRowId === item.id}
             cellEditMode={cellEditMode}
+            permissionMode={permissionMode}
+            resourcePermissions={resourcePermissions}
             showStatusColumn={enableStatusColumn}
             showActionsColumn={showActionsColumn}
             enableEdit={enableEdit}
@@ -262,7 +231,7 @@ function CrudPageBody<TDto extends BaseEntity>({
             actionWidth={stickyActionWidth ?? 100}
             onFieldChange={setField}
             onRowClick={handleRowClick}
-            onOpenRowEdit={openRowEdit}
+            onEdit={handleEdit}
             onCommitRowEdit={commitRowEdit}
             onCancelRowEdit={cancelRowEdit}
             onDelete={handleDelete}
@@ -272,11 +241,7 @@ function CrudPageBody<TDto extends BaseEntity>({
       />
 
       {enablePagination && pagination && (
-        <CrudPagination
-          pagination={pagination}
-          onChange={setPagination}
-          totalFiltered={filteredItems.length}
-        />
+        <CrudPagination pagination={pagination} onChange={setPagination} totalFiltered={filteredItems.length} />
       )}
 
       {formMode !== 'closed' && formPresentation === 'modal' && (
@@ -286,6 +251,7 @@ function CrudPageBody<TDto extends BaseEntity>({
           columns={columns}
           selectionLists={selectionLists}
           initialValues={formInitialValues}
+          fieldPermissions={fieldPermissions}
           isSaving={isFormSaving}
           error={formError}
           onSubmit={submitForm}

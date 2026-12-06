@@ -1,6 +1,13 @@
 import React from 'react';
-import type { BaseEntity, SelectionListDto } from '../../api/entities';
-import type { ColumnDef } from '../../domain/columns/types';
+import type { BaseEntity, SelectionListDto } from '../../api';
+import type { ResourcePermissions } from '../../api/types';
+import {
+  type ColumnDef,
+  type PermissionMode,
+  canEditRow,
+  canDeleteRow,
+  canEditField,
+} from '../../domain';
 import { CrudCell } from '../atoms/CrudCell';
 import { ReadonlyCell } from '../atoms/ReadonlyCell';
 import { StatusBadge } from '../atoms/StatusBadge';
@@ -17,6 +24,8 @@ export interface FlatRowProps<T extends BaseEntity> {
   isNew: boolean;
   isEditingRow: boolean;
   cellEditMode: CellEditMode;
+  permissionMode: PermissionMode;
+  resourcePermissions: ResourcePermissions | null;
   showStatusColumn: boolean;
   showActionsColumn: boolean;
   enableEdit: boolean;
@@ -25,7 +34,7 @@ export interface FlatRowProps<T extends BaseEntity> {
   actionWidth?: number;
   onFieldChange: (id: string, field: string, value: unknown) => void;
   onRowClick: (e: React.MouseEvent, id: string) => void;
-  onOpenRowEdit: (id: string) => void;
+  onEdit: (item: T) => void;
   onCommitRowEdit: () => void;
   onCancelRowEdit: () => void;
   onDelete: (item: T) => void;
@@ -41,6 +50,8 @@ function FlatRowInner<T extends BaseEntity>({
   isNew,
   isEditingRow,
   cellEditMode,
+  permissionMode,
+  resourcePermissions,
   showStatusColumn,
   showActionsColumn,
   enableEdit,
@@ -49,7 +60,7 @@ function FlatRowInner<T extends BaseEntity>({
   actionWidth,
   onFieldChange,
   onRowClick,
-  onOpenRowEdit,
+  onEdit,
   onCommitRowEdit,
   onCancelRowEdit,
   onDelete,
@@ -73,12 +84,9 @@ function FlatRowInner<T extends BaseEntity>({
 
   const statusVariant = isNew ? 'new' : isModified ? 'modified' : 'none';
 
-  // آیا این ردیف الان editable است؟
-  // - new row: همیشه (در حال ساخت)
-  // - editingRowId === id: صریحاً باز شده
-  // - cellEditMode === 'open': همیشه
-  const isRowEditable = isNew || isEditingRow || cellEditMode === 'open';
-  const useReadonlyCell = !isRowEditable;
+  const rowInEditMode = isNew || isEditingRow || cellEditMode === 'open';
+  const canEditThisRow = isNew || canEditRow(item, permissionMode, resourcePermissions);
+  const canDeleteThisRow = !isNew && canDeleteRow(item, permissionMode, resourcePermissions);
 
   return (
     <tr
@@ -87,6 +95,10 @@ function FlatRowInner<T extends BaseEntity>({
     >
       {columns.map((col) => {
         const info = stickyLayout[String(col.key)];
+        const fieldEditable =
+          isNew ||
+          (rowInEditMode &&
+            canEditField(item, col, permissionMode, resourcePermissions));
         return (
           <td
             key={String(col.key)}
@@ -96,15 +108,15 @@ function FlatRowInner<T extends BaseEntity>({
               ...stickyCellStyle(info, 5),
             }}
           >
-            {useReadonlyCell && col.editable !== false ? (
-              <ReadonlyCell col={col} item={item} selectionLists={selectionLists} />
-            ) : (
+            {fieldEditable ? (
               <CrudCell
                 col={col}
                 item={item}
                 selectionLists={selectionLists}
                 onFieldChange={onFieldChange}
               />
+            ) : (
+              <ReadonlyCell col={col} item={item} selectionLists={selectionLists} />
             )}
           </td>
         );
@@ -118,14 +130,15 @@ function FlatRowInner<T extends BaseEntity>({
 
       {showActionsColumn && (
         <td
-          className={`p-2 text-center whitespace-nowrap ${stickyLayout['__action__'] ? stickyBg : ''}`}
+          className={`p-2 text-center whitespace-nowrap ${
+            stickyLayout['__action__'] ? stickyBg : ''
+          }`}
           style={{
             minWidth: actionWidth,
             ...stickyCellStyle(stickyLayout['__action__'], 5),
           }}
         >
           {isNew ? (
-            // پیش‌نویس جدید: فقط × برای حذف
             <button
               type="button"
               title="حذف پیش‌نویس"
@@ -138,7 +151,6 @@ function FlatRowInner<T extends BaseEntity>({
               ×
             </button>
           ) : isEditingRow ? (
-            // در حال ویرایش: ✓ و ✕
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
@@ -168,17 +180,21 @@ function FlatRowInner<T extends BaseEntity>({
               </button>
             </div>
           ) : (
-            // حالت عادی: ✏️ و 🗑️
             <div className="inline-flex items-center gap-1">
-              {enableEdit && (
+              {enableEdit && cellEditMode === 'locked' && (
                 <button
                   type="button"
-                  title="ویرایش"
+                  title={canEditThisRow ? 'ویرایش' : 'دسترسی ویرایش ندارید'}
+                  disabled={!canEditThisRow}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onOpenRowEdit(item.id);
+                    if (canEditThisRow) onEdit(item);
                   }}
-                  className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                  className={`p-1.5 rounded-lg ${
+                    canEditThisRow
+                      ? 'text-gray-400 hover:text-blue-600 hover:bg-blue-50'
+                      : 'text-gray-300 cursor-not-allowed'
+                  }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
@@ -193,12 +209,17 @@ function FlatRowInner<T extends BaseEntity>({
               {enableDelete && (
                 <button
                   type="button"
-                  title="حذف"
+                  title={canDeleteThisRow ? 'حذف' : 'دسترسی حذف ندارید'}
+                  disabled={!canDeleteThisRow}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDelete(item);
+                    if (canDeleteThisRow) onDelete(item);
                   }}
-                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                  className={`p-1.5 rounded-lg ${
+                    canDeleteThisRow
+                      ? 'text-gray-400 hover:text-red-600 hover:bg-red-50'
+                      : 'text-gray-300 cursor-not-allowed'
+                  }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path

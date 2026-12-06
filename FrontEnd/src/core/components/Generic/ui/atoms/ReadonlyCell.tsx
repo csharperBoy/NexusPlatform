@@ -1,7 +1,6 @@
 import React from 'react';
-import type { BaseEntity, SelectionListDto } from '../../api/entities';
-import type { ColumnDef } from '../../domain/columns/types';
-import { resolveColumnOptions, findOption } from '../../domain/columns/resolveOptions';
+import type { BaseEntity, SelectionListDto } from '../../api';
+import { type ColumnDef, resolveColumnOptions, findOption } from '../../domain';
 
 interface ReadonlyCellProps<T extends BaseEntity> {
   col: ColumnDef<T>;

@@ -5,6 +5,7 @@ export { createDataSlice } from './dataSlice';
 export { createSelectionListsSlice } from './selectionListsSlice';
 export { createFiltersSlice } from './filtersSlice';
 export { createEditingSlice } from './editingSlice';
+export { createPermissionsSlice } from './permissionsSlice';
 export { createSelectionSlice } from './selectionSlice';
 export { createDeleteSlice } from './deleteSlice';
 export { createSaveSlice } from './saveSlice';

@@ -1,15 +1,12 @@
 import { useMemo } from 'react';
-import type {
-  CategoryDto,
-  CreateCategoryCommand,
-  UpdateCategoryCommand,
-} from '../models';
-import { CategoryApi } from '../api';
+import type { CategoryDto, CreateCategoryCommand, UpdateCategoryCommand } from '../models';
+import { CategoryApi } from '../api/categoryApi';
 
 export function useCategoryManagement() {
   const storeConfig = useMemo(
     () => ({
       api: CategoryApi,
+      permissionMode: 'row' as const,   // ← فعال‌سازی row-level permissions
       mapToCreate: (e: CategoryDto): CreateCategoryCommand => ({
         title: String(e.title ?? ''),
         code: String(e.code ?? ''),

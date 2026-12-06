@@ -1,4 +1,5 @@
-﻿using EPM.Domain.Enums;
+﻿using Core.Shared.Results;
+using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace EPM.Application.DTOs.Category
 {
-    public class CategoryDto
+    public class CategoryDto: DtoPermissions
     {
         public Guid Id { get; set; }
         public CategoryType Type { get; set; }

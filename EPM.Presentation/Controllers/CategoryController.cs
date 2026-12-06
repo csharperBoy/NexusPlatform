@@ -13,6 +13,13 @@ namespace EPM.Presentation.Controllers
     [Route("api/Epm/[controller]")]
     public class CategoryController : BaseController
     {
+        [HttpGet("GetResourcePermissions")]
+        [AuthorizeResource("epm.category", "View")]
+        public IActionResult GetResourcePermissions()
+        {
+            // TODO: از permission service واقعی. برای MVP همه‌چیز مجاز.
+            return Ok(new Core.Shared.Results.ResourcePermissions(true, true, true, true));
+        }
         /* ═══════════ Queries ═══════════ */
 
         [HttpGet("GetList")]

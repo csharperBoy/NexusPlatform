@@ -1,12 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react';
-import { CrudProvider } from '../store/CrudProvider';
-import {
-  createTreeStore,
-  type TreeStoreConfig,
-  type TreeStoreInstance,
-} from '../store/createTreeStore';
-import type { HierarchicalEntity } from '../api/entities';
-import type { ColumnDef } from '../domain/columns/types';
+import { CrudProvider, createTreeStore, type TreeStoreConfig, type TreeStoreInstance } from '../store';
+import type { HierarchicalEntity } from '../api';
+import { type ColumnDef, buildFieldPermissions } from '../domain';
 import {
   useCrudData,
   useCrudEditing,
@@ -18,6 +13,7 @@ import {
   useCrudSelectionLists,
   useCrudChanges,
   useCrudTree,
+  useCrudPermissions,
   useTreeRows,
 } from '../hooks';
 import { CrudHeaderBar } from '../ui/molecules/CrudHeaderBar';
@@ -43,6 +39,8 @@ export interface GenericTreeCrudPageFeatures {
   editMode?: 'modal' | 'inline';
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
+  /** 'locked' (پیش‌فرض): ردیف‌ها قفل تا ✏️. 'open': همه editable */
+  cellEditMode?: 'open' | 'locked';
 }
 
 interface GenericTreeCrudPageProps<
@@ -53,10 +51,7 @@ interface GenericTreeCrudPageProps<
 > {
   title: string;
   columns: ColumnDef<TDto>[];
-  storeConfig: Omit<
-    TreeStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>,
-    'columns'
-  >;
+  storeConfig: Omit<TreeStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>, 'columns'>;
   sortChildren?: (a: TDto, b: TDto) => number;
   pageFeatures?: GenericTreeCrudPageFeatures;
 }
@@ -66,13 +61,7 @@ export function GenericTreeCrudPage<
   TCreateCmd,
   TUpdateCmd,
   TSearchReq = unknown,
->({
-  title,
-  columns,
-  storeConfig,
-  sortChildren,
-  pageFeatures,
-}: GenericTreeCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
+>({ title, columns, storeConfig, sortChildren, pageFeatures }: GenericTreeCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
   const storeRef = useRef<TreeStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
   if (!storeRef.current) {
     storeRef.current = createTreeStore<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({
@@ -83,12 +72,7 @@ export function GenericTreeCrudPage<
 
   return (
     <CrudProvider store={storeRef.current}>
-      <TreePageBody
-        title={title}
-        columns={columns}
-        sortChildren={sortChildren}
-        pageFeatures={pageFeatures}
-      />
+      <TreePageBody title={title} columns={columns} sortChildren={sortChildren} pageFeatures={pageFeatures} />
     </CrudProvider>
   );
 }
@@ -106,7 +90,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   sortChildren,
   pageFeatures,
 }: TreePageBodyProps<TDto>) {
-    const {
+  const {
     enableAddAsRoot = true,
     enableInlineAddChild = true,
     enableEdit = true,
@@ -120,90 +104,51 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     editMode = 'modal',
     stickyAction,
     stickyActionWidth,
+    cellEditMode = 'locked',
   } = pageFeatures ?? {};
 
-  const { items, isLoading, error: dataError } = useCrudData<TDto, any, any>();
-  const { newItemIds, modifiedIds, setField, resetChanges } = useCrudEditing<TDto, any, any>();
-  const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } =
-    useCrudSelection<any, any>();
-  const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } =
-    useCrudFilters<any, any>();
+  const { items, isLoading, error: dataError, permissionMode } = useCrudData<TDto, any, any>();
+  const {
+    newItemIds, modifiedIds, setField, resetChanges,
+    editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
+  } = useCrudEditing<TDto, any, any>();
+  const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
+  const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } = useCrudFilters<any, any>();
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
-  const {
-    deleteTarget,
-    isDeleting,
-    deleteError,
-    openDeleteModal,
-    closeDeleteModal,
-    confirmDelete,
-  } = useCrudDelete<TDto, any, any>();
-  const {
-    formMode,
-    formTarget,
-    formParentId,
-    formPresentation,
-    isFormSaving,
-    formError,
-    openAddForm,
-    openEditForm,
-    closeForm,
-    submitForm,
-  } = useCrudForm<TDto, any, any>();
+  const { deleteTarget, isDeleting, deleteError, openDeleteModal, closeDeleteModal, confirmDelete } = useCrudDelete<TDto, any, any>();
+  const { formMode, formTarget, formParentId, formPresentation, isFormSaving, formError, openAddForm, openEditForm, closeForm, submitForm } = useCrudForm<TDto, any, any>();
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
+  const { resourcePermissions } = useCrudPermissions<any, any>();
 
   const {
-    expandedIds,
-    draggedIds,
-    dragOverId,
-    isOverRootZone,
-    maxDepth,
-    toggleExpand,
-    expandAll,
-    collapseAll,
-    setDraggedIds,
-    setDragOverId,
-    setIsOverRootZone,
-    canMoveNodes,
-    moveNodes,
-    addChild,
-    discardNew,
-    setExpanded,
+    draggedIds, dragOverId, isOverRootZone, maxDepth,
+    toggleExpand, expandAll, collapseAll,
+    setDraggedIds, setDragOverId, setIsOverRootZone,
+    canMoveNodes, moveNodes, addChild, discardNew, setExpanded,
   } = useCrudTree<TDto, any, any>();
 
   const rows = useTreeRows<TDto>(sortChildren);
-  const tableColumns = useMemo(
-    () => columns.filter((c) => !c.hideInTable),
-    [columns],
-  );
-  // ─── Row click ───
+  const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
+
   const handleRowClick = useCallback(
     (e: React.MouseEvent, id: string) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-
-      if (e.ctrlKey || e.metaKey) {
-        toggleSelection(id);
-      } else if (e.shiftKey && lastSelectedId) {
+      if (e.ctrlKey || e.metaKey) toggleSelection(id);
+      else if (e.shiftKey && lastSelectedId) {
         const orderedIds = rows.map((r) => r.node.id);
         selectRange(lastSelectedId, id, orderedIds);
-      } else {
-        selectOnly(id);
-      }
+      } else selectOnly(id);
     },
     [rows, toggleSelection, lastSelectedId, selectRange, selectOnly],
   );
 
-  // ─── Drag & Drop ───
   const handleDragStart = useCallback(
     (e: React.DragEvent, id: string) => {
       if (!enableDragDrop) return;
-      let ids: string[];
-      if (selectedIds.has(id)) ids = Array.from(selectedIds);
-      else {
-        ids = [id];
-        selectOnly(id);
-      }
+      const ids = selectedIds.has(id) ? Array.from(selectedIds) : [id];
+      if (!selectedIds.has(id)) selectOnly(id);
       e.dataTransfer.setData('text/plain', JSON.stringify(ids));
       e.dataTransfer.effectAllowed = 'move';
       setDraggedIds(ids);
@@ -213,12 +158,9 @@ function TreePageBody<TDto extends HierarchicalEntity>({
 
   const handleDragOver = useCallback(
     (e: React.DragEvent, targetId: string) => {
-      if (!enableDragDrop || draggedIds.length === 0) return;
-      if (draggedIds.includes(targetId)) return;
-
+      if (!enableDragDrop || draggedIds.length === 0 || draggedIds.includes(targetId)) return;
       e.preventDefault();
-      const check = canMoveNodes(draggedIds, targetId);
-      if (!check.valid) {
+      if (!canMoveNodes(draggedIds, targetId).valid) {
         e.dataTransfer.dropEffect = 'none';
         return;
       }
@@ -229,9 +171,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   );
 
   const handleDragLeave = useCallback(
-    (id: string) => {
-      if (dragOverId === id) setDragOverId(null);
-    },
+    (id: string) => { if (dragOverId === id) setDragOverId(null); },
     [dragOverId, setDragOverId],
   );
 
@@ -240,13 +180,11 @@ function TreePageBody<TDto extends HierarchicalEntity>({
       if (!enableDragDrop) return;
       e.preventDefault();
       if (draggedIds.length === 0) return;
-
       const check = moveNodes(draggedIds, targetId);
       if (!check.valid) {
         if (check.reason === 'maxDepth') alert(`حداکثر ${maxDepth ?? '—'} سطح مجاز است!`);
         else if (check.reason === 'cycle') alert('انتقال به زیرمجموعه‌های خودش مجاز نیست!');
       }
-
       setDraggedIds([]);
       setDragOverId(null);
     },
@@ -259,38 +197,23 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     setIsOverRootZone(false);
   }, [setDraggedIds, setDragOverId, setIsOverRootZone]);
 
-  // ─── Root drop ───
-  const handleRootDragOver = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      if (draggedIds.length === 0) return;
-      setIsOverRootZone(true);
-    },
-    [draggedIds, setIsOverRootZone],
-  );
+  const handleRootDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    if (draggedIds.length > 0) setIsOverRootZone(true);
+  }, [draggedIds, setIsOverRootZone]);
 
-  const handleRootDragLeave = useCallback(() => {
+  const handleRootDragLeave = useCallback(() => setIsOverRootZone(false), [setIsOverRootZone]);
+
+  const handleRootDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
     setIsOverRootZone(false);
-  }, [setIsOverRootZone]);
+    if (draggedIds.length === 0) return;
+    const check = moveNodes(draggedIds, null);
+    if (!check.valid && check.reason === 'maxDepth') alert(`حداکثر ${maxDepth ?? '—'} سطح مجاز است!`);
+    setDraggedIds([]);
+    setDragOverId(null);
+  }, [draggedIds, moveNodes, maxDepth, setDraggedIds, setDragOverId, setIsOverRootZone]);
 
-  const handleRootDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      setIsOverRootZone(false);
-      if (draggedIds.length === 0) return;
-
-      const check = moveNodes(draggedIds, null);
-      if (!check.valid && check.reason === 'maxDepth') {
-        alert(`حداکثر ${maxDepth ?? '—'} سطح مجاز است!`);
-      }
-
-      setDraggedIds([]);
-      setDragOverId(null);
-    },
-    [draggedIds, moveNodes, maxDepth, setDraggedIds, setDragOverId, setIsOverRootZone],
-  );
-
-  // ─── Add / Edit / Delete ───
   const handleAddChild = useCallback(
     (parentId: string | null) => {
       const isTempParent = parentId != null && newItemIds.has(parentId);
@@ -306,25 +229,20 @@ function TreePageBody<TDto extends HierarchicalEntity>({
 
   const handleEdit = useCallback(
     (item: TDto) => {
-      if (editMode === 'modal') {
-        openEditForm(item, { presentation: 'modal' });
-      }
-      // inline edit mode: کاربر می‌تواند مستقیم در سلول ویرایش کند
+      if (editMode === 'inline') openRowEdit(item.id);
+      else openEditForm(item, { presentation: 'modal' });
     },
-    [editMode, openEditForm],
+    [editMode, openRowEdit, openEditForm],
   );
 
   const handleDelete = useCallback(
     (item: TDto) => {
-      const displayTitle = String(
-        (item as any).title ?? (item as any).name ?? item.id,
-      );
+      const displayTitle = String((item as any).title ?? (item as any).name ?? item.id);
       openDeleteModal(item, displayTitle);
     },
     [openDeleteModal],
   );
 
-  // ─── Form submit: بعد از اضافه، والد را expand کن ───
   const handleSubmit = useCallback(
     async (data: Record<string, unknown>) => {
       const parentId = formParentId;
@@ -334,21 +252,19 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     [submitForm, formParentId, setExpanded],
   );
 
-  const formInitialValues: Record<string, unknown> | undefined = useMemo(() => {
-    if (formMode === 'edit' && formTarget) {
-      return formTarget as unknown as Record<string, unknown>;
-    }
-    if (formMode === 'add' && formParentId != null) {
-      return { parentId: formParentId };
-    }
+  const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
+    if (formMode === 'edit' && formTarget) return formTarget as unknown as Record<string, unknown>;
+    if (formMode === 'add' && formParentId != null) return { parentId: formParentId };
     return undefined;
   }, [formMode, formTarget, formParentId]);
 
-  const colCount =
-    columns.length +
-    (enableDragDrop ? 1 : 0) +
-    (enableStatusColumn ? 1 : 0) +
-    (enableEdit || enableDelete ? 1 : 0);
+  const fieldPermissions = useMemo(
+    () =>
+      formMode === 'edit' && formTarget
+        ? buildFieldPermissions(formTarget, columns, permissionMode, resourcePermissions)
+        : undefined,
+    [formMode, formTarget, columns, permissionMode, resourcePermissions],
+  );
 
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
@@ -369,28 +285,16 @@ function TreePageBody<TDto extends HierarchicalEntity>({
           onAdd={enableAddAsRoot ? () => handleAddChild(null) : undefined}
           addLabel="افزودن ریشه"
         />
-
         <CrudBanners error={displayError} success={successMessage} />
-
         {(enableSearch || enableExpandCollapseAll) && (
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 dark:border-gray-700">
-            {enableSearch && (
-              <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
-            )}
+            {enableSearch && <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />}
             {enableExpandCollapseAll && (
               <div className="flex items-center gap-2 text-xs text-gray-500">
-                <button
-                  type="button"
-                  onClick={expandAll}
-                  className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600 dark:text-gray-300"
-                >
+                <button type="button" onClick={expandAll} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300">
                   گسترش همه
                 </button>
-                <button
-                  type="button"
-                  onClick={collapseAll}
-                  className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600 dark:text-gray-300"
-                >
+                <button type="button" onClick={collapseAll} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300">
                   جمع‌کردن همه
                 </button>
               </div>
@@ -409,7 +313,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
         />
       )}
 
-                  <CrudTableShell<TDto>
+      <CrudTableShell<TDto>
         columns={tableColumns}
         rows={rows.map((r) => r.node)}
         getRowKey={(item) => item.id}
@@ -437,11 +341,17 @@ function TreePageBody<TDto extends HierarchicalEntity>({
               enableDelete={enableDelete}
               enableDragDrop={enableDragDrop}
               enableInlineAddChild={enableInlineAddChild}
+              isEditingRow={editingRowId === item.id}
+              cellEditMode={cellEditMode}
+              permissionMode={permissionMode}
+              resourcePermissions={resourcePermissions}
               stickyLayout={stickyLayout}
               actionWidth={stickyActionWidth ?? 100}
               onFieldChange={setField}
               onRowClick={handleRowClick}
               onEdit={handleEdit}
+              onCommitRowEdit={commitRowEdit}
+              onCancelRowEdit={cancelRowEdit}
               onDelete={handleDelete}
               onToggleExpand={toggleExpand}
               onAddChild={handleAddChild}
@@ -463,6 +373,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
           columns={columns}
           selectionLists={selectionLists}
           initialValues={formInitialValues}
+          fieldPermissions={fieldPermissions}
           isSaving={isFormSaving}
           error={formError}
           onSubmit={handleSubmit}

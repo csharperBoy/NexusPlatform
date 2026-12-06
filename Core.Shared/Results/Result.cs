@@ -63,7 +63,23 @@ namespace Core.Shared.Results
         PartialSuccess,
         AllFailed
     }
+    public record ResourcePermissions(
+       bool CanCreate,
+       bool CanRead,
+       bool CanUpdate,
+       bool CanDelete,
+       bool CanExport = false
+   );
 
+    public record RecordPermissions(
+        bool CanEdit = true,
+        bool CanDelete = true,
+        Dictionary<string, bool>? Fields = null
+    );
+    public class DtoPermissions
+    {
+        public RecordPermissions? Permissions { get; set; }
+    }
     #endregion
 
     #region Batch Commands
