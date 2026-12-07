@@ -40,9 +40,9 @@ export function CrudHeaderBar({
           {title}
         </h1>
         <p className="text-sm text-gray-500 flex flex-wrap items-center gap-2">
-          <span>
+          {/* <span>
             کل: <span className="font-semibold text-gray-700 dark:text-gray-300">{totalCount}</span>
-          </span>
+          </span> */}
           {selectedCount > 0 && (
             <span className="text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 text-xs">
               {selectedCount} انتخاب‌شده

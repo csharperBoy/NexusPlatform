@@ -146,10 +146,10 @@ export function GenericTreeCrudPage<
           <div>
             <h1 className="text-2xl font-bold text-gray-800 mb-1">{title}</h1>
             <p className="text-sm text-gray-500">
-              کل:{" "}
+              {/* کل:{" "}
               <span className="font-semibold text-gray-700">
                 {crud.items.length}
-              </span>
+              </span> */}
               {crud.selectedIds.size > 0 && (
                 <span className="mr-3 text-blue-600 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 text-xs">
                   {crud.selectedIds.size} انتخاب‌شده
