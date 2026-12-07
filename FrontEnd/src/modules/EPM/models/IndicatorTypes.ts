@@ -22,6 +22,8 @@ export interface IndicatorDto  extends BaseEntity {
 }
 export interface GetIndicatorListQuery {
   searchText?: string | null; 
+  type?: IndicatorType | null; 
+  effectiveFrom?: Date | null; 
   take?: number | null;
   skip?: number | null;
 }

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { CrudProvider, createTreeStore, type TreeStoreConfig, type TreeStoreInstance } from '../store';
 import type { HierarchicalEntity } from '../api';
 import { type ColumnDef, buildFieldPermissions, canCreateResource } from '../domain';
@@ -24,6 +24,9 @@ import { CrudTableShell } from '../ui/organisms/CrudTableShell';
 import { CrudDeleteModal } from '../ui/organisms/CrudDeleteModal';
 import { CrudFormModal } from '../ui/organisms/CrudFormModal';
 import { TreeRow } from '../ui/rows/TreeRow';
+import type { ServerFilterDef } from '../types/serverFilters';
+import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
+import { CrudInfiniteScrollTrigger } from '../ui/organisms/CrudInfiniteScrollTrigger';
 
 export interface GenericTreeCrudPageFeatures {
   enableAddAsRoot?: boolean;
@@ -41,6 +44,8 @@ export interface GenericTreeCrudPageFeatures {
   stickyActionWidth?: number;
   /** 'locked' (پیش‌فرض): ردیف‌ها قفل تا ✏️. 'open': همه editable */
   cellEditMode?: 'open' | 'locked';
+   paginationMode?: 'client' | 'server' | 'infinite' | 'none';
+  serverFilterDefs?: ServerFilterDef[];
 }
 
 interface GenericTreeCrudPageProps<
@@ -62,11 +67,27 @@ export function GenericTreeCrudPage<
   TUpdateCmd,
   TSearchReq = unknown,
 >({ title, columns, storeConfig, sortChildren, pageFeatures }: GenericTreeCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
+  const paginationMode = pageFeatures?.paginationMode ?? 'client';
+
   const storeRef = useRef<TreeStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
   if (!storeRef.current) {
+    let initialPagination = storeConfig.initialPagination;
+    if (paginationMode === 'none') {
+      initialPagination = null;
+    } else if (paginationMode === 'client') {
+      initialPagination = initialPagination
+        ? { ...initialPagination, mode: 'client' }
+        : { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' };
+    } else if (paginationMode === 'server' || paginationMode === 'infinite') {
+      initialPagination = initialPagination
+        ? { ...initialPagination, mode: 'server' }
+        : { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'server' };
+    }
+
     storeRef.current = createTreeStore<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({
       ...storeConfig,
       columns,
+      initialPagination,
     });
   }
 
@@ -105,15 +126,24 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     stickyAction,
     stickyActionWidth,
     cellEditMode = 'locked',
+    
+    paginationMode = 'client',
+    serverFilterDefs = [],
   } = pageFeatures ?? {};
 
-  const { items, isLoading, error: dataError, permissionMode } = useCrudData<TDto, any, any>();
+  const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore,fetchData } =
+    useCrudData<TDto, any, any>();
   const {
     newItemIds, modifiedIds, setField, resetChanges,
     editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
   } = useCrudEditing<TDto, any, any>();
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
-  const { globalSearch, columnFilters, setGlobalSearch, setColumnFilter } = useCrudFilters<any, any>();
+  
+  const {
+    globalSearch, columnFilters, serverFilterValues,
+    setGlobalSearch, setColumnFilter, setServerFilter, clearFilters,
+  } = useCrudFilters<any, any>();
+
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
   const { deleteTarget, isDeleting, deleteError, openDeleteModal, closeDeleteModal, confirmDelete } = useCrudDelete<TDto, any, any>();
@@ -273,6 +303,15 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
 
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverFilterValues]);
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">
@@ -291,8 +330,10 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
         />
         <CrudBanners error={displayError} success={successMessage} />
         {(enableSearch || enableExpandCollapseAll) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 dark:border-gray-700">
-            {enableSearch && <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 dark:border-gray-700">            
+            {enableSearch && (
+              <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
+            )}
             {enableExpandCollapseAll && (
               <div className="flex items-center gap-2 text-xs text-gray-500">
                 <button type="button" onClick={expandAll} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300">
@@ -306,7 +347,15 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
           </div>
         )}
       </div>
-
+      {serverFilterDefs.length > 0 && (
+        <CrudServerFilterBar
+          filters={serverFilterDefs}
+          values={serverFilterValues}
+          onChange={(key, value) => setServerFilter(key, value)}
+          onClear={() => clearFilters()}
+          selectionLists={selectionLists}
+        />
+      )}
       {enableDragDrop && (
         <RootDropZone
           visible={draggedIds.length > 0}
@@ -369,7 +418,13 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
           );
         }}
       />
-
+      {paginationMode === 'infinite' && (
+        <CrudInfiniteScrollTrigger
+          hasMore={hasMore}
+          isLoading={isLoading}
+          onLoadMore={loadMore}
+        />
+      )}
       {formMode !== 'closed' && formPresentation === 'modal' && (
         <CrudFormModal<TDto>
           open

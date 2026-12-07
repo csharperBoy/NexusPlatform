@@ -21,7 +21,9 @@ export interface DataSlice<TDto extends BaseEntity> {
   totalCount: number;
   isLoading: boolean;
   error: string | null;
+
   fetchData: (opts?: _Opt) => Promise<void>;
+  loadMore: (opts?: _Opt) => Promise<void>;   // ← NEW
   setItems: (updater: TDto[] | ((prev: TDto[]) => TDto[])) => void;
   setInitialItems: (items: TDto[]) => void;
   resetToInitial: () => void;

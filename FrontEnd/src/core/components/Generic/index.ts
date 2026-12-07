@@ -31,3 +31,10 @@ export {
   GenericTreeCrudPage,
   type GenericTreeCrudPageFeatures,
 } from './templates/GenericTreeCrudPage';
+
+
+export type {
+  ServerFilterDef,
+  ServerFilterType,
+  ServerFilterValues,
+} from './types/serverFilters';

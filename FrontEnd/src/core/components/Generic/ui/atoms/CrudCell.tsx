@@ -5,6 +5,7 @@ import { TagInput } from '@/core/components/Input/TagInput';
 import type { BaseEntity, SelectionListDto } from '../../api/entities';
 import type { ColumnDef } from '../../domain/columns/types';
 import { resolveColumnOptions } from '../../domain/columns/resolveOptions';
+import { PersianDatePicker } from '../molecules/PersianDatePicker';
 
 export interface CrudCellProps<T extends BaseEntity> {
   col: ColumnDef<T>;
@@ -84,15 +85,12 @@ function CrudCellInner<T extends BaseEntity>({
       />
     );
   }
-  if (col.type === 'date') {
+   if (col.type === 'date') {
     return (
-      <input
-        type="date"
-        value={raw == null ? '' : String(raw).slice(0, 10)}
-        onChange={(e) => onFieldChange(item.id, String(col.key), e.target.value)}
-        className={`w-full rounded border border-gray-300 p-1.5 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white ${
-          col.className || ''
-        }`}
+      <PersianDatePicker
+        value={raw == null ? null : String(raw)}
+        onChange={(iso) => onFieldChange(item.id, String(col.key), iso)}
+        className={col.className}
       />
     );
   }

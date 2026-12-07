@@ -5,6 +5,7 @@ import { TagInput } from '@/core/components/Input/TagInput';
 import type { ColumnDef } from '../../domain/columns/types';
 import { resolveColumnOptions } from '../../domain/columns/resolveOptions';
 import type { SelectionListDto } from '../../api/entities';
+import { PersianDatePicker } from '../molecules/PersianDatePicker';
 
 interface FormFieldProps<T> {
   col: ColumnDef<T>;
@@ -86,16 +87,14 @@ export function FormField<T>({
     );
   }
 
-  if (col.type === 'date') {
+    if (col.type === 'date') {
     return (
-      <input
-        id={fieldId}
-        type="date"
-        value={value == null ? '' : String(value).slice(0, 10)}
+      <PersianDatePicker
+        value={value == null ? null : String(value)}
+        onChange={(iso) => onChange(iso)}
+        placeholder={placeholder}
         disabled={disabled}
-        dir={col.dir || 'rtl'}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${commonInputClass} ${col.className || ''}`}
+        className={col.className}
       />
     );
   }

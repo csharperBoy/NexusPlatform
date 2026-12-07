@@ -39,6 +39,21 @@ namespace Core.Shared.Results
      این کلاس پایه‌ی مکانیزم **Operation Result Pattern** در معماری ماژولار است
      و تضمین می‌کند که مدیریت موفقیت/شکست عملیات به صورت استاندارد، خوانا و قابل تست انجام شود.
     */
+    #region query result
+
+    /// <summary>
+    /// نتیجه‌ی صفحه‌بندی‌شده برای queries.
+    /// Frontend این را در normalizeListResponse به { items, totalCount } تبدیل می‌کند.
+    /// </summary>
+    public record PagedResult<T>(IReadOnlyList<T> Items, int TotalCount)
+    {
+        public static PagedResult<T> Empty => new(Array.Empty<T>(), 0);
+
+        public static PagedResult<T> Create(IReadOnlyList<T> items, int totalCount)
+            => new(items, totalCount);
+    }
+
+    #endregion
     #region Single Commands
 
     public record Result(bool Succeeded, string? Error = null)

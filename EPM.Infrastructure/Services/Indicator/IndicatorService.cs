@@ -111,51 +111,39 @@ namespace EPM.Infrastructure.Services.Indicator
 
             return hasChanges;
         }
-        
+
 
         #endregion
         #region Query
 
-        public async Task<IReadOnlyList<IndicatorDto>> GetListAsync(string? search, int? take, int? skip)
+        public async Task<PagedResult<IndicatorDto>> GetListAsync(string? search, int? take, int? skip)
         {
             #region validate
-
-            // 1. اعتبارسنجی ورودی‌ها را قبل از هر کاری انجام دهید
             if (take < 0)
                 throw new ArgumentOutOfRangeException(nameof(take), "Take must be zero or greater.");
             if (skip < 0)
                 throw new ArgumentOutOfRangeException(nameof(skip), "Skip must be zero or greater.");
-
             #endregion
+
             #region cache search
-
-            // 2. ساخت یک شیء ناشناس (Anonymous Object) از پارامترهای ورودی
-            // این کار تضمین می‌کند که تمام پارامترهای مؤثر در نتیجه، در کلید لحاظ شوند.
             var cacheKeyPayload = new { search, take, skip };
-
-            // 3. سریالایز کردن شیء به JSON برای ساخت یک رشته منحصربه‌فرد
-            // استفاده از JsonSerializer به طور خودکار مقادیر null را نیز مدیریت می‌کند.
             var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
-
-            // 4. ساخت کلید نهایی با ترکیب یک پیشوند ثابت و پارامترهای سریالایزشده
-            // استفاده از پیشوند (مثل "Indicator:List") برای جلوگیری از تداخل با کلیدهای دیگر
             var cacheKey = $"{EpmCacheKeyHelper.epm_Indicator_GetList}:{serializedParams}";
 
-            // 5. تلاش برای خواندن از کش با کلید جدید و منحصربه‌فرد
-            var cached = await _cache.GetAsync<IReadOnlyList<IndicatorDto>>(cacheKey);
+            var cached = await _cache.GetAsync<PagedResult<IndicatorDto>>(cacheKey);
             if (cached != null)
             {
                 _logger.LogDebug("Cache hit for key: {CacheKey}", cacheKey);
                 return cached;
             }
-
             #endregion
+
             #region search
+            // ─── items با pagination ───
+            var entities = await _uow.IndicatorSpecs.ListBySpecAsync(
+                new IndicatorSearchSpec(search, take, skip));
 
-            // 6. در صورت عدم وجود در کش، کوئری به دیتابیس اجرا می‌شود
-            var query = await _uow.IndicatorSpecs.ListBySpecAsync(new IndicatorSearchSpec(search, take, skip));
-
-            var indicators = query
+            var items = entities
                 .Select(indicator => new IndicatorDto
                 {
                     Id = indicator.Id,
@@ -172,30 +160,34 @@ namespace EPM.Infrastructure.Services.Indicator
                     Manuality = indicator.Manuality,
                     Measure = indicator.Measure,
                     Period = indicator.Period,
-                    Permissions = new Core.Shared.Results.RecordPermissions(true,true,null) // فرض بر این است که کاربر مجوزهای ویرایش و حذف را دارد. در صورت نیاز، این بخش باید با منطق واقعی مجوزها جایگزین شود.
-                }).ToList();
+                    Permissions = new RecordPermissions(true, true, null),
+                })
+                .ToList();
 
-           
-            for (int i = 0; i < indicators.Count; i++)
+            // ─── total count (بدون pagination) ───
+            var total = await _uow.IndicatorSpecs.CountBySpecAsync(
+                new IndicatorSearchSpec(search, null, null));
+
+            // ─── permission test (نمونه‌ی زوج/فرد که خودت اضافه کرده بودی — برای تست نگه دار یا حذف کن) ───
+            for (int i = 0; i < items.Count; i++)
             {
-                var isEven = i % 2 == 0;
-                indicators[i].Permissions = new RecordPermissions(
+                var globalIndex = (skip ?? 0) + i; // ← مهم: ایندکس را نسبت به صفحه محاسبه کن، نه ردیف صفحه
+                var isEven = globalIndex % 2 == 0;
+                items[i].Permissions = new RecordPermissions(
                     CanEdit: !isEven,
                     CanDelete: true,
-                    Fields: isEven
-                        ? null
-                        : new Dictionary<string, bool> { { "code", false } });
+                    Fields: isEven ? null : new Dictionary<string, bool> { { "code", false } });
             }
             #endregion
+
             #region cache set
-
-            // 7. ذخیره نتیجه در کش با همان کلید منحصربه‌فرد
-            await _cache.SetAsync(cacheKey, indicators, TimeSpan.FromMinutes(30));
-
+            var result = new PagedResult<IndicatorDto>(items, total);
+            await _cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
             #endregion
 
-            return indicators;
+            return result;
         }
+
         public async Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search)
         {
 

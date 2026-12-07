@@ -24,26 +24,84 @@ export const createDataSlice = <
   fetchData: async (opts?: CrudApiOptions) => {
     set({ isLoading: true, error: null });
     try {
-      const { api, apiOptions, serverFilterValues } = get();
+      const { api, apiOptions, serverFilterValues, pagination } = get();
       const merged = { ...apiOptions, ...opts };
-      const result = await api.getList({ filters: serverFilterValues }, merged);
+
+      const params: {
+        filters?: Record<string, unknown>;
+        pagination?: { pageIndex: number; pageSize: number };
+      } = { filters: serverFilterValues };
+
+      if (pagination && pagination.mode === 'server') {
+        params.pagination = { pageIndex: 0, pageSize: pagination.pageSize };
+      }
+
+      const result = await api.getList(params, merged);
+
       set({
         items: result.items,
         initialItems: JSON.parse(JSON.stringify(result.items)),
         totalCount: result.totalCount,
         isLoading: false,
       });
+
       if (get().pagination) {
-        set({ pagination: { ...get().pagination!, totalCount: result.totalCount } });
+        const cur = get().pagination!;
+        set({
+          pagination: {
+            ...cur,
+            totalCount: result.totalCount,
+            pageIndex: cur.mode === 'server' ? 0 : cur.pageIndex,
+          },
+        });
       }
     } catch (e: any) {
       set({ error: e?.message ?? 'خطا در دریافت داده‌ها', isLoading: false });
     }
   },
 
+  loadMore: async (opts?: CrudApiOptions) => {
+    const state = get();
+    const { pagination } = state;
+    if (!pagination || pagination.mode !== 'server') return;
+
+    const nextPageIndex = pagination.pageIndex + 1;
+    const nextPageStart = nextPageIndex * pagination.pageSize;
+    if (nextPageStart >= pagination.totalCount) return;
+    if (state.isLoading) return;
+
+    set({ isLoading: true });
+    try {
+      const { api, apiOptions, serverFilterValues } = state;
+      const merged = { ...apiOptions, ...opts };
+      const result = await api.getList(
+        {
+          filters: serverFilterValues,
+          pagination: { pageIndex: nextPageIndex, pageSize: pagination.pageSize },
+        },
+        merged,
+      );
+
+      set((s) => ({
+        items: [...s.items, ...result.items],
+        initialItems: [...s.initialItems, ...JSON.parse(JSON.stringify(result.items))],
+        totalCount: result.totalCount,
+        isLoading: false,
+        pagination: s.pagination
+          ? { ...s.pagination, pageIndex: nextPageIndex, totalCount: result.totalCount }
+          : null,
+      }));
+    } catch (e: any) {
+      set({ error: e?.message ?? 'خطا در بارگذاری بیشتر', isLoading: false });
+    }
+  },
+
   setItems: (updater) =>
     set((state) => ({
-      items: typeof updater === 'function' ? (updater as (prev: TDto[]) => TDto[])(state.items) : updater,
+      items:
+        typeof updater === 'function'
+          ? (updater as (prev: TDto[]) => TDto[])(state.items)
+          : updater,
     })),
 
   setInitialItems: (items) => set({ initialItems: JSON.parse(JSON.stringify(items)) }),

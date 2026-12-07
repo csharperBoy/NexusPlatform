@@ -1,3 +1,4 @@
+//src/core/components/Generic/hooks/index.ts
 import { useShallow } from 'zustand/react/shallow';
 import type {
   BaseEntity,
@@ -12,6 +13,7 @@ import type {
   FiltersSlice,
   FormSlice,
   PaginationSlice,
+  PaginationState,
   PermissionMode,
   SaveSlice,
   SelectionListsSlice,
@@ -24,26 +26,39 @@ export { useFilteredItems } from './useFilteredItems';
 export { useCrudChanges } from './useCrudChanges';
 export { useTreeRows } from './useTreeRows';
 
-
-export function useCrudData<TDto extends BaseEntity, C, U, S = unknown>() {
+export function useCrudData<TDto extends BaseEntity, C = unknown, U = unknown, S = unknown>() {
   return useCrudStore<
-    DataSlice<TDto> & { columns: ColumnDef<TDto>[]; permissionMode: PermissionMode },
-    DataSlice<TDto> & { columns: ColumnDef<TDto>[]; permissionMode: PermissionMode }
+    any,
+    DataSlice<TDto> & {
+      columns: ColumnDef<TDto>[];
+      permissionMode: PermissionMode;
+      hasMore: boolean;
+      pagination: PaginationState | null;
+    }
   >(
-    useShallow((s) => ({
-      columns: s.columns,
-      items: s.items,
-      initialItems: s.initialItems,
-      totalCount: s.totalCount,
-      isLoading: s.isLoading,
-      error: s.error,
-      permissionMode: s.permissionMode,
-      fetchData: s.fetchData,
-      setItems: s.setItems,
-      setInitialItems: s.setInitialItems,
-      resetToInitial: s.resetToInitial,
-      clearError: s.clearError,
-    })),
+    useShallow((s: any) => {
+      const pagination = s.pagination as PaginationState | null;
+      return {
+        columns: s.columns,
+        items: s.items,
+        initialItems: s.initialItems,
+        totalCount: s.totalCount,
+        isLoading: s.isLoading,
+        error: s.error,
+        permissionMode: s.permissionMode,
+        pagination,
+        hasMore:
+          pagination && pagination.mode === 'server'
+            ? s.items.length < pagination.totalCount
+            : false,
+        fetchData: s.fetchData,
+        loadMore: s.loadMore,
+        setItems: s.setItems,
+        setInitialItems: s.setInitialItems,
+        resetToInitial: s.resetToInitial,
+        clearError: s.clearError,
+      };
+    }),
   );
 }
 

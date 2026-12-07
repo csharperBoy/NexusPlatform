@@ -7,7 +7,13 @@ export function useIndicatorManagement() {
     () => ({
       api: IndicatorApi,
       permissionMode: 'full' as const,
-      initialPagination: { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' as const },
+      // initialPagination: { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' as const },
+      initialPagination: {
+        pageIndex: 0,
+        pageSize: 20,
+        totalCount: 0,
+        mode: 'server' as const,
+      },
       mapToCreate: (e: IndicatorDto): CreateIndicatorCommand => ({
         title: String(e.title ?? ''),
         code: String(e.code ?? ''),

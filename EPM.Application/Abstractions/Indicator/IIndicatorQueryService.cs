@@ -1,4 +1,5 @@
 ﻿using Core.Shared.DTOs;
+using Core.Shared.Results;
 using EPM.Application.DTOs.Category;
 using EPM.Application.DTOs.Indicator;
 using EPM.Domain.Entities;
@@ -11,7 +12,7 @@ namespace EPM.Application.Abstractions.Indicator
 {
     public interface IIndicatorQueryService
     {
-        Task<IReadOnlyList<IndicatorDto>> GetListAsync(string? search, int? take, int? skip);
+        Task<PagedResult<IndicatorDto>> GetListAsync(string? search, int? take, int? skip);
         Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search);
     }
 }

@@ -158,11 +158,30 @@ const pageFeatures: GenericCrudPageFeatures = {
   enableColumnFilter: true,
   enableStatusColumn: true,
   enablePagination: true,  
-  addPresentation: "inline",
-  editPresentation: "inline",
-  
+  addPresentation: "modal",
+  editPresentation: "modal",
+    paginationMode: 'server',
   stickyAction: 'left',  
     stickyActionWidth: 100,
+    serverFilterDefs: [
+    {
+      key: 'searchText',
+      label: 'جستجو در عنوان',
+      type: 'text',
+      placeholder: 'نام شاخص...',
+    },
+    {
+      key: 'type',
+      label: 'نوع',
+      type: 'select',
+      staticOptions: typeOptions,
+    },
+    {
+      key: 'effectiveFrom',
+      label: 'از تاریخ',
+      type: 'date',
+    },
+  ],
 };
 
 export const IndicatorsManagementPage: React.FC = () => {

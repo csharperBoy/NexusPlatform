@@ -61,7 +61,7 @@ export const createFormSlice = <
     set({ isFormSaving: true, formError: null });
 
     try {
-      // ═══════════ ADD ═══════════
+      // ═══════════ ADD — مستقیم به سرور ═══════════
       if (state.formMode === 'add') {
         const defaults = state.getCreateDefaults?.() ?? {};
         const draft = {
@@ -82,6 +82,7 @@ export const createFormSlice = <
           initialItems: res.offlineQueued
             ? s.initialItems
             : [newItem, ...s.initialItems],
+          // فقط اگر offline queue شد، در newItemIds می‌ماند (چون هنوز در سرور نیست)
           newItemIds: res.offlineQueued
             ? new Set(s.newItemIds).add(res.id)
             : s.newItemIds,
@@ -105,13 +106,13 @@ export const createFormSlice = <
         return;
       }
 
-      // ═══════════ EDIT ═══════════
+      // ═══════════ EDIT — مستقیم به سرور ═══════════
       const target = state.formTarget;
       if (!target) throw new Error('edit target missing');
 
       const updated = { ...target, ...data } as TDto;
 
-      // آیتم جدید (افزوده‌شده به‌صورت inline) هنوز در سرور نیست — local update
+      // آیتم‌های جدید (پیش‌نویس inline) هنوز در سرور نیستند — فقط local
       if (state.newItemIds.has(target.id)) {
         set((s) => ({
           items: s.items.map((it) => (it.id === target.id ? updated : it)),
@@ -130,9 +131,7 @@ export const createFormSlice = <
 
       set((s) => ({
         items: s.items.map((it) => (it.id === target.id ? updated : it)),
-        initialItems: s.initialItems.map((it) =>
-          it.id === target.id ? updated : it,
-        ),
+        initialItems: s.initialItems.map((it) => (it.id === target.id ? updated : it)),
         formMode: 'closed',
         formTarget: null,
         isFormSaving: false,

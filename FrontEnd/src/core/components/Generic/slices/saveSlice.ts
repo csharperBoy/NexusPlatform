@@ -49,8 +49,19 @@ export const createSaveSlice = <
           saving: false,
           saveError: result.errors.join('؛ '),
         });
-         } else {
-        await get().fetchData();
+        } else {
+        // بعد از save، همه‌ی صفحات لود‌شده را دوباره بیاور (برای server/infinite)
+        const { pagination } = get();
+        if (pagination?.mode === 'server') {
+          const targetPageIndex = pagination.pageIndex;
+          await get().fetchData();
+          for (let i = 1; i <= targetPageIndex; i++) {
+            await get().loadMore();
+          }
+        } else {
+          await get().fetchData();
+        }
+
         set({
           saving: false,
           successMessage: `${result.createdCount} جدید و ${result.updatedCount} تغییر ذخیره شد.`,
@@ -58,6 +69,7 @@ export const createSaveSlice = <
           modifiedIds: new Set(),
           deletedIds: new Set(),
         });
+
         setTimeout(() => {
           if (get().successMessage) set({ successMessage: null });
         }, 4000);
