@@ -18,10 +18,10 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using IndicatorEntity = EPM.Domain.Entities.Indicator; 
+using IndicatorEntity = EPM.Domain.Entities.Indicator;
 
 namespace EPM.Infrastructure.Services.Indicator
-{    
+{
     public class IndicatorService : IIndicatorCommandService, IIndicatorQueryService
     {
         private readonly IEpmUnitOfWork<EpmDbContext> _uow;
@@ -116,7 +116,7 @@ namespace EPM.Infrastructure.Services.Indicator
         #endregion
         #region Query
 
-        public async Task<PagedResult<IndicatorDto>> GetListAsync(string? search, int? take, int? skip)
+        public async Task<PagedResult<IndicatorDto>> GetListAsync(string? search, IndicatorType? type = null, DateTime? effectiveFrom = null, int? take = null, int? skip = null)
         {
             #region validate
             if (take < 0)
@@ -126,7 +126,7 @@ namespace EPM.Infrastructure.Services.Indicator
             #endregion
 
             #region cache search
-            var cacheKeyPayload = new { search, take, skip };
+            var cacheKeyPayload = new { search,type,effectiveFrom, take, skip };
             var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
             var cacheKey = $"{EpmCacheKeyHelper.epm_Indicator_GetList}:{serializedParams}";
 
@@ -140,8 +140,8 @@ namespace EPM.Infrastructure.Services.Indicator
 
             #region search
             // ─── items با pagination ───
-            var entities = await _uow.IndicatorSpecs.ListBySpecAsync(
-                new IndicatorSearchSpec(search, take, skip));
+            var (entities, total) = await _uow.IndicatorSpecs.FindBySpecAsync(
+              new IndicatorSearchSpec(search,type , effectiveFrom, take, skip));
 
             var items = entities
                 .Select(indicator => new IndicatorDto
@@ -164,20 +164,7 @@ namespace EPM.Infrastructure.Services.Indicator
                 })
                 .ToList();
 
-            // ─── total count (بدون pagination) ───
-            var total = await _uow.IndicatorSpecs.CountBySpecAsync(
-                new IndicatorSearchSpec(search, null, null));
-
-            // ─── permission test (نمونه‌ی زوج/فرد که خودت اضافه کرده بودی — برای تست نگه دار یا حذف کن) ───
-            for (int i = 0; i < items.Count; i++)
-            {
-                var globalIndex = (skip ?? 0) + i; // ← مهم: ایندکس را نسبت به صفحه محاسبه کن، نه ردیف صفحه
-                var isEven = globalIndex % 2 == 0;
-                items[i].Permissions = new RecordPermissions(
-                    CanEdit: !isEven,
-                    CanDelete: true,
-                    Fields: isEven ? null : new Dictionary<string, bool> { { "code", false } });
-            }
+                       
             #endregion
 
             #region cache set
@@ -208,7 +195,7 @@ namespace EPM.Infrastructure.Services.Indicator
             #endregion
             #region search
 
-            var query = await _uow.IndicatorSpecs.ListBySpecAsync(new IndicatorSearchSpec(search, null, null));
+            var query = await _uow.IndicatorSpecs.ListBySpecAsync(new IndicatorSearchSpec(search));
 
             var entities = query
                 .Select(x => new SelectionListDto(x.Id.ToString(), x.Title))
@@ -233,7 +220,7 @@ namespace EPM.Infrastructure.Services.Indicator
             await _cache.RemoveByPatternAsync($"{EpmCacheKeyHelper.epm_Indicator}:*");
         }
 
-        
+
         #endregion
     }
 

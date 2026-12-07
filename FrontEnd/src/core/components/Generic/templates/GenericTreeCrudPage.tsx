@@ -131,7 +131,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     serverFilterDefs = [],
   } = pageFeatures ?? {};
 
-  const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore,fetchData } =
+  const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore,fetchData,pagination } =
     useCrudData<TDto, any, any>();
   const {
     newItemIds, modifiedIds, setField, resetChanges,
@@ -303,15 +303,16 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
 
-  const isFirstRender = useRef(true);
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    fetchData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverFilterValues]);
+const isFirstFetchRef = useRef(true);
+useEffect(() => {
+  if (isFirstFetchRef.current) {
+    isFirstFetchRef.current = false;
+    return;
+  }
+  if (!pagination || pagination.mode !== 'server') return;
+  fetchData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+}, [pagination?.pageIndex, pagination?.pageSize, serverFilterValues]);
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">

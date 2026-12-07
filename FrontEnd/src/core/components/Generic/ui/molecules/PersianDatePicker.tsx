@@ -1,6 +1,6 @@
 import React from 'react';
 import DatePicker from 'react-multi-date-picker';
-import type DateObject from 'react-date-object';
+import DateObject from 'react-date-object';
 import persian from 'react-date-object/calendars/persian';
 import persian_fa from 'react-date-object/locales/persian_fa';
 import gregorian from 'react-date-object/calendars/gregorian';
@@ -15,11 +15,6 @@ interface PersianDatePickerProps {
   className?: string;
 }
 
-/**
- * DatePicker شمسی با خروجی ISO Gregorian.
- * - نمایش: شمسی
- * - ذخیره: میلادی (YYYY-MM-DD) — سازگار با بک‌اند
- */
 export function PersianDatePicker({
   value,
   onChange,
@@ -27,21 +22,33 @@ export function PersianDatePicker({
   disabled,
   className,
 }: PersianDatePickerProps) {
-  const valueDate = value ? String(value).slice(0, 10) : null;
+  // ─── تبدیل ISO → DateObject شمسی ───
+  // توجه: new DateObject({ date: ..., calendar: gregorian })
+  //        سپس .convert(persian, persian_fa)
+  //        → روی همان instance، ولی instance جدید است (چون از new ساخته شده)
+  const valueDateObject = React.useMemo(() => {
+    if (!value) return '';
+    return new DateObject({
+      date: String(value).slice(0, 10),
+      calendar: gregorian,
+      locale: gregorian_en,
+    }).convert(persian, persian_fa);
+  }, [value]);
 
   const handleChange = (d: DateObject | DateObject[] | null) => {
     if (!d || Array.isArray(d)) {
       onChange(null);
       return;
     }
-    // تبدیل به میلادی و فرمت YYYY-MM-DD
-    const iso = d.convert(gregorian, gregorian_en).format('YYYY-MM-DD');
+    // ─── کپی قبل از convert تا picker's internal state خراب نشود ───
+    const cloned = new DateObject(d);
+    const iso = cloned.convert(gregorian, gregorian_en).format('YYYY-MM-DD');
     onChange(iso);
   };
 
   return (
     <DatePicker
-      value={valueDate ?? ''}
+      value={valueDateObject}
       onChange={handleChange}
       calendar={persian}
       locale={persian_fa}

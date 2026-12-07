@@ -12,7 +12,13 @@ export function CrudPagination({
   onChange,
   totalFiltered,
 }: CrudPaginationProps) {
-  const total = totalFiltered ?? pagination.totalCount;
+  // ─── server mode: همیشه از totalCount بک‌اند استفاده کن ───
+  // ─── client mode: از totalFiltered (طول بعد از فیلتر) استفاده کن ───
+  const total =
+    pagination.mode === 'server'
+      ? pagination.totalCount
+      : (totalFiltered ?? pagination.totalCount);
+
   const pageCount = Math.max(1, Math.ceil(total / pagination.pageSize));
 
   return (

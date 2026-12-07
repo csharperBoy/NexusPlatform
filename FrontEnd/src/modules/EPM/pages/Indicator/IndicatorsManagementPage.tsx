@@ -160,7 +160,7 @@ const pageFeatures: GenericCrudPageFeatures = {
   enablePagination: true,  
   addPresentation: "modal",
   editPresentation: "modal",
-    paginationMode: 'server',
+    paginationMode: 'infinite',
   stickyAction: 'left',  
     stickyActionWidth: 100,
     serverFilterDefs: [

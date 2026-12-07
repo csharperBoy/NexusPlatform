@@ -25,7 +25,8 @@ export const createFiltersSlice = <
 
   setServerFilter: (key, value) => {
     set((s) => ({ serverFilterValues: { ...s.serverFilterValues, [key]: value } }));
-    // reset pagination به صفحه اول
+    // reset به صفحه 0 اگر الان در صفحه‌ی دیگری هستیم
+    // fetch توسط effect در صفحه انجام می‌شود (نه اینجا)
     const state = get();
     if (state.pagination && state.pagination.pageIndex !== 0) {
       state.setPagination({ pageIndex: 0 });

@@ -33,7 +33,10 @@ export const createDataSlice = <
       } = { filters: serverFilterValues };
 
       if (pagination && pagination.mode === 'server') {
-        params.pagination = { pageIndex: 0, pageSize: pagination.pageSize };
+        params.pagination = {
+          pageIndex: pagination.pageIndex,
+          pageSize: pagination.pageSize,
+        };
       }
 
       const result = await api.getList(params, merged);
@@ -45,14 +48,11 @@ export const createDataSlice = <
         isLoading: false,
       });
 
+      // ─── فقط totalCount را آپدیت کن. pageIndex را ریست نکن ───
       if (get().pagination) {
         const cur = get().pagination!;
         set({
-          pagination: {
-            ...cur,
-            totalCount: result.totalCount,
-            pageIndex: cur.mode === 'server' ? 0 : cur.pageIndex,
-          },
+          pagination: { ...cur, totalCount: result.totalCount },
         });
       }
     } catch (e: any) {

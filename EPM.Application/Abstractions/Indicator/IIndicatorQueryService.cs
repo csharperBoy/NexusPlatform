@@ -3,6 +3,7 @@ using Core.Shared.Results;
 using EPM.Application.DTOs.Category;
 using EPM.Application.DTOs.Indicator;
 using EPM.Domain.Entities;
+using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +13,7 @@ namespace EPM.Application.Abstractions.Indicator
 {
     public interface IIndicatorQueryService
     {
-        Task<PagedResult<IndicatorDto>> GetListAsync(string? search, int? take, int? skip);
+        Task<PagedResult<IndicatorDto>> GetListAsync(string? search, IndicatorType? type = null, DateTime? effectiveFrom = null, int? take=null, int? skip = null);
         Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search);
     }
 }
