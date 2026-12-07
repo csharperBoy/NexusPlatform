@@ -10,10 +10,10 @@ namespace EPM.Application.Queries.Category
     public record GetCategoryListQuery(string? searchText = null,
         int? take = null, int? skip = null
         )
-        : IRequest<Result<IReadOnlyList<CategoryDto>>>;
+        : IRequest<Result<PagedResult<CategoryDto>>>;
 
     public class GetCategoryListQueryHandler
-        : IRequestHandler<GetCategoryListQuery, Result<IReadOnlyList<CategoryDto>>>
+        : IRequestHandler<GetCategoryListQuery, Result<PagedResult<CategoryDto>>>
     {
         private readonly ICategoryQueryService _service;
         private readonly ILogger<GetCategoryListQueryHandler> _logger;
@@ -26,7 +26,7 @@ namespace EPM.Application.Queries.Category
             _logger = logger;
         }
 
-        public async Task<Result<IReadOnlyList<CategoryDto>>> Handle(
+        public async Task<Result<PagedResult<CategoryDto>>> Handle(
             GetCategoryListQuery request,
             CancellationToken cancellationToken)
         {
@@ -34,13 +34,13 @@ namespace EPM.Application.Queries.Category
             {
                 _logger.LogDebug("Getting Trader Category List");
 
-                IReadOnlyList<CategoryDto> entities = await _service.GetListAsync(request.searchText, request.take, request.skip);
-                return Result<IReadOnlyList<CategoryDto>>.Ok(entities);
+                var result = await _service.GetListAsync(request.searchText, request.take, request.skip);
+                return Result<PagedResult<CategoryDto>>.Ok(result);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to get Trader Category List");
-                return Result<IReadOnlyList<CategoryDto>>.Fail(ex.Message);
+                return Result<PagedResult<CategoryDto>>.Fail(ex.Message);
             }
         }
     }

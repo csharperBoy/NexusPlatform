@@ -158,9 +158,10 @@ const pageFeatures: GenericCrudPageFeatures = {
   enableColumnFilter: true,
   enableStatusColumn: true,
   enablePagination: true,  
-  addPresentation: "modal",
-  editPresentation: "modal",
-    paginationMode: 'infinite',
+  addPresentation: "page",
+  editPresentation: "inline",
+    paginationMode: 'server',
+    // tableMaxHeight: 500,
   stickyAction: 'left',  
     stickyActionWidth: 100,
     serverFilterDefs: [

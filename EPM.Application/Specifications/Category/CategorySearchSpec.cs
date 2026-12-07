@@ -13,7 +13,7 @@ public sealed class CategorySearchSpec : BaseSpecification<EPM.Domain.Entities.C
              (r.Description != null && r.Description.Contains(search.Trim()))))
     {
         if (take > 0 && take != null)
-            ApplyPaging(take.Value, skip ?? 0);
+            ApplyPaging( skip ?? 0 , take.Value);
         ApplyOrderBy(category => category.OrderNum);
         ApplyThenOrderBy(category => category.Title);
     }

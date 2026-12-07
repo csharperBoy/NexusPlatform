@@ -1,6 +1,32 @@
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · readonly-rendering, persian-date-display
+ * LAYER    · ui/atoms
+ * ────────────────────────────────────────────────────────────
+ */
 import React from 'react';
+import DateObject from 'react-date-object';
+import persian from 'react-date-object/calendars/persian';
+import persian_fa from 'react-date-object/locales/persian_fa';
+import gregorian from 'react-date-object/calendars/gregorian';
+import gregorian_en from 'react-date-object/locales/gregorian_en';
 import type { BaseEntity, SelectionListDto } from '../../api';
 import { type ColumnDef, resolveColumnOptions, findOption } from '../../domain';
+
+/** تبدیل ISO Gregorian به شمسی برای نمایش */
+function isoToJalaliDisplay(iso: string): string {
+  try {
+    return new DateObject({
+      date: iso.slice(0, 10),
+      calendar: gregorian,
+      locale: gregorian_en,
+    })
+      .convert(persian, persian_fa)
+      .format('YYYY/MM/DD');
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
 
 interface ReadonlyCellProps<T extends BaseEntity> {
   col: ColumnDef<T>;
@@ -31,11 +57,12 @@ export function ReadonlyCell<T extends BaseEntity>({
     );
   }
 
+  // ─── Persian date display ───
   if (col.type === 'date') {
     if (!raw) return <span className="text-gray-400">—</span>;
     return (
-      <span dir={dir} className={cls}>
-        {String(raw).slice(0, 10)}
+      <span dir="ltr" className={cls}>
+        {isoToJalaliDisplay(String(raw))}
       </span>
     );
   }
@@ -44,7 +71,11 @@ export function ReadonlyCell<T extends BaseEntity>({
     const options = resolveColumnOptions(col, selectionLists);
     const opt = findOption(options, raw);
     const text = opt ? opt.display || opt.label : raw == null ? '' : String(raw);
-    return <span dir={dir} className={cls}>{text || '—'}</span>;
+    return (
+      <span dir={dir} className={cls}>
+        {text || '—'}
+      </span>
+    );
   }
 
   if (col.type === 'multi-select') {
@@ -55,12 +86,20 @@ export function ReadonlyCell<T extends BaseEntity>({
       const opt = findOption(options, id);
       return opt ? opt.display || opt.label : String(id);
     });
-    return <span dir={dir} className={cls}>{texts.join('، ') || '—'}</span>;
+    return (
+      <span dir={dir} className={cls}>
+        {texts.join('، ') || '—'}
+      </span>
+    );
   }
 
   if (col.type === 'taginput') {
     const arr = Array.isArray(raw) ? raw : [];
-    return <span dir={dir} className={cls}>{arr.join('، ') || '—'}</span>;
+    return (
+      <span dir={dir} className={cls}>
+        {arr.join('، ') || '—'}
+      </span>
+    );
   }
 
   return (

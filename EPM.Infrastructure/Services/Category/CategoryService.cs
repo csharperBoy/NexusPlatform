@@ -2,14 +2,18 @@
 using Core.Domain.Common;
 using Core.Domain.Common.EntityProperties;
 using Core.Shared.DTOs;
+using Core.Shared.Results;
+using DocumentFormat.OpenXml.Spreadsheet;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Category;
 using EPM.Application.DTOs.Category;
+using EPM.Application.DTOs.Indicator;
 using EPM.Application.Events.Category;
 using EPM.Application.Helper;
 using EPM.Application.Specifications.Category;
 using EPM.Domain.Enums;
 using EPM.Infrastructure.Data;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using CategoryEntity = EPM.Domain.Entities.Category;
@@ -91,7 +95,7 @@ namespace EPM.Infrastructure.Services.Category
         #endregion
         #region Query
 
-        public async Task<IReadOnlyList<CategoryDto>> GetListAsync(string? search, int? take, int? skip)
+        public async Task<PagedResult<CategoryDto>> GetListAsync(string? search, int? take = null, int? skip = null)
         {
             #region validate
 
@@ -117,7 +121,8 @@ namespace EPM.Infrastructure.Services.Category
             var cacheKey = $"{EpmCacheKeyHelper.epm_Category_GetList}:{serializedParams}";
 
             // 5. تلاش برای خواندن از کش با کلید جدید و منحصربه‌فرد
-            var cached = await _cache.GetAsync<IReadOnlyList<CategoryDto>>(cacheKey);
+
+            var cached = await _cache.GetAsync<PagedResult<CategoryDto>>(cacheKey);
             if (cached != null)
             {
                 _logger.LogDebug("Cache hit for key: {CacheKey}", cacheKey);
@@ -128,9 +133,9 @@ namespace EPM.Infrastructure.Services.Category
             #region search
 
             // 6. در صورت عدم وجود در کش، کوئری به دیتابیس اجرا می‌شود
-            var query = await _uow.CategorySpecs.ListBySpecAsync(new CategorySearchSpec(search, take, skip));
+            var (entities, total) = await _uow.CategorySpecs.FindBySpecAsync(new CategorySearchSpec(search, take, skip));
 
-            var categories = query
+            var items = entities
                 .Select(category => new CategoryDto
                 {
                     Id = category.Id,
@@ -145,13 +150,13 @@ namespace EPM.Infrastructure.Services.Category
 
             #endregion
             #region cache set
-
+            var result = new PagedResult<CategoryDto>(items, total);
             // 7. ذخیره نتیجه در کش با همان کلید منحصربه‌فرد
-            await _cache.SetAsync(cacheKey, categories, TimeSpan.FromMinutes(30));
+            await _cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
 
             #endregion
 
-            return categories;
+            return result;
         }
         public async Task<IReadOnlyList<TreeSelectionListDto>> GetSelectionListAsync(string? search)
         {

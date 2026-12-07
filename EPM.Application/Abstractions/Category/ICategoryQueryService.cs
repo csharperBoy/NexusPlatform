@@ -1,4 +1,5 @@
 ﻿using Core.Shared.DTOs;
+using Core.Shared.Results;
 using EPM.Application.DTOs.Category;
 using EPM.Domain.Entities;
 using System;
@@ -10,7 +11,7 @@ namespace EPM.Application.Abstractions.Category
 {
     public interface ICategoryQueryService
     {
-        Task<IReadOnlyList<CategoryDto>> GetListAsync(string? search, int? take, int? skip);
+        Task<PagedResult<CategoryDto>> GetListAsync(string? search, int? take = null, int? skip = null);
         Task<IReadOnlyList<TreeSelectionListDto>> GetSelectionListAsync(string? search);
     }
 }

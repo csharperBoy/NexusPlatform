@@ -1,3 +1,11 @@
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · generic-crud-page, pagination-modes, infinite-scroll,
+ *            server-side-filters, row-lock, permissions, form-modal,
+ *            inline-add, table-shell
+ * LAYER    · templates
+ * ────────────────────────────────────────────────────────────
+ */
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { CrudProvider, createFlatStore, type FlatStoreConfig, type FlatStoreInstance } from '../store';
 import type { BaseEntity } from '../api';
@@ -17,7 +25,6 @@ import {
   useFilteredItems,
 } from '../hooks';
 import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
-import { CrudInfiniteScrollTrigger } from '../ui/organisms/CrudInfiniteScrollTrigger';
 import { CrudHeaderBar } from '../ui/molecules/CrudHeaderBar';
 import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
 import { CrudBanners } from '../ui/molecules/CrudBanners';
@@ -45,6 +52,8 @@ export interface GenericCrudPageFeatures {
   paginationMode?: 'client' | 'server' | 'infinite' | 'none';
   /** فیلترهای سروری */
   serverFilterDefs?: ServerFilterDef[];
+  /** ارتفاع ثابت جدول با اسکرول عمودی داخلی (فقط در infinite و اگر می‌خواهی) */
+  tableMaxHeight?: number | string;
 }
 
 interface GenericCrudPageProps<
@@ -123,10 +132,12 @@ function CrudPageBody<TDto extends BaseEntity>({
     cellEditMode = 'locked',
     paginationMode = 'client',
     serverFilterDefs = [],
+     tableMaxHeight,
   } = pageFeatures ?? {};
 
-    const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore , fetchData } =
-    useCrudData<TDto, any, any>();
+const {
+  items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,
+} = useCrudData<TDto, any, any>();
   const {
     newItemIds, modifiedIds, setField, resetChanges,
     addRowInline, discardNewRow,
@@ -208,16 +219,20 @@ function CrudPageBody<TDto extends BaseEntity>({
   const displayError = dataError ?? saveError;
     const showModalAddButton = enableAdd && canCreate && addPresentation !== 'inline';
   const showInlineAddButton = enableAdd && canCreate && (addPresentation === 'inline' || enableAddInline);
-   const isFirstFetchRef = useRef(true);
+ const filterSig = useMemo(() => JSON.stringify(serverFilterValues), [serverFilterValues]);
+const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
+const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
+
+const isFirstFetchRef = useRef(true);
 useEffect(() => {
   if (isFirstFetchRef.current) {
     isFirstFetchRef.current = false;
     return;
   }
-  if (!pagination || pagination.mode !== 'server') return;
   fetchData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [pagination?.pageIndex, pagination?.pageSize, serverFilterValues]);
+}, [pageIndexForEffect, pageSizeForEffect, filterSig]);
+
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">
@@ -262,6 +277,11 @@ useEffect(() => {
         showActionsColumn={showActionsColumn}
         stickyAction={stickyAction}
         stickyActionWidth={stickyActionWidth}
+          maxHeight={tableMaxHeight}   // ← جدیده (پیش‌فرض از داخل = calc(100vh - 220px))
+  onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
+  hasMore={paginationMode === 'infinite' ? hasMore : undefined}
+  loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
+
         renderRow={(item, stickyLayout) => (
           <FlatRow<TDto>
             item={item}
@@ -291,13 +311,7 @@ useEffect(() => {
         )}
       />
       
-      {paginationMode === 'infinite' && (
-        <CrudInfiniteScrollTrigger
-          hasMore={hasMore}
-          isLoading={isLoading}
-          onLoadMore={loadMore}
-        />
-      )}
+   
 
       {paginationMode !== 'none' && paginationMode !== 'infinite' && enablePagination && pagination && (
         <CrudPagination

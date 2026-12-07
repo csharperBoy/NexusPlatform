@@ -26,7 +26,6 @@ import { CrudFormModal } from '../ui/organisms/CrudFormModal';
 import { TreeRow } from '../ui/rows/TreeRow';
 import type { ServerFilterDef } from '../types/serverFilters';
 import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
-import { CrudInfiniteScrollTrigger } from '../ui/organisms/CrudInfiniteScrollTrigger';
 
 export interface GenericTreeCrudPageFeatures {
   enableAddAsRoot?: boolean;
@@ -42,10 +41,13 @@ export interface GenericTreeCrudPageFeatures {
   editMode?: 'modal' | 'inline';
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
+  
   /** 'locked' (پیش‌فرض): ردیف‌ها قفل تا ✏️. 'open': همه editable */
   cellEditMode?: 'open' | 'locked';
    paginationMode?: 'client' | 'server' | 'infinite' | 'none';
   serverFilterDefs?: ServerFilterDef[];
+  
+  tableMaxHeight?: number | string;
 }
 
 interface GenericTreeCrudPageProps<
@@ -129,6 +131,8 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     
     paginationMode = 'client',
     serverFilterDefs = [],
+    
+  tableMaxHeight,
   } = pageFeatures ?? {};
 
   const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore,fetchData,pagination } =
@@ -303,16 +307,20 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
 
+const filterSig = useMemo(() => JSON.stringify(serverFilterValues), [serverFilterValues]);
+const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
+const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
+
 const isFirstFetchRef = useRef(true);
 useEffect(() => {
   if (isFirstFetchRef.current) {
     isFirstFetchRef.current = false;
     return;
   }
-  if (!pagination || pagination.mode !== 'server') return;
   fetchData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [pagination?.pageIndex, pagination?.pageSize, serverFilterValues]);
+}, [pageIndexForEffect, pageSizeForEffect, filterSig]);
+
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">
@@ -381,6 +389,11 @@ useEffect(() => {
         showActionsColumn={showActionsColumn}
         stickyAction={stickyAction}
         stickyActionWidth={stickyActionWidth}
+        
+         maxHeight={tableMaxHeight}
+  onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
+  hasMore={paginationMode === 'infinite' ? hasMore : undefined}
+  loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
         renderRow={(item, stickyLayout) => {
           const row = rows.find((r) => r.node.id === item.id);
           if (!row) return <tr key={item.id} />;
@@ -419,13 +432,7 @@ useEffect(() => {
           );
         }}
       />
-      {paginationMode === 'infinite' && (
-        <CrudInfiniteScrollTrigger
-          hasMore={hasMore}
-          isLoading={isLoading}
-          onLoadMore={loadMore}
-        />
-      )}
+      
       {formMode !== 'closed' && formPresentation === 'modal' && (
         <CrudFormModal<TDto>
           open
@@ -436,7 +443,7 @@ useEffect(() => {
           fieldPermissions={fieldPermissions}
           isSaving={isFormSaving}
           error={formError}
-          onSubmit={handleSubmit}
+          onSubmit={handleSubmit}          
           onClose={closeForm}
         />
       )}

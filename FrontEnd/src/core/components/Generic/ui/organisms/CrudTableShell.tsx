@@ -1,11 +1,14 @@
-import React, { useMemo, type ReactNode } from 'react';
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · table-shell, sticky-headers, horizontal-sticky-columns,
+ *            infinite-scroll, column-filter-row, empty-and-loading-states
+ * LAYER    · ui/organisms
+ * ────────────────────────────────────────────────────────────
+ */
+import React, { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { BaseEntity } from '../../api/entities';
 import type { ColumnDef } from '../../domain/columns/types';
-import {
-  computeStickyLayout,
-  stickyCellStyle,
-  type StickyLayout,
-} from '../sticky';
+import { computeStickyLayout, stickyCellStyle, type StickyLayout } from '../sticky';
 
 interface CrudTableShellProps<T extends BaseEntity> {
   columns: ColumnDef<T>[];
@@ -17,14 +20,29 @@ interface CrudTableShellProps<T extends BaseEntity> {
   showColumnFilters: boolean;
   columnFilters: Record<string, string>;
   onColumnFilterChange: (colKey: string, value: string) => void;
-  /** ستون درگ‌واِدراپ (فقط درخت) */
   showDragColumn?: boolean;
   showStatusColumn?: boolean;
   showActionsColumn: boolean;
   actionsLabel?: string;
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
+
+  /**
+   * حداکثر ارتفاع جدول با اسکرول عمودی داخلی. برای sticky header لازم است.
+   * - پیش‌فرض: 'calc(100vh - 220px)' — sticky header همیشه کار می‌کند
+   * - 'none': غیرفعال (جدول بلند می‌شود، sticky header ندارد)
+   * - هر CSS value معتبر
+   */
+  maxHeight?: number | string;
+
+  /** infinite scroll: هنگام رسیدن به انتها */
+  onEndReached?: () => void;
+  endReachedThreshold?: number;
+  hasMore?: boolean;
+  loadingMode?: 'replace' | 'append';
 }
+
+const DEFAULT_MAX_HEIGHT = 'calc(100vh - 220px)';
 
 export function CrudTableShell<T extends BaseEntity>({
   columns,
@@ -42,6 +60,11 @@ export function CrudTableShell<T extends BaseEntity>({
   actionsLabel = 'عملیات',
   stickyAction,
   stickyActionWidth,
+  maxHeight = DEFAULT_MAX_HEIGHT,
+  onEndReached,
+  endReachedThreshold = 200,
+  hasMore,
+  loadingMode = 'replace',
 }: CrudTableShellProps<T>) {
   const stickyMap = useMemo(
     () => computeStickyLayout(columns, stickyAction, stickyActionWidth),
@@ -59,104 +82,164 @@ export function CrudTableShell<T extends BaseEntity>({
 
   const HEADER_BG = 'bg-gray-50 dark:bg-gray-700';
 
+  const isScrollable = maxHeight !== 'none';
+  const scrollStyles = isScrollable
+    ? { maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight }
+    : {};
+
+  // ─── اسکرول → onEndReached ───
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const isLoadingRef = useRef(isLoading);
+  useEffect(() => { isLoadingRef.current = isLoading; }, [isLoading]);
+
+  const handleScroll = useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      if (!onEndReached) return;
+      if (isLoadingRef.current) return;
+      if (hasMore === false) return;
+      const el = e.currentTarget;
+      const nearBottom =
+        el.scrollTop + el.clientHeight >= el.scrollHeight - endReachedThreshold;
+      if (nearBottom) onEndReached();
+    },
+    [onEndReached, endReachedThreshold, hasMore],
+  );
+
+  // ─── اگر محتوا کوتاه‌تر از maxHeight، بازهم trigger اولیه ───
+  useEffect(() => {
+    if (!onEndReached || !isScrollable || hasMore === false) return;
+    if (isLoading) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    if (el.scrollHeight <= el.clientHeight + 5) onEndReached();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows.length, isScrollable, hasMore]);
+
+  const showInitialLoading = isLoading && rows.length === 0;
+  const showEmptyState = !isLoading && rows.length === 0;
+  const showAppendLoading = loadingMode === 'append' && isLoading && rows.length > 0;
+
+  // ─── helper: ز-index برای th ───
+  // همه‌ی th ها sticky عمودی هستند (top: 0)
+  // th هایی که ستون sticky هم دارند نیاز به z-index بالاتر
+  const thZIndex = (isHorizontallySticky: boolean) => (isHorizontallySticky ? 20 : 10);
+
+  const renderTh = (
+    key: string,
+    label: string,
+    horizontalInfo: ReturnType<typeof computeStickyLayout>[string] | undefined,
+    extraStyle: React.CSSProperties = {},
+    filterInput?: ReactNode,
+  ) => {
+    const horizontalStyle = horizontalInfo
+      ? horizontalInfo.side === 'left'
+        ? { left: `${horizontalInfo.offset}px` }
+        : { right: `${horizontalInfo.offset}px` }
+      : {};
+
+    return (
+      <th
+        key={key}
+        className={`p-3 text-right font-semibold align-top ${HEADER_BG}`}
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: thZIndex(!!horizontalInfo),
+          ...horizontalStyle,
+          ...extraStyle,
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <span className="whitespace-nowrap">{label}</span>
+          {showColumnFilters && filterInput}
+        </div>
+      </th>
+    );
+  };
+
   return (
-    <div className="overflow-x-auto w-full max-w-full min-w-0 [contain:inline-size] rounded-xl border border-gray-200 shadow-sm bg-white dark:border-gray-700 dark:bg-gray-800">
+    <div
+      ref={scrollRef}
+      onScroll={isScrollable ? handleScroll : undefined}
+      style={scrollStyles}
+      className="overflow-auto w-full max-w-full min-w-0 [contain:inline-size] rounded-xl border border-gray-200 shadow-sm bg-white dark:border-gray-700 dark:bg-gray-800"
+    >
       <table className="w-full min-w-max text-right text-sm text-gray-700 dark:text-gray-300">
         <thead className="text-xs text-gray-700 dark:text-gray-300">
-          <tr className={HEADER_BG}>
-            {showDragColumn && (
-              <th className="p-3 w-10 text-center font-semibold">جابه‌جایی</th>
-            )}
+          <tr>
+            {showDragColumn &&
+              renderTh(
+                '__drag__',
+                'جابه‌جایی',
+                undefined,
+                { width: 40, minWidth: 40, textAlign: 'center' },
+                showColumnFilters ? <div className="h-[26px]" /> : undefined,
+              )}
+
             {columns.map((col) => {
               const info = stickyMap[String(col.key)];
-              return (
-                <th
-                  key={String(col.key)}
-                  className={`p-3 font-semibold whitespace-nowrap ${
-                    info ? `${HEADER_BG} ` : ''
-                  }`}
-                  style={{
-                    ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
-                    ...stickyCellStyle(info, 10),
-                  }}
-                >
-                  {col.label}
-                </th>
+              const filterInput = showColumnFilters ? (
+                <input
+                  type="text"
+                  placeholder={`سرچ ${col.label}...`}
+                  value={columnFilters[String(col.key)] ?? ''}
+                  onChange={(e) =>
+                    onColumnFilterChange(String(col.key), e.target.value)
+                  }
+                  className="w-full rounded border border-gray-300 p-1 text-xs font-normal outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                />
+              ) : undefined;
+
+              return renderTh(
+                String(col.key),
+                col.label,
+                info,
+                col.minWidth ? { minWidth: `${col.minWidth}px` } : {},
+                filterInput,
               );
             })}
-            {showStatusColumn && (
-              <th
-                className="p-3 font-semibold text-center whitespace-nowrap"
-                style={{ minWidth: statusWidth }}
-              >
-                وضعیت
-              </th>
-            )}
-            {showActionsColumn && (
-              <th
-                className={`p-3 font-semibold text-center whitespace-nowrap ${
-                  stickyAction ? HEADER_BG : ''
-                }`}
-                style={{
-                  minWidth: actionWidth,
-                  ...stickyCellStyle(stickyMap['__action__'], 10),
-                }}
-              >
-                {actionsLabel}
-              </th>
-            )}
-          </tr>
 
-          {showColumnFilters && (
-            <tr className={HEADER_BG}>
-              {showDragColumn && <th className="px-2 py-1.5 w-10" />}
-              {columns.map((col) => {
-                const info = stickyMap[String(col.key)];
-                return (
-                  <th
-                    key={String(col.key)}
-                    className={`px-2 py-1.5 ${info ? `${HEADER_BG} ` : ''}`}
-                    style={stickyCellStyle(info, 10)}
-                  >
-                    <input
-                      type="text"
-                      placeholder={`سرچ ${col.label}...`}
-                      value={columnFilters[String(col.key)] ?? ''}
-                      onChange={(e) =>
-                        onColumnFilterChange(String(col.key), e.target.value)
-                      }
-                      className="w-full rounded border border-gray-300 p-1 text-xs font-normal outline-none focus:border-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                    />
-                  </th>
-                );
-              })}
-              {showStatusColumn && (
-                <th className="px-2 py-1.5" style={{ minWidth: statusWidth }} />
+            {showStatusColumn &&
+              renderTh(
+                '__status__',
+                'وضعیت',
+                undefined,
+                { minWidth: statusWidth, textAlign: 'center' },
+                showColumnFilters ? <div className="h-[26px]" /> : undefined,
               )}
-              {showActionsColumn && (
-                <th
-                  className={`px-2 py-1.5 ${stickyAction ? HEADER_BG : ''}`}
-                  style={{
-                    minWidth: actionWidth,
-                    ...stickyCellStyle(stickyMap['__action__'], 10),
-                  }}
-                />
+
+            {showActionsColumn &&
+              renderTh(
+                '__action__',
+                actionsLabel,
+                stickyMap['__action__'],
+                { minWidth: actionWidth, textAlign: 'center' },
+                showColumnFilters ? <div className="h-[26px]" /> : undefined,
               )}
-            </tr>
-          )}
+          </tr>
         </thead>
 
         <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-          {isLoading ? (
+          {showInitialLoading && (
             <tr>
               <td colSpan={colSpan} className="text-center py-12 text-gray-400">
                 در حال بارگذاری...
               </td>
             </tr>
-          ) : rows.length === 0 ? (
+          )}
+
+          {showEmptyState && (
             <tr>
               <td colSpan={colSpan} className="text-center py-12 text-gray-400">
                 {emptyMessage}
+              </td>
+            </tr>
+          )}
+
+          {loadingMode === 'replace' && isLoading && rows.length > 0 ? (
+            <tr>
+              <td colSpan={colSpan} className="text-center py-12 text-gray-400">
+                در حال بارگذاری...
               </td>
             </tr>
           ) : (
@@ -165,6 +248,35 @@ export function CrudTableShell<T extends BaseEntity>({
                 {renderRow(item, stickyMap)}
               </React.Fragment>
             ))
+          )}
+
+          {showAppendLoading && (
+            <tr>
+              <td colSpan={colSpan} className="text-center py-4">
+                <div className="inline-flex items-center gap-2 text-sm text-gray-500">
+                  <svg
+                    className="w-4 h-4 animate-spin"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                    />
+                  </svg>
+                  در حال بارگذاری موارد بیشتر...
+                </div>
+              </td>
+            </tr>
           )}
         </tbody>
       </table>
