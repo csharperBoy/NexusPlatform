@@ -5,28 +5,13 @@
  * ────────────────────────────────────────────────────────────
  */
 import React from 'react';
-import DateObject from 'react-date-object';
-import persian from 'react-date-object/calendars/persian';
-import persian_fa from 'react-date-object/locales/persian_fa';
-import gregorian from 'react-date-object/calendars/gregorian';
-import gregorian_en from 'react-date-object/locales/gregorian_en';
 import type { BaseEntity, SelectionListDto } from '../../api';
-import { type ColumnDef, resolveColumnOptions, findOption } from '../../domain';
-
-/** تبدیل ISO Gregorian به شمسی برای نمایش */
-function isoToJalaliDisplay(iso: string): string {
-  try {
-    return new DateObject({
-      date: iso.slice(0, 10),
-      calendar: gregorian,
-      locale: gregorian_en,
-    })
-      .convert(persian, persian_fa)
-      .format('YYYY/MM/DD');
-  } catch {
-    return iso.slice(0, 10);
-  }
-}
+import {
+  type ColumnDef,
+  resolveColumnOptions,
+  findOption,
+  isoToJalaliDisplay,   // ← از domain/utils
+} from '../../domain';
 
 interface ReadonlyCellProps<T extends BaseEntity> {
   col: ColumnDef<T>;
@@ -57,12 +42,11 @@ export function ReadonlyCell<T extends BaseEntity>({
     );
   }
 
-  // ─── Persian date display ───
   if (col.type === 'date') {
     if (!raw) return <span className="text-gray-400">—</span>;
     return (
       <span dir="ltr" className={cls}>
-        {isoToJalaliDisplay(String(raw))}
+        {isoToJalaliDisplay(raw as any)}
       </span>
     );
   }

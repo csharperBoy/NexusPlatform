@@ -1,17 +1,21 @@
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · column-search-text, client-filters, persian-date-display
+ * LAYER    · domain/columns
+ * ────────────────────────────────────────────────────────────
+ */
 import type { SelectionListDto } from '../../api/entities';
 import type { ColumnDef } from './types';
 import { resolveColumnOptions, findOption } from './resolveOptions';
+import { isoToJalaliDisplay } from '../utils/jalaliDate';
 
 /**
  * استخراج متن قابل جستجو از یک سلول.
  *
  * - اگر `col.getFilterValue` تعریف شده باشد، از آن استفاده می‌کند.
- * - در غیر این صورت:
- *    • اگر ستون options داشته باشد (static یا dynamic)، مقدار را به display/label تبدیل می‌کند.
- *    • اگر مقدار آرایه باشد (multi-select)، هر عنصر را resolve و با فاصله به هم می‌چسباند.
- *    • در غیر این صورت، String(raw).
- *
- * برای multi-select با آرایه‌ای از آبجکت‌ها ({ id, title }), از .id استفاده می‌کند.
+ * - برای ستون date: هم شمسی و هم ISO (تا کاربر بتواند هر کدام را جستجو کند).
+ * - برای ستون select/multi-select: به display/label تبدیل می‌شود.
+ * - بقیه: String(raw).
  */
 export function getColumnSearchText<T>(
   item: T,
@@ -24,6 +28,16 @@ export function getColumnSearchText<T>(
 
   const raw = (item as Record<string, unknown>)[String(col.key)];
   if (raw == null) return '';
+
+  // ─── تاریخ: هر دو شمسی و میلادی برای انعطاف در جستجو ───
+  if (col.type === 'date') {
+    const jalali = isoToJalaliDisplay(raw as any);
+    const iso =
+      raw instanceof Date
+        ? raw.toISOString().slice(0, 10)
+        : String(raw).slice(0, 10);
+    return `${jalali} ${iso}`.trim();
+  }
 
   const options = resolveColumnOptions(col, selectionLists);
 
