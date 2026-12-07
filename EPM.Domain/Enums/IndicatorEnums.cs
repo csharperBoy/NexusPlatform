@@ -25,7 +25,7 @@ namespace EPM.Domain.Enums
     }
 
     public enum IndicatorPeriod
-    {
+    { 
         Annual = 51,
         Biannual = 52,
         Seasonal = 53,
