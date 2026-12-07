@@ -15,6 +15,7 @@ import {
   useCrudTree,
   useCrudPermissions,
   useTreeRows,
+  useCrudPagination,
 } from '../hooks';
 import { CrudHeaderBar } from '../ui/molecules/CrudHeaderBar';
 import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
@@ -26,6 +27,7 @@ import { CrudFormModal } from '../ui/organisms/CrudFormModal';
 import { TreeRow } from '../ui/rows/TreeRow';
 import type { ServerFilterDef } from '../types/serverFilters';
 import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
+import { CrudPagination } from '../ui';
 
 export interface GenericTreeCrudPageFeatures {
   enableAddAsRoot?: boolean;
@@ -41,13 +43,13 @@ export interface GenericTreeCrudPageFeatures {
   editMode?: 'modal' | 'inline';
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
-  
-  /** 'locked' (پیش‌فرض): ردیف‌ها قفل تا ✏️. 'open': همه editable */
   cellEditMode?: 'open' | 'locked';
-   paginationMode?: 'client' | 'server' | 'infinite' | 'none';
-  serverFilterDefs?: ServerFilterDef[];
-  
+
+  paginationMode?: 'client' | 'server' | 'infinite' | 'none';
   tableMaxHeight?: number | string;
+
+  serverFilterDefs?: ServerFilterDef[];
+  serverFilterMode?: 'auto' | 'manual';
 }
 
 interface GenericTreeCrudPageProps<
@@ -69,10 +71,16 @@ export function GenericTreeCrudPage<
   TUpdateCmd,
   TSearchReq = unknown,
 >({ title, columns, storeConfig, sortChildren, pageFeatures }: GenericTreeCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
-  const paginationMode = pageFeatures?.paginationMode ?? 'client';
-
   const storeRef = useRef<TreeStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
   if (!storeRef.current) {
+    const paginationMode: 'client' | 'server' | 'infinite' | 'none' =
+      pageFeatures?.paginationMode ??
+      (storeConfig.initialPagination
+        ? storeConfig.initialPagination.mode === 'server'
+          ? 'server'
+          : 'client'
+        : 'none');
+
     let initialPagination = storeConfig.initialPagination;
     if (paginationMode === 'none') {
       initialPagination = null;
@@ -80,7 +88,7 @@ export function GenericTreeCrudPage<
       initialPagination = initialPagination
         ? { ...initialPagination, mode: 'client' }
         : { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' };
-    } else if (paginationMode === 'server' || paginationMode === 'infinite') {
+    } else {
       initialPagination = initialPagination
         ? { ...initialPagination, mode: 'server' }
         : { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'server' };
@@ -114,28 +122,27 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   pageFeatures,
 }: TreePageBodyProps<TDto>) {
   const {
-    enableAddAsRoot = true,
-    enableInlineAddChild = true,
-    enableEdit = true,
-    enableDelete = true,
-    enableDragDrop = true,
-    enableSearch = true,
-    enableColumnFilter = true,
-    enableStatusColumn = true,
-    enableExpandCollapseAll = true,
-    addMode = 'modal',
-    editMode = 'modal',
-    stickyAction,
-    stickyActionWidth,
-    cellEditMode = 'locked',
-    
-    paginationMode = 'client',
-    serverFilterDefs = [],
-    
+  enableAddAsRoot = true,
+  enableInlineAddChild = true,
+  enableEdit = true,
+  enableDelete = true,
+  enableDragDrop = true,
+  enableSearch = true,
+  enableColumnFilter = true,
+  enableStatusColumn = true,
+  enableExpandCollapseAll = true,
+  addMode = 'modal',
+  editMode = 'modal',
+  stickyAction,
+  stickyActionWidth,
+  cellEditMode = 'locked',
+  paginationMode = 'none',
   tableMaxHeight,
-  } = pageFeatures ?? {};
+  serverFilterDefs = [],
+  serverFilterMode = 'auto',
+} = pageFeatures ?? {};
 
-  const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore,fetchData,pagination } =
+  const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore,fetchData } =
     useCrudData<TDto, any, any>();
   const {
     newItemIds, modifiedIds, setField, resetChanges,
@@ -143,10 +150,11 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   } = useCrudEditing<TDto, any, any>();
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
   
-  const {
-    globalSearch, columnFilters, serverFilterValues,
-    setGlobalSearch, setColumnFilter, setServerFilter, clearFilters,
-  } = useCrudFilters<any, any>();
+const {
+  globalSearch, columnFilters, serverFilterValues,
+  setGlobalSearch, setColumnFilter, setServerFilter, setServerFilters, clearFilters,
+} = useCrudFilters<any, any>();
+const { pagination, setPagination } = useCrudPagination<any, any>();
 
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
@@ -163,6 +171,14 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
   } = useCrudTree<TDto, any, any>();
 
   const rows = useTreeRows<TDto>(sortChildren);
+  const displayedRows = useMemo(() => {
+  if (paginationMode === 'client' && pagination) {
+    const start = pagination.pageIndex * pagination.pageSize;
+    const end = start + pagination.pageSize;
+    return rows.slice(start, end);
+  }
+  return rows;
+}, [rows, pagination, paginationMode]);
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
 
   const handleRowClick = useCallback(
@@ -307,7 +323,7 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
 
-const filterSig = useMemo(() => JSON.stringify(serverFilterValues), [serverFilterValues]);
+  
 const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
 const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
 
@@ -319,7 +335,7 @@ useEffect(() => {
   }
   fetchData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [pageIndexForEffect, pageSizeForEffect, filterSig]);
+}, [pageIndexForEffect, pageSizeForEffect]);
 
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
@@ -360,9 +376,12 @@ useEffect(() => {
         <CrudServerFilterBar
           filters={serverFilterDefs}
           values={serverFilterValues}
+          mode={serverFilterMode}
           onChange={(key, value) => setServerFilter(key, value)}
+          onApply={(values) => setServerFilters(values)}
           onClear={() => clearFilters()}
           selectionLists={selectionLists}
+          isLoading={isLoading}
         />
       )}
       {enableDragDrop && (
@@ -375,9 +394,10 @@ useEffect(() => {
         />
       )}
 
+     
       <CrudTableShell<TDto>
         columns={tableColumns}
-        rows={rows.map((r) => r.node)}
+        rows={displayedRows.map((r) => r.node)}
         getRowKey={(item) => item.id}
         isLoading={isLoading}
         emptyMessage="رکوردی یافت نشد."
@@ -389,13 +409,12 @@ useEffect(() => {
         showActionsColumn={showActionsColumn}
         stickyAction={stickyAction}
         stickyActionWidth={stickyActionWidth}
-        
-         maxHeight={tableMaxHeight}
-  onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
-  hasMore={paginationMode === 'infinite' ? hasMore : undefined}
-  loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
+        maxHeight={tableMaxHeight}
+        onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
+        hasMore={paginationMode === 'infinite' ? hasMore : undefined}
+        loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
         renderRow={(item, stickyLayout) => {
-          const row = rows.find((r) => r.node.id === item.id);
+          const row = displayedRows.find((r) => r.node.id === item.id);
           if (!row) return <tr key={item.id} />;
           return (
             <TreeRow<TDto>
@@ -432,6 +451,13 @@ useEffect(() => {
           );
         }}
       />
+      {paginationMode !== 'none' && paginationMode !== 'infinite' && pagination && (
+        <CrudPagination
+          pagination={pagination}
+          onChange={setPagination}
+          totalFiltered={rows.length}
+        />
+      )}
       
       {formMode !== 'closed' && formPresentation === 'modal' && (
         <CrudFormModal<TDto>

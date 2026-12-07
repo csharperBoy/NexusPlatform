@@ -90,6 +90,7 @@ export function useCrudFilters<C, U, S = unknown>() {
       setColumnFilter: s.setColumnFilter,
       setServerFilter: s.setServerFilter,
       clearFilters: s.clearFilters,
+      setServerFilters: s.setServerFilters,      
     })),
   );
 }

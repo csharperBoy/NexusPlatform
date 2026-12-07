@@ -41,19 +41,18 @@ export interface GenericCrudPageFeatures {
   enableSearch?: boolean;
   enableColumnFilter?: boolean;
   enableStatusColumn?: boolean;
-  enablePagination?: boolean;
   addPresentation?: 'modal' | 'inline' | 'page';
   editPresentation?: 'modal' | 'inline';
   enableAddInline?: boolean;
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
   cellEditMode?: 'open' | 'locked';
-  /** حالت صفحه‌بندی */
+
   paginationMode?: 'client' | 'server' | 'infinite' | 'none';
-  /** فیلترهای سروری */
-  serverFilterDefs?: ServerFilterDef[];
-  /** ارتفاع ثابت جدول با اسکرول عمودی داخلی (فقط در infinite و اگر می‌خواهی) */
   tableMaxHeight?: number | string;
+
+  serverFilterDefs?: ServerFilterDef[];
+  serverFilterMode?: 'auto' | 'manual';
 }
 
 interface GenericCrudPageProps<
@@ -74,10 +73,17 @@ export function GenericCrudPage<
   TUpdateCmd,
   TSearchReq = unknown,
 >({ title, columns, storeConfig, pageFeatures }: GenericCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
-  const paginationMode = pageFeatures?.paginationMode ?? 'client';
-
   const storeRef = useRef<FlatStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
   if (!storeRef.current) {
+    // اگر paginationMode ندادی، از initialPagination استنتاج کن، وگرنه 'none'
+    const paginationMode: 'client' | 'server' | 'infinite' | 'none' =
+      pageFeatures?.paginationMode ??
+      (storeConfig.initialPagination
+        ? storeConfig.initialPagination.mode === 'server'
+          ? 'server'
+          : 'client'
+        : 'none');
+
     let initialPagination = storeConfig.initialPagination;
     if (paginationMode === 'none') {
       initialPagination = null;
@@ -85,7 +91,8 @@ export function GenericCrudPage<
       initialPagination = initialPagination
         ? { ...initialPagination, mode: 'client' }
         : { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' };
-    } else if (paginationMode === 'server' || paginationMode === 'infinite') {
+    } else {
+      // server | infinite
       initialPagination = initialPagination
         ? { ...initialPagination, mode: 'server' }
         : { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'server' };
@@ -116,24 +123,24 @@ function CrudPageBody<TDto extends BaseEntity>({
   columns,
   pageFeatures,
 }: CrudPageBodyProps<TDto>) {
-  const {
-    enableAdd = true,
-    enableEdit = true,
-    enableDelete = true,
-    enableSearch = true,
-    enableColumnFilter = true,
-    enableStatusColumn = true,
-    enablePagination = true,
-    addPresentation = 'modal',
-    editPresentation = 'inline',
-    enableAddInline = false,
-    stickyAction,
-    stickyActionWidth,
-    cellEditMode = 'locked',
-    paginationMode = 'client',
-    serverFilterDefs = [],
-     tableMaxHeight,
-  } = pageFeatures ?? {};
+const {
+  enableAdd = true,
+  enableEdit = true,
+  enableDelete = true,
+  enableSearch = true,
+  enableColumnFilter = true,
+  enableStatusColumn = true,
+  addPresentation = 'modal',
+  editPresentation = 'inline',
+  enableAddInline = false,
+  stickyAction,
+  stickyActionWidth,
+  cellEditMode = 'locked',
+  paginationMode = 'none',
+  tableMaxHeight,
+  serverFilterDefs = [],
+  serverFilterMode = 'auto',
+} = pageFeatures ?? {};
 
 const {
   items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,
@@ -144,10 +151,10 @@ const {
     editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
   } = useCrudEditing<TDto, any, any>();
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
-    const {
-    globalSearch, columnFilters, serverFilterValues,
-    setGlobalSearch, setColumnFilter, setServerFilter, clearFilters,
-  } = useCrudFilters<any, any>();
+const {
+  globalSearch, columnFilters, serverFilterValues,
+  setGlobalSearch, setColumnFilter, setServerFilter, setServerFilters, clearFilters,
+} = useCrudFilters<any, any>();
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
   const { deleteTarget, isDeleting, deleteError, openDeleteModal, closeDeleteModal, confirmDelete } = useCrudDelete<TDto, any, any>();
@@ -219,7 +226,7 @@ const {
   const displayError = dataError ?? saveError;
     const showModalAddButton = enableAdd && canCreate && addPresentation !== 'inline';
   const showInlineAddButton = enableAdd && canCreate && (addPresentation === 'inline' || enableAddInline);
- const filterSig = useMemo(() => JSON.stringify(serverFilterValues), [serverFilterValues]);
+  
 const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
 const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
 
@@ -231,7 +238,7 @@ useEffect(() => {
   }
   fetchData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [pageIndexForEffect, pageSizeForEffect, filterSig]);
+}, [pageIndexForEffect, pageSizeForEffect]);
 
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
@@ -257,9 +264,12 @@ useEffect(() => {
           <CrudServerFilterBar
             filters={serverFilterDefs}
             values={serverFilterValues}
+            mode={serverFilterMode}
             onChange={(key, value) => setServerFilter(key, value)}
+            onApply={(values) => setServerFilters(values)}
             onClear={() => clearFilters()}
             selectionLists={selectionLists}
+            isLoading={isLoading}
           />
         )}
       </div>
@@ -313,7 +323,7 @@ useEffect(() => {
       
    
 
-      {paginationMode !== 'none' && paginationMode !== 'infinite' && enablePagination && pagination && (
+      {paginationMode !== 'none' && paginationMode !== 'infinite' && pagination && (
         <CrudPagination
           pagination={pagination}
           onChange={setPagination}

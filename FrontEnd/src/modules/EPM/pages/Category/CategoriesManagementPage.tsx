@@ -61,7 +61,19 @@ const pageFeatures: GenericTreeCrudPageFeatures = {
   addMode: "inline",  
   editMode: "inline",
   paginationMode: "client",
-  
+  cellEditMode: "open",
+  serverFilterMode: "auto",
+  stickyAction: "left",
+  stickyActionWidth: 100,
+  // tableMaxHeight: 600,
+  serverFilterDefs: [
+    {
+      key: 'searchText',
+      label: 'جستجو در عنوان',
+      type: 'text',
+      placeholder: 'نام دسته‌بندی...',
+    },
+  ],
 };
 
 export const CategoriesManagementPage: React.FC = () => {

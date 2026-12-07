@@ -91,21 +91,21 @@ export enum IndicatorManuality
 
 export const IndicatorManualityLabels: Record<IndicatorManuality, string> = {
   [IndicatorManuality.Nothing]: "بدون ماهیت",
-  [IndicatorManuality.Foresight]: "آینده‌نگر",
+  [IndicatorManuality.Foresight]: "پیش‌بینی",
   [IndicatorManuality.Target]: "هدف",
   [IndicatorManuality.Performance]: "عملکرد",
-  [IndicatorManuality.FT]: "مالی-فنی",
-  [IndicatorManuality.FP]: "مالی-عملکردی",
-  [IndicatorManuality.TP]: "فنی-عملکردی",
-  [IndicatorManuality.FTP]: "مالی-فنی-عملکردی",
+  [IndicatorManuality.FT]: "پیش‌بینی-هدف",
+  [IndicatorManuality.FP]: "پیش‌بینی-عملکرد",
+  [IndicatorManuality.TP]: "هدف-عملکرد",
+  [IndicatorManuality.FTP]: "پیش‌بینی-هدف-عملکرد",
 };
 
 
 export enum IndicatorPeriod
 {
     Annual = 51,
-    Biannoal = 52,
-    Seassional = 53,
+    Biannual = 52,
+    Seasonal = 53,
     Monthly = 54,
     Weekly = 55,
     Day=56,
@@ -114,12 +114,12 @@ export enum IndicatorPeriod
 }
 export const IndicatorPeriodLabels: Record<IndicatorPeriod, string> = {
   [IndicatorPeriod.Annual]: "سالانه",
-  [IndicatorPeriod.Biannoal]: "دوسالانه",
-  [IndicatorPeriod.Seassional]: "فصلی",
+  [IndicatorPeriod.Biannual]: "نیم سالانه",
+  [IndicatorPeriod.Seasonal ]: "فصلی",
   [IndicatorPeriod.Monthly]: "ماهانه",
   [IndicatorPeriod.Weekly]: "هفتگی",
   [IndicatorPeriod.Day]: "روزانه",
-  [IndicatorPeriod.Shift]: "هر شیفت",
+  [IndicatorPeriod.Shift]: "شیفتی",
   [IndicatorPeriod.Hour]: "ساعتی",
 };
 

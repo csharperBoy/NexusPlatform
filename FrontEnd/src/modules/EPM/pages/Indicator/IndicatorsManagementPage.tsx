@@ -157,14 +157,17 @@ const pageFeatures: GenericCrudPageFeatures = {
   enableSearch: true,
   enableColumnFilter: true,
   enableStatusColumn: true,
-  enablePagination: true,  
   addPresentation: "page",
   editPresentation: "inline",
-    paginationMode: 'server',
-    // tableMaxHeight: 500,
+  paginationMode: 'server',
+  cellEditMode: 'open',
+  enableAddInline: true,
+  serverFilterMode: 'auto',
+  tableMaxHeight: 600,  
   stickyAction: 'left',  
-    stickyActionWidth: 100,
-    serverFilterDefs: [
+  stickyActionWidth: 100,
+  
+  serverFilterDefs: [
     {
       key: 'searchText',
       label: 'جستجو در عنوان',

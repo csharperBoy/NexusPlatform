@@ -42,9 +42,11 @@ export interface FiltersSlice {
   globalSearch: string;
   columnFilters: Record<string, string>;
   serverFilterValues: Record<string, unknown>;
+
   setGlobalSearch: (q: string) => void;
   setColumnFilter: (columnKey: string, value: string) => void;
   setServerFilter: (key: string, value: unknown) => void;
+  setServerFilters: (values: Record<string, unknown>) => void;   // ← NEW
   clearFilters: () => void;
 }
 
