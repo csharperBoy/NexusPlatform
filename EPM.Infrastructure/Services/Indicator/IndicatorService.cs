@@ -126,7 +126,7 @@ namespace EPM.Infrastructure.Services.Indicator
             #endregion
 
             #region cache search
-            var cacheKeyPayload = new { search,type,effectiveFrom, take, skip };
+            var cacheKeyPayload = new { search,type,effectiveFrom, take, skip ,sortBy,sortDirection};
             var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
             var cacheKey = $"{EpmCacheKeyHelper.epm_Indicator_GetList}:{serializedParams}";
 

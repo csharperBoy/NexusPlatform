@@ -40,6 +40,7 @@ import { CrudPagination } from '../ui/organisms/CrudPagination';
 import { FlatRow } from '../ui/rows/FlatRow';
 import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
 import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
+import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
 
 export interface GenericCrudPageFeatures<TDto extends BaseEntity = BaseEntity> {
   enableAdd?: boolean;
@@ -209,7 +210,6 @@ const {
 
 useUnsavedChangesGuard({
   hasChanges,
-  onSave: runSave,
   enabled: guardUnsavedChanges,
 });
 
@@ -401,6 +401,9 @@ const handleEdit = useCallback(
       onCancel={closeDeleteModal}
       onConfirm={confirmDelete}
     />
+    {guardUnsavedChanges && (
+      <CrudNavigationBlocker when={hasChanges} onSave={() => runSave()} />
+    )}
   </>
 );
 

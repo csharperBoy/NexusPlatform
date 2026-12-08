@@ -22,6 +22,9 @@ export { CrudPagination } from './organisms/CrudPagination';
 export { CrudInfiniteScrollTrigger } from './organisms/CrudInfiniteScrollTrigger';
 export { CrudPageShell } from './organisms/CrudPageShell';   // ← NEW
 export { CrudBulkDeleteModal } from './organisms/CrudBulkDeleteModal';
+
+export { CrudUnsavedChangesModal } from './organisms/CrudUnsavedChangesModal';
+export { CrudNavigationBlocker } from './organisms/CrudNavigationBlocker';
 // Rows
 export { FlatRow } from './rows/FlatRow';
 export { TreeRow } from './rows/TreeRow';

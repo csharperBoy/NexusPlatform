@@ -42,7 +42,7 @@ import { RootDropZone } from '../ui/molecules/RootDropZone';
 import { TreeRow } from '../ui/rows/TreeRow';
 import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
 import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
-
+import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
 export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = HierarchicalEntity> {
   enableAddAsRoot?: boolean;
   enableInlineAddChild?: boolean;
@@ -214,9 +214,9 @@ const {
 
 useUnsavedChangesGuard({
   hasChanges,
-  onSave: runSave,
   enabled: guardUnsavedChanges,
 });
+
   const rows = useTreeRows<TDto>(sortChildren);
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
   const canCreate = canCreateResource(permissionMode, resourcePermissions);
@@ -538,14 +538,14 @@ const handleEdit = useCallback(
         )
       )}
 
- <CrudBulkDeleteModal
-      open={bulkDeleteOpen}
-      count={selectedIds.size}
-      isDeleting={isBulkDeleting}
-      error={bulkDeleteError}
-      onCancel={closeBulkDeleteModal}
-      onConfirm={confirmBulkDelete}
-    />
+      <CrudBulkDeleteModal
+        open={bulkDeleteOpen}
+        count={selectedIds.size}
+        isDeleting={isBulkDeleting}
+        error={bulkDeleteError}
+        onCancel={closeBulkDeleteModal}
+        onConfirm={confirmBulkDelete}
+      />
       <CrudDeleteModal
         open={!!deleteTarget}
         title={deleteTarget?.title ?? ''}
@@ -555,6 +555,9 @@ const handleEdit = useCallback(
         onCancel={closeDeleteModal}
         onConfirm={confirmDelete}
       />
+       {guardUnsavedChanges && (
+      <CrudNavigationBlocker when={hasChanges} onSave={() => runSave()} />
+      )}
     </>
   );
 if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {

@@ -5,7 +5,7 @@ import type { CrudApi } from '../../api/types';
 interface Item { id: string; name: string }
 
 const mockApi: CrudApi<Item, { name: string }, Item> = {
-  getList: async () => [{ id: '1', name: 'A' }],
+  getList: async () => ({ items: [{ id: '1', name: 'A' }], totalCount: 1 }),
   create: async (c) => ({ id: 'new', offlineQueued: false }),
   batchCreate: async () => ({ succeeded: true, status: 'AllSucceeded', successMessages: [], errors: [], itemResults: {}, itemErrors: {}, offlineQueued: false }),
   update: async () => true,
