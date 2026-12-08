@@ -161,7 +161,7 @@ export function GenericTreeCrudPage<
                   {crud.newCount > 0 && crud.modifiedCount > 0 && "، "}
                   {crud.modifiedCount > 0 &&
                     `${crud.modifiedCount} تغییر`}
-                </span>
+                </span> 
               )}
             </p>
           </div>

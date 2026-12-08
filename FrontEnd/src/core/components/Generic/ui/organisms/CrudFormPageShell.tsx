@@ -1,4 +1,10 @@
-import React from 'react';
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · form-page, custom-form-renderers
+ * LAYER    · ui/organisms
+ * ────────────────────────────────────────────────────────────
+ */
+import React, { type ReactNode } from 'react';
 import type { BaseEntity, SelectionListDto } from '../../api/entities';
 import type { ColumnDef } from '../../domain/columns/types';
 import type { FormMode } from '../../slices/types';
@@ -10,28 +16,28 @@ interface CrudFormPageShellProps<TDto extends BaseEntity> {
   columns: ColumnDef<TDto>[];
   selectionLists: Record<string, SelectionListDto[]>;
   initialValues?: Record<string, unknown>;
+  fieldPermissions?: Record<string, boolean>;
   isSaving: boolean;
   error: string | null;
   onSubmit: (data: Record<string, unknown>) => void;
   onCancel: () => void;
+
+  /** اگر داده شود، جایگزین فرم استاندارد می‌شود (بدنه فقط، chrome از ما) */
+  formBody?: ReactNode;
 }
 
-/**
- * پوسته‌ی صفحه‌ی فرم برای وقتی که presentation='page' است.
- * معمولاً داخل یک route جداگانه رندر می‌شود.
- * برای MVP در قالب یک کارت بزرگ در وسط صفحه نمایش داده می‌شود؛
- * بعداً می‌توان آن را به layout واقعی وصل کرد.
- */
 export function CrudFormPageShell<TDto extends BaseEntity>({
   mode,
   title,
   columns,
   selectionLists,
   initialValues,
+  fieldPermissions,
   isSaving,
   error,
   onSubmit,
   onCancel,
+  formBody,
 }: CrudFormPageShellProps<TDto>) {
   const heading =
     title ??
@@ -47,16 +53,19 @@ export function CrudFormPageShell<TDto extends BaseEntity>({
         <h2 className="mb-6 text-xl font-bold text-gray-900 dark:text-white">
           {heading}
         </h2>
-        <GenericCrudForm
-          mode={mode}
-          columns={columns}
-          selectionLists={selectionLists}
-          initialValues={initialValues}
-          isSaving={isSaving}
-          error={error}
-          onSubmit={onSubmit}
-          onCancel={onCancel}
-        />
+        {formBody ?? (
+          <GenericCrudForm
+            mode={mode}
+            columns={columns}
+            selectionLists={selectionLists}
+            initialValues={initialValues}
+            fieldPermissions={fieldPermissions}
+            isSaving={isSaving}
+            error={error}
+            onSubmit={onSubmit}
+            onCancel={onCancel}
+          />
+        )}
       </div>
     </div>
   );

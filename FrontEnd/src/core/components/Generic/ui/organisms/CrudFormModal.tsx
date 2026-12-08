@@ -1,4 +1,10 @@
-import React from 'react';
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · form-modal, custom-form-renderers
+ * LAYER    · ui/organisms
+ * ────────────────────────────────────────────────────────────
+ */
+import React, { type ReactNode } from 'react';
 import type { BaseEntity, SelectionListDto } from '../../api/entities';
 import type { ColumnDef } from '../../domain/columns/types';
 import type { FormMode } from '../../slices/types';
@@ -15,6 +21,9 @@ interface CrudFormModalProps<TDto extends BaseEntity> {
   error: string | null;
   onSubmit: (data: Record<string, unknown>) => void;
   onClose: () => void;
+
+  /** اگر داده شود، جایگزین فرم استاندارد می‌شود (بدنه فقط، chrome از ما) */
+  formBody?: ReactNode;
 }
 
 export function CrudFormModal<TDto extends BaseEntity>({
@@ -28,6 +37,7 @@ export function CrudFormModal<TDto extends BaseEntity>({
   error,
   onSubmit,
   onClose,
+  formBody,
 }: CrudFormModalProps<TDto>) {
   if (!open) return null;
 
@@ -46,17 +56,19 @@ export function CrudFormModal<TDto extends BaseEntity>({
           {title}
         </h3>
         <div className="px-6 pb-6 overflow-y-auto min-h-0">
-        <GenericCrudForm
-          mode={mode}
-          columns={columns}
-          selectionLists={selectionLists}
-          initialValues={initialValues}
-          fieldPermissions={fieldPermissions}
-          isSaving={isSaving}
-          error={error}
-          onSubmit={onSubmit}
-          onCancel={onClose}
-        />
+          {formBody ?? (
+            <GenericCrudForm
+              mode={mode}
+              columns={columns}
+              selectionLists={selectionLists}
+              initialValues={initialValues}
+              fieldPermissions={fieldPermissions}
+              isSaving={isSaving}
+              error={error}
+              onSubmit={onSubmit}
+              onCancel={onClose}
+            />
+          )}
         </div>
       </div>
     </div>

@@ -32,9 +32,13 @@ export {
   type GenericTreeCrudPageFeatures,
 } from './templates/GenericTreeCrudPage';
 
-
+// Types
 export type {
   ServerFilterDef,
   ServerFilterType,
   ServerFilterValues,
 } from './types/serverFilters';
+export type {
+  FormRenderContext,
+  FormRenderer,
+} from './types/formRender';   // ← NEW

@@ -48,7 +48,7 @@ const columns: ColumnDef<CategoryDto>[] = [
   },
 ];
 
-const pageFeatures: GenericTreeCrudPageFeatures = {
+const pageFeatures:GenericTreeCrudPageFeatures<CategoryDto> = {
   enableAddAsRoot: true,
   enableInlineAddChild: true,
   enableEdit: true,

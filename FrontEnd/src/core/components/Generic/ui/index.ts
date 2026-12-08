@@ -20,6 +20,7 @@ export { CrudTableShell } from './organisms/CrudTableShell';
 export { CrudDeleteModal } from './organisms/CrudDeleteModal';
 export { CrudPagination } from './organisms/CrudPagination';
 export { CrudInfiniteScrollTrigger } from './organisms/CrudInfiniteScrollTrigger';
+export { CrudPageShell } from './organisms/CrudPageShell';   // ← NEW
 
 // Rows
 export { FlatRow } from './rows/FlatRow';

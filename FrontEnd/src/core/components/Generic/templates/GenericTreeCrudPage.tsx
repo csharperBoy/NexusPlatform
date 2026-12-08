@@ -1,7 +1,22 @@
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · generic-crud-page, tree-drag-drop, tree-expand-collapse,
+ *            pagination-modes, server-side-filters, row-lock, permissions,
+ *            form-modal, custom-form-renderers
+ * LAYER    · templates
+ * ────────────────────────────────────────────────────────────
+ */
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { CrudProvider, createTreeStore, type TreeStoreConfig, type TreeStoreInstance } from '../store';
+import {
+  CrudProvider,
+  createTreeStore,
+  type TreeStoreConfig,
+  type TreeStoreInstance,
+} from '../store';
 import type { HierarchicalEntity } from '../api';
 import { type ColumnDef, buildFieldPermissions, canCreateResource } from '../domain';
+import type { ServerFilterDef } from '../types/serverFilters';
+import type { FormRenderContext, FormRenderer } from '../types/formRender';
 import {
   useCrudData,
   useCrudEditing,
@@ -12,24 +27,21 @@ import {
   useCrudSelection,
   useCrudSelectionLists,
   useCrudChanges,
-  useCrudTree,
-  useCrudPermissions,
-  useTreeRows,
   useCrudPagination,
+  useCrudPermissions,
+  useCrudTree,
+  useTreeRows,
 } from '../hooks';
-import { CrudHeaderBar } from '../ui/molecules/CrudHeaderBar';
-import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
-import { CrudBanners } from '../ui/molecules/CrudBanners';
-import { RootDropZone } from '../ui/molecules/RootDropZone';
+import { CrudPageShell } from '../ui/organisms/CrudPageShell';
 import { CrudTableShell } from '../ui/organisms/CrudTableShell';
 import { CrudDeleteModal } from '../ui/organisms/CrudDeleteModal';
 import { CrudFormModal } from '../ui/organisms/CrudFormModal';
+import { CrudFormPageShell } from '../ui/organisms/CrudFormPageShell';
+import { CrudPagination } from '../ui/organisms/CrudPagination';
+import { RootDropZone } from '../ui/molecules/RootDropZone';
 import { TreeRow } from '../ui/rows/TreeRow';
-import type { ServerFilterDef } from '../types/serverFilters';
-import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
-import { CrudPagination } from '../ui';
 
-export interface GenericTreeCrudPageFeatures {
+export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = HierarchicalEntity> {
   enableAddAsRoot?: boolean;
   enableInlineAddChild?: boolean;
   enableEdit?: boolean;
@@ -50,6 +62,10 @@ export interface GenericTreeCrudPageFeatures {
 
   serverFilterDefs?: ServerFilterDef[];
   serverFilterMode?: 'auto' | 'manual';
+
+  renderForm?: FormRenderer<TDto>;
+  renderFormModal?: FormRenderer<TDto>;
+  renderFormPage?: FormRenderer<TDto>;
 }
 
 interface GenericTreeCrudPageProps<
@@ -62,7 +78,7 @@ interface GenericTreeCrudPageProps<
   columns: ColumnDef<TDto>[];
   storeConfig: Omit<TreeStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>, 'columns'>;
   sortChildren?: (a: TDto, b: TDto) => number;
-  pageFeatures?: GenericTreeCrudPageFeatures;
+  pageFeatures?: GenericTreeCrudPageFeatures<TDto>;
 }
 
 export function GenericTreeCrudPage<
@@ -82,9 +98,8 @@ export function GenericTreeCrudPage<
         : 'none');
 
     let initialPagination = storeConfig.initialPagination;
-    if (paginationMode === 'none') {
-      initialPagination = null;
-    } else if (paginationMode === 'client') {
+    if (paginationMode === 'none') initialPagination = null;
+    else if (paginationMode === 'client') {
       initialPagination = initialPagination
         ? { ...initialPagination, mode: 'client' }
         : { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' };
@@ -112,7 +127,7 @@ interface TreePageBodyProps<TDto extends HierarchicalEntity> {
   title: string;
   columns: ColumnDef<TDto>[];
   sortChildren?: (a: TDto, b: TDto) => number;
-  pageFeatures?: GenericTreeCrudPageFeatures;
+  pageFeatures?: GenericTreeCrudPageFeatures<TDto>;
 }
 
 function TreePageBody<TDto extends HierarchicalEntity>({
@@ -122,47 +137,56 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   pageFeatures,
 }: TreePageBodyProps<TDto>) {
   const {
-  enableAddAsRoot = true,
-  enableInlineAddChild = true,
-  enableEdit = true,
-  enableDelete = true,
-  enableDragDrop = true,
-  enableSearch = true,
-  enableColumnFilter = true,
-  enableStatusColumn = true,
-  enableExpandCollapseAll = true,
-  addMode = 'modal',
-  editMode = 'modal',
-  stickyAction,
-  stickyActionWidth,
-  cellEditMode = 'locked',
-  paginationMode = 'none',
-  tableMaxHeight,
-  serverFilterDefs = [],
-  serverFilterMode = 'auto',
-} = pageFeatures ?? {};
+    enableAddAsRoot = true,
+    enableInlineAddChild = true,
+    enableEdit = true,
+    enableDelete = true,
+    enableDragDrop = true,
+    enableSearch = true,
+    enableColumnFilter = true,
+    enableStatusColumn = true,
+    enableExpandCollapseAll = true,
+    addMode = 'modal',
+    editMode = 'modal',
+    stickyAction,
+    stickyActionWidth,
+    cellEditMode = 'locked',
+    paginationMode = 'none',
+    tableMaxHeight,
+    serverFilterDefs = [],
+    serverFilterMode = 'auto',
+    renderForm,
+    renderFormModal,
+    renderFormPage,
+  } = pageFeatures ?? {};
 
-  const { items, isLoading, error: dataError, permissionMode, hasMore, loadMore,fetchData } =
-    useCrudData<TDto, any, any>();
+  const {
+    items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,
+  } = useCrudData<TDto, any, any>();
   const {
     newItemIds, modifiedIds, setField, resetChanges,
     editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
   } = useCrudEditing<TDto, any, any>();
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
-  
-const {
-  globalSearch, columnFilters, serverFilterValues,
-  setGlobalSearch, setColumnFilter, setServerFilter, setServerFilters, clearFilters,
-} = useCrudFilters<any, any>();
-const { pagination, setPagination } = useCrudPagination<any, any>();
-
+  const {
+    globalSearch, columnFilters, serverFilterValues,
+    setGlobalSearch, setColumnFilter, setServerFilter, setServerFilters, clearFilters,
+  } = useCrudFilters<any, any>();
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { saving, saveError, successMessage, runSave } = useCrudSave<any, any>();
-  const { deleteTarget, isDeleting, deleteError, openDeleteModal, closeDeleteModal, confirmDelete } = useCrudDelete<TDto, any, any>();
-  const { formMode, formTarget, formParentId, formPresentation, isFormSaving, formError, openAddForm, openEditForm, closeForm, submitForm } = useCrudForm<TDto, any, any>();
+  const {
+    deleteTarget, isDeleting, deleteError,
+    openDeleteModal, closeDeleteModal, confirmDelete,
+  } = useCrudDelete<TDto, any, any>();
+  const {
+    formMode, formTarget, formParentId, formPresentation,
+    isFormSaving, formError,
+    openAddForm, openEditForm, closeForm, submitForm,
+  } = useCrudForm<TDto, any, any>();
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
+  const { pagination, setPagination } = useCrudPagination<any, any>();
   const { resourcePermissions } = useCrudPermissions<any, any>();
-const canCreate = canCreateResource(permissionMode, resourcePermissions);
+
   const {
     draggedIds, dragOverId, isOverRootZone, maxDepth,
     toggleExpand, expandAll, collapseAll,
@@ -171,16 +195,31 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
   } = useCrudTree<TDto, any, any>();
 
   const rows = useTreeRows<TDto>(sortChildren);
-  const displayedRows = useMemo(() => {
-  if (paginationMode === 'client' && pagination) {
-    const start = pagination.pageIndex * pagination.pageSize;
-    const end = start + pagination.pageSize;
-    return rows.slice(start, end);
-  }
-  return rows;
-}, [rows, pagination, paginationMode]);
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
+  const canCreate = canCreateResource(permissionMode, resourcePermissions);
 
+  // ─── client pagination: slice کردن flatten rows ───
+  const displayedRows = useMemo(() => {
+    if (paginationMode === 'client' && pagination) {
+      const start = pagination.pageIndex * pagination.pageSize;
+      const end = start + pagination.pageSize;
+      return rows.slice(start, end);
+    }
+    return rows;
+  }, [rows, pagination, paginationMode]);
+
+  // ─── effect: refetch on page/filter change (server mode) ───
+  const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
+  const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
+
+  const isFirstFetchRef = useRef(true);
+  useEffect(() => {
+    if (isFirstFetchRef.current) { isFirstFetchRef.current = false; return; }
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageIndexForEffect, pageSizeForEffect]);
+
+  // ─── handlers ───
   const handleRowClick = useCallback(
     (e: React.MouseEvent, id: string) => {
       const tag = (e.target as HTMLElement).tagName;
@@ -264,12 +303,9 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
     setDragOverId(null);
   }, [draggedIds, moveNodes, maxDepth, setDraggedIds, setDragOverId, setIsOverRootZone]);
 
-   const handleAddChild = useCallback(
+  const handleAddChild = useCallback(
     (parentId: string | null) => {
-      if (!canCreate) {
-        alert('دسترسی افزودن ندارید.');
-        return;
-      }
+      if (!canCreate) { alert('دسترسی افزودن ندارید.'); return; }
       const isTempParent = parentId != null && newItemIds.has(parentId);
       if (addMode === 'inline' || isTempParent) {
         const tempId = addChild(parentId);
@@ -306,6 +342,7 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
     [submitForm, formParentId, setExpanded],
   );
 
+  // ─── form context ───
   const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
     if (formMode === 'edit' && formTarget) return formTarget as unknown as Record<string, unknown>;
     if (formMode === 'add' && formParentId != null) return { parentId: formParentId };
@@ -320,158 +357,166 @@ const canCreate = canCreateResource(permissionMode, resourcePermissions);
     [formMode, formTarget, columns, permissionMode, resourcePermissions],
   );
 
+  const formCtx = useMemo<FormRenderContext<TDto> | null>(() => {
+    if (formMode === 'closed') return null;
+    return {
+      mode: formMode,
+      formTarget,
+      formParentId,
+      initialValues: formInitialValues,
+      fieldPermissions,
+      columns,
+      selectionLists,
+      isSaving: isFormSaving,
+      error: formError,
+      onSubmit: handleSubmit,
+      onCancel: closeForm,
+    };
+  }, [
+    formMode, formTarget, formParentId, formInitialValues,
+    fieldPermissions, columns, selectionLists, isFormSaving, formError, handleSubmit, closeForm,
+  ]);
+
+  const customFormBody = useMemo(
+    () => (renderForm && formCtx ? renderForm(formCtx) : undefined),
+    [renderForm, formCtx],
+  );
+
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
 
-  
-const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
-const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
+  const expandCollapseExtras = enableExpandCollapseAll ? (
+    <div className="flex items-center gap-2 text-xs text-gray-500">
+      <button
+        type="button"
+        onClick={expandAll}
+        className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
+      >
+        گسترش همه
+      </button>
+      <button
+        type="button"
+        onClick={collapseAll}
+        className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
+      >
+        جمع‌کردن همه
+      </button>
+    </div>
+  ) : undefined;
 
-const isFirstFetchRef = useRef(true);
-useEffect(() => {
-  if (isFirstFetchRef.current) {
-    isFirstFetchRef.current = false;
-    return;
-  }
-  fetchData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [pageIndexForEffect, pageSizeForEffect]);
+  const beforeTable = enableDragDrop ? (
+    <RootDropZone
+      visible={draggedIds.length > 0}
+      active={isOverRootZone}
+      onDragOver={handleRootDragOver}
+      onDragLeave={handleRootDragLeave}
+      onDrop={handleRootDrop}
+    />
+  ) : undefined;
 
-  return (
-    <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
-      <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">
-        <CrudHeaderBar
-          title={title}
-          totalCount={items.length}
-          selectedCount={selectedIds.size}
-          newCount={newCount}
-          modifiedCount={modifiedCount}
-          hasChanges={hasChanges}
-          saving={saving}
-          onSave={() => runSave()}
-          onReset={resetChanges}
-          onAdd={enableAddAsRoot && canCreate ? () => handleAddChild(null) : undefined}
-          addLabel="افزودن ریشه"
-        />
-        <CrudBanners error={displayError} success={successMessage} />
-        {(enableSearch || enableExpandCollapseAll) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 dark:border-gray-700">            
-            {enableSearch && (
-              <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
-            )}
-            {enableExpandCollapseAll && (
-              <div className="flex items-center gap-2 text-xs text-gray-500">
-                <button type="button" onClick={expandAll} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300">
-                  گسترش همه
-                </button>
-                <button type="button" onClick={collapseAll} className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300">
-                  جمع‌کردن همه
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-      {serverFilterDefs.length > 0 && (
-        <CrudServerFilterBar
-          filters={serverFilterDefs}
-          values={serverFilterValues}
-          mode={serverFilterMode}
-          onChange={(key, value) => setServerFilter(key, value)}
-          onApply={(values) => setServerFilters(values)}
-          onClear={() => clearFilters()}
-          selectionLists={selectionLists}
-          isLoading={isLoading}
-        />
-      )}
-      {enableDragDrop && (
-        <RootDropZone
-          visible={draggedIds.length > 0}
-          active={isOverRootZone}
-          onDragOver={handleRootDragOver}
-          onDragLeave={handleRootDragLeave}
-          onDrop={handleRootDrop}
-        />
+  const table = (
+    <CrudTableShell<TDto>
+      columns={tableColumns}
+      rows={displayedRows.map((r) => r.node)}
+      getRowKey={(item) => item.id}
+      isLoading={isLoading}
+      emptyMessage="رکوردی یافت نشد."
+      showColumnFilters={enableColumnFilter}
+      columnFilters={columnFilters}
+      onColumnFilterChange={setColumnFilter}
+      showDragColumn={enableDragDrop}
+      showStatusColumn={enableStatusColumn}
+      showActionsColumn={showActionsColumn}
+      stickyAction={stickyAction}
+      stickyActionWidth={stickyActionWidth}
+      maxHeight={tableMaxHeight}
+      onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
+      hasMore={paginationMode === 'infinite' ? hasMore : undefined}
+      loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
+      renderRow={(item, stickyLayout) => {
+        const row = displayedRows.find((r) => r.node.id === item.id);
+        if (!row) return <tr key={item.id} />;
+        return (
+          <TreeRow<TDto>
+            row={row}
+            columns={tableColumns}
+            selectionLists={selectionLists}
+            showStatusColumn={enableStatusColumn}
+            showActionsColumn={showActionsColumn}
+            enableEdit={enableEdit}
+            enableDelete={enableDelete}
+            enableDragDrop={enableDragDrop}
+            enableInlineAddChild={enableInlineAddChild && canCreate}
+            isEditingRow={editingRowId === item.id}
+            cellEditMode={cellEditMode}
+            permissionMode={permissionMode}
+            resourcePermissions={resourcePermissions}
+            stickyLayout={stickyLayout}
+            actionWidth={stickyActionWidth ?? 100}
+            onFieldChange={setField}
+            onRowClick={handleRowClick}
+            onEdit={handleEdit}
+            onCommitRowEdit={commitRowEdit}
+            onCancelRowEdit={cancelRowEdit}
+            onDelete={handleDelete}
+            onToggleExpand={toggleExpand}
+            onAddChild={handleAddChild}
+            onDiscardNew={discardNew}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onDragEnd={handleDragEnd}
+          />
+        );
+      }}
+    />
+  );
+
+  const footer =
+    paginationMode !== 'none' && paginationMode !== 'infinite' && pagination ? (
+      <CrudPagination pagination={pagination} onChange={setPagination} totalFiltered={rows.length} />
+    ) : null;
+
+  const modals = (
+    <>
+      {formMode !== 'closed' && formPresentation === 'modal' && formCtx && (
+        renderFormModal ? (
+          renderFormModal(formCtx)
+        ) : (
+          <CrudFormModal<TDto>
+            open
+            mode={formMode}
+            columns={columns}
+            selectionLists={selectionLists}
+            initialValues={formInitialValues}
+            fieldPermissions={fieldPermissions}
+            isSaving={isFormSaving}
+            error={formError}
+            onSubmit={handleSubmit}
+            onClose={closeForm}
+            formBody={customFormBody}
+          />
+        )
       )}
 
-     
-      <CrudTableShell<TDto>
-        columns={tableColumns}
-        rows={displayedRows.map((r) => r.node)}
-        getRowKey={(item) => item.id}
-        isLoading={isLoading}
-        emptyMessage="رکوردی یافت نشد."
-        showColumnFilters={enableColumnFilter}
-        columnFilters={columnFilters}
-        onColumnFilterChange={setColumnFilter}
-        showDragColumn={enableDragDrop}
-        showStatusColumn={enableStatusColumn}
-        showActionsColumn={showActionsColumn}
-        stickyAction={stickyAction}
-        stickyActionWidth={stickyActionWidth}
-        maxHeight={tableMaxHeight}
-        onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
-        hasMore={paginationMode === 'infinite' ? hasMore : undefined}
-        loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
-        renderRow={(item, stickyLayout) => {
-          const row = displayedRows.find((r) => r.node.id === item.id);
-          if (!row) return <tr key={item.id} />;
-          return (
-            <TreeRow<TDto>
-              row={row}
-              columns={tableColumns}
-              selectionLists={selectionLists}
-              showStatusColumn={enableStatusColumn}
-              showActionsColumn={showActionsColumn}
-              enableEdit={enableEdit}
-              enableDelete={enableDelete}
-              enableDragDrop={enableDragDrop}
-              enableInlineAddChild={enableInlineAddChild && canCreate}
-              isEditingRow={editingRowId === item.id}
-              cellEditMode={cellEditMode}
-              permissionMode={permissionMode}
-              resourcePermissions={resourcePermissions}
-              stickyLayout={stickyLayout}
-              actionWidth={stickyActionWidth ?? 100}
-              onFieldChange={setField}
-              onRowClick={handleRowClick}
-              onEdit={handleEdit}
-              onCommitRowEdit={commitRowEdit}
-              onCancelRowEdit={cancelRowEdit}
-              onDelete={handleDelete}
-              onToggleExpand={toggleExpand}
-              onAddChild={handleAddChild}
-              onDiscardNew={discardNew}
-              onDragStart={handleDragStart}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onDragEnd={handleDragEnd}
-            />
-          );
-        }}
-      />
-      {paginationMode !== 'none' && paginationMode !== 'infinite' && pagination && (
-        <CrudPagination
-          pagination={pagination}
-          onChange={setPagination}
-          totalFiltered={rows.length}
-        />
-      )}
-      
-      {formMode !== 'closed' && formPresentation === 'modal' && (
-        <CrudFormModal<TDto>
-          open
-          mode={formMode}
-          columns={columns}
-          selectionLists={selectionLists}
-          initialValues={formInitialValues}
-          fieldPermissions={fieldPermissions}
-          isSaving={isFormSaving}
-          error={formError}
-          onSubmit={handleSubmit}          
-          onClose={closeForm}
-        />
+      {formMode !== 'closed' && formPresentation === 'page' && formCtx && (
+        renderFormPage ? (
+          renderFormPage(formCtx)
+        ) : (
+          <CrudFormPageShell<TDto>
+            mode={formMode}
+            columns={columns}
+            selectionLists={selectionLists}
+            initialValues={formInitialValues}
+            fieldPermissions={fieldPermissions}
+            isSaving={isFormSaving}
+            error={formError}
+            onSubmit={handleSubmit}
+            onCancel={closeForm}
+            formBody={customFormBody}
+          />
+        )
       )}
 
       <CrudDeleteModal
@@ -483,6 +528,40 @@ useEffect(() => {
         onCancel={closeDeleteModal}
         onConfirm={confirmDelete}
       />
-    </div>
+    </>
+  );
+
+  return (
+    <CrudPageShell
+      title={title}
+      totalCount={items.length}
+      selectedCount={selectedIds.size}
+      newCount={newCount}
+      modifiedCount={modifiedCount}
+      hasChanges={hasChanges}
+      saving={saving}
+      onSave={() => runSave()}
+      onReset={resetChanges}
+      onAdd={enableAddAsRoot && canCreate ? () => handleAddChild(null) : undefined}
+      addLabel="افزودن ریشه"
+      error={displayError}
+      successMessage={successMessage}
+      enableSearch={enableSearch}
+      globalSearch={globalSearch}
+      onGlobalSearchChange={setGlobalSearch}
+      serverFilterDefs={serverFilterDefs}
+      serverFilterMode={serverFilterMode}
+      serverFilterValues={serverFilterValues}
+      onServerFilterChange={setServerFilter}
+      onServerFilterApply={setServerFilters}
+      onServerFilterClear={clearFilters}
+      selectionLists={selectionLists}
+      isLoading={isLoading}
+      searchBarExtras={expandCollapseExtras}
+      beforeTable={beforeTable}
+      table={table}
+      footer={footer}
+      modals={modals}
+    />
   );
 }
