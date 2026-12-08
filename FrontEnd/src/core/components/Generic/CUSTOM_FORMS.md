@@ -90,6 +90,37 @@ fieldPermissions از backend می‌آید — می‌توانی فیلدها �
 
 دکمه‌ها، backdrop، isSaving به‌صورت خودکار مدیریت می‌شوند
 
+## سطح ۱.۵ — Presentation: 'page' (فرم تمام‌صفحه)
+
+در هر سطحی از customize، می‌توانی تصمیم بگیری فرم به‌جای مودال، **کل صفحه را جایگزین کند**:
+
+```tsx
+pageFeatures: {
+  addPresentation: 'page',   // ← فرم افزودن به‌جای مودال، تمام صفحه می‌شود
+  editPresentation: 'page',  // ← فرم ویرایش هم
+}
+
+رفتار:
+
+کلیک روی «افزودن» یا ✏️ → کل view لیست (جدول + سرچ + فیلترها) ناپدید می‌شود
+
+یک صفحه‌ی تمام‌عرض با back button، عنوان، و فرم نمایش داده می‌شود
+
+Save → ذخیره → برگشت خودکار به لیست
+
+Cancel / back → برگشت بدون ذخیره
+
+نکته: این «page mode» درون صفحه است — URL عوض نمی‌شود، history مرورگر کار نمی‌کند. اگر deep-linking یا back button مرورگر می‌خواهی، به سطح ۳ برو.
+
+ترکیب با فرم سفارشی:
+
+
+pageFeatures: {
+  addPresentation: 'page',
+  renderFormPage: (ctx) => <MyCustomFullPageForm {...ctx} />,
+}
+
+
 سطح ۲ — renderFormModal / renderFormPage (کل chrome)
 اگر chrome استاندارد کافی نیست (wizard چند مرحله‌ای، full-screen editor، انیمیشن سفارشی)، این سطح را استفاده کن. تو هم مودال/صفحه می‌سازی، ولی state و logic همان است.
 

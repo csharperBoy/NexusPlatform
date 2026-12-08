@@ -51,8 +51,8 @@ export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = H
   enableColumnFilter?: boolean;
   enableStatusColumn?: boolean;
   enableExpandCollapseAll?: boolean;
-  addMode?: 'modal' | 'inline';
-  editMode?: 'modal' | 'inline';
+  addMode?: 'modal' | 'inline' | 'page';
+  editMode?: 'modal' | 'inline' | 'page';
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
   cellEditMode?: 'open' | 'locked';
@@ -303,27 +303,38 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     setDragOverId(null);
   }, [draggedIds, moveNodes, maxDepth, setDraggedIds, setDragOverId, setIsOverRootZone]);
 
-  const handleAddChild = useCallback(
-    (parentId: string | null) => {
-      if (!canCreate) { alert('دسترسی افزودن ندارید.'); return; }
-      const isTempParent = parentId != null && newItemIds.has(parentId);
-      if (addMode === 'inline' || isTempParent) {
-        const tempId = addChild(parentId);
-        if (tempId === null) alert(`حداکثر ${maxDepth ?? '—'} سطح مجاز است!`);
-      } else {
-        openAddForm({ parentId, presentation: 'modal' });
-      }
-    },
-    [canCreate, addMode, addChild, openAddForm, maxDepth, newItemIds],
-  );
+const handleAddChild = useCallback(
+  (parentId: string | null) => {
+    if (!canCreate) {
+      alert('دسترسی افزودن ندارید.');
+      return;
+    }
+    const isTempParent = parentId != null && newItemIds.has(parentId);
 
-  const handleEdit = useCallback(
-    (item: TDto) => {
-      if (editMode === 'inline') openRowEdit(item.id);
-      else openEditForm(item, { presentation: 'modal' });
-    },
-    [editMode, openRowEdit, openEditForm],
-  );
+    if (addMode === 'inline' || isTempParent) {
+      const tempId = addChild(parentId);
+      if (tempId === null) alert(`حداکثر ${maxDepth ?? '—'} سطح مجاز است!`);
+    } else if (addMode === 'page') {
+      openAddForm({ parentId, presentation: 'page' });
+    } else {
+      openAddForm({ parentId, presentation: 'modal' });
+    }
+  },
+  [canCreate, addMode, addChild, openAddForm, maxDepth, newItemIds],
+);
+
+const handleEdit = useCallback(
+  (item: TDto) => {
+    if (editMode === 'inline') {
+      openRowEdit(item.id);
+    } else if (editMode === 'page') {
+      openEditForm(item, { presentation: 'page' });
+    } else {
+      openEditForm(item, { presentation: 'modal' });
+    }
+  },
+  [editMode, openRowEdit, openEditForm],
+);
 
   const handleDelete = useCallback(
     (item: TDto) => {
@@ -500,24 +511,6 @@ function TreePageBody<TDto extends HierarchicalEntity>({
         )
       )}
 
-      {formMode !== 'closed' && formPresentation === 'page' && formCtx && (
-        renderFormPage ? (
-          renderFormPage(formCtx)
-        ) : (
-          <CrudFormPageShell<TDto>
-            mode={formMode}
-            columns={columns}
-            selectionLists={selectionLists}
-            initialValues={formInitialValues}
-            fieldPermissions={fieldPermissions}
-            isSaving={isFormSaving}
-            error={formError}
-            onSubmit={handleSubmit}
-            onCancel={closeForm}
-            formBody={customFormBody}
-          />
-        )
-      )}
 
       <CrudDeleteModal
         open={!!deleteTarget}
@@ -530,7 +523,31 @@ function TreePageBody<TDto extends HierarchicalEntity>({
       />
     </>
   );
-
+if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
+  if (renderFormPage) {
+    return (
+      <div className="dir-rtl text-right p-6 min-h-screen bg-gray-50/50 dark:bg-gray-900">
+        {renderFormPage(formCtx)}
+      </div>
+    );
+  }
+  return (
+    <div className="dir-rtl text-right p-6 min-h-screen bg-gray-50/50 dark:bg-gray-900">
+      <CrudFormPageShell<TDto>
+        mode={formMode}
+        columns={columns}
+        selectionLists={selectionLists}
+        initialValues={formInitialValues}
+        fieldPermissions={fieldPermissions}
+        isSaving={isFormSaving}
+        error={formError}
+        onSubmit={handleSubmit}
+        onCancel={closeForm}
+        formBody={customFormBody}
+      />
+    </div>
+  );
+}
   return (
     <CrudPageShell
       title={title}

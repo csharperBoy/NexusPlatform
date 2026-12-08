@@ -136,15 +136,15 @@ namespace EPM.Infrastructure.Services.Category
             var (entities, total) = await _uow.CategorySpecs.FindBySpecAsync(new CategorySearchSpec(search, take, skip));
 
             var items = entities
-                .Select(category => new CategoryDto
+                .Select(entity => new CategoryDto
                 {
-                    Id = category.Id,
-                    Type = category.Type,
-                    ParentId = category.ParentId,
-                    Code = category.Code,
-                    Title = category.Title,
-                    OrderNum = category.OrderNum,
-                    Description = category.Description,
+                    Id = entity.Id,
+                    Type = entity.Type,
+                    ParentId = entity.ParentId,
+                    Code = entity.Code,
+                    Title = entity.Title,
+                    OrderNum = entity.OrderNum,
+                    Description = entity.Description,
                     Permissions = new Core.Shared.Results.RecordPermissions(true, true, null) // فرض بر این است که کاربر مجوزهای ویرایش و حذف را دارد. در صورت نیاز، این بخش باید با منطق واقعی مجوزها جایگزین شود.
                 }).ToList();
 

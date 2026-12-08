@@ -47,7 +47,7 @@ export interface GenericCrudPageFeatures<TDto extends BaseEntity = BaseEntity> {
   enableColumnFilter?: boolean;
   enableStatusColumn?: boolean;
   addPresentation?: 'modal' | 'inline' | 'page';
-  editPresentation?: 'modal' | 'inline';
+  editPresentation?: 'modal' | 'inline' | 'page';  
   enableAddInline?: boolean;
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
@@ -220,13 +220,18 @@ function CrudPageBody<TDto extends BaseEntity>({
     if (id === null) alert('دسترسی افزودن ندارید.');
   }, [addRowInline]);
 
-  const handleEdit = useCallback(
-    (item: TDto) => {
-      if (editPresentation === 'inline') openRowEdit(item.id);
-      else openEditForm(item, { presentation: 'modal' });
-    },
-    [editPresentation, openRowEdit, openEditForm],
-  );
+const handleEdit = useCallback(
+  (item: TDto) => {
+    if (editPresentation === 'inline') {
+      openRowEdit(item.id);
+    } else if (editPresentation === 'page') {
+      openEditForm(item, { presentation: 'page' });
+    } else {
+      openEditForm(item, { presentation: 'modal' });
+    }
+  },
+  [editPresentation, openRowEdit, openEditForm],
+);
 
   const handleDelete = useCallback(
     (item: TDto) => {
@@ -334,58 +339,64 @@ function CrudPageBody<TDto extends BaseEntity>({
       <CrudPagination pagination={pagination} onChange={setPagination} totalFiltered={filteredItems.length} />
     ) : null;
 
-  const modals = (
-    <>
-      {formMode !== 'closed' && formPresentation === 'modal' && formCtx && (
-        renderFormModal ? (
-          renderFormModal(formCtx)
-        ) : (
-          <CrudFormModal<TDto>
-            open
-            mode={formMode}
-            columns={columns}
-            selectionLists={selectionLists}
-            initialValues={formInitialValues}
-            fieldPermissions={fieldPermissions}
-            isSaving={isFormSaving}
-            error={formError}
-            onSubmit={submitForm}
-            onClose={closeForm}
-            formBody={customFormBody}
-          />
-        )
-      )}
+    const modals = (
+  <>
+    {formMode !== 'closed' && formPresentation === 'modal' && formCtx && (
+      renderFormModal ? renderFormModal(formCtx) : (
+        <CrudFormModal<TDto>
+          open
+          mode={formMode}
+          columns={columns}
+          selectionLists={selectionLists}
+          initialValues={formInitialValues}
+          fieldPermissions={fieldPermissions}
+          isSaving={isFormSaving}
+          error={formError}
+          onSubmit={submitForm}
+          onClose={closeForm}
+          formBody={customFormBody}
+        />
+      )
+    )}
 
-      {formMode !== 'closed' && formPresentation === 'page' && formCtx && (
-        renderFormPage ? (
-          renderFormPage(formCtx)
-        ) : (
-          <CrudFormPageShell<TDto>
-            mode={formMode}
-            columns={columns}
-            selectionLists={selectionLists}
-            initialValues={formInitialValues}
-            fieldPermissions={fieldPermissions}
-            isSaving={isFormSaving}
-            error={formError}
-            onSubmit={submitForm}
-            onCancel={closeForm}
-            formBody={customFormBody}
-          />
-        )
-      )}
+    <CrudDeleteModal
+      open={!!deleteTarget}
+      title={deleteTarget?.title ?? ''}
+      isModified={deleteTarget?.isModified}
+      isDeleting={isDeleting}
+      error={deleteError}
+      onCancel={closeDeleteModal}
+      onConfirm={confirmDelete}
+    />
+  </>
+);
 
-      <CrudDeleteModal
-        open={!!deleteTarget}
-        title={deleteTarget?.title ?? ''}
-        isModified={deleteTarget?.isModified}
-        isDeleting={isDeleting}
-        error={deleteError}
-        onCancel={closeDeleteModal}
-        onConfirm={confirmDelete}
+// ─── Page mode: کل view را جایگزین کن ───
+if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
+  if (renderFormPage) {
+    return (
+      <div className="dir-rtl text-right p-6 min-h-screen bg-gray-50/50 dark:bg-gray-900">
+        {renderFormPage(formCtx)}
+      </div>
+    );
+  }
+  return (
+    <div className="dir-rtl text-right p-6 min-h-screen bg-gray-50/50 dark:bg-gray-900">
+      <CrudFormPageShell<TDto>
+        mode={formMode}
+        columns={columns}
+        selectionLists={selectionLists}
+        initialValues={formInitialValues}
+        fieldPermissions={fieldPermissions}
+        isSaving={isFormSaving}
+        error={formError}
+        onSubmit={submitForm}
+        onCancel={closeForm}
+        formBody={customFormBody}
       />
-    </>
+    </div>
   );
+}
 
   return (
     <CrudPageShell
