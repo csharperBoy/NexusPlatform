@@ -3,31 +3,36 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { settingApi } from "@/core/api/settingApi";
 
 export interface ModuleContextValue {
-  /** Set of names of active modules */
   activeModules: Set<string>;
-  /** true while we are still waiting for the API */
   loading: boolean;
 }
 
 const ModuleContext = createContext<ModuleContextValue | undefined>(undefined);
 
-/**
- * Provider that fetches active modules once and stores them in context.
- */
-export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({
+interface ModuleProviderProps {
+  children: React.ReactNode;
+  /** اگر از قبل بارگذاری شده (مثلاً در main.tsx)، اینجا بده تا دوباره fetch نشود */
+  initialModules?: Set<string>;
+}
+
+export const ModuleProvider: React.FC<ModuleProviderProps> = ({
   children,
+  initialModules,
 }) => {
-  const [activeModules, setActiveModules] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState<boolean>(true);
+  const [activeModules, setActiveModules] = useState<Set<string>>(
+    () => initialModules ?? new Set(),
+  );
+  const [loading, setLoading] = useState<boolean>(!initialModules);
 
   useEffect(() => {
+    if (initialModules) return; // preloaded — دیگر fetch نکن
+
     let isMounted = true;
     const fetchModules = async () => {
       try {
         const modules = await settingApi.GetActiveModules();
         if (!isMounted) return;
-        const names = modules.map((m) => m.name);
-        setActiveModules(new Set(names));
+        setActiveModules(new Set(modules.map((m) => m.name)));
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -36,7 +41,7 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [initialModules]);
 
   return (
     <ModuleContext.Provider value={{ activeModules, loading }}>
@@ -45,15 +50,11 @@ export const ModuleProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-/**
- * Hook that returns activeModules & loading flag.
- * Throws if used outside of ModuleProvider.
- */
 export const useActiveModules = (): ModuleContextValue => {
   const ctx = useContext(ModuleContext);
   if (!ctx) {
     throw new Error(
-      "useActiveModules must be used inside a ModuleProvider component"
+      "useActiveModules must be used inside a ModuleProvider component",
     );
   }
   return ctx;

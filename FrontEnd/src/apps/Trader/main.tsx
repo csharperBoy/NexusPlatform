@@ -1,53 +1,50 @@
 // src/apps/Trader/main.tsx
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import App from "./App";
+import { RouterProvider } from "react-router-dom";
+
 import "@/index.css";
-import { AuthProvider } from "@/modules/Identity";
-import { UIProvider } from "@/core/context/UIProvider";
-import { DashboardProvider } from "@/modules/DashboardCore";
-import { IdentityModuleRegistration } from "@/modules/Identity/IdentityModuleRegistration";
-import { AuthorizationModuleRegistration } from "@/modules/Authorization/AuthorizationModuleRegistration";
-import { ModuleProvider } from "@/core/context/ModuleContext";
-import { RequireModuleActive } from "@/core/components/RequireModuleActive";
-import { TraderModuleRegistration } from "@/modules/Trader";
+import { buildRouter } from "./routes";
+import { loadActiveModules } from "@/core/store/moduleStore";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5_000,
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
-});
+function BootstrapLoading() {
+  return (
+    <div className="flex h-screen items-center justify-center text-gray-600">
+      در حال بارگذاری تنظیمات…
+    </div>
+  );
+}
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+function BootstrapError({ message }: { message: string }) {
+  return (
+    <div className="flex h-screen items-center justify-center text-red-600">
+      {message}
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+
+root.render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          <UIProvider initialTheme="Light" initialStyle="Flat">
-            <DashboardProvider>
-              <ModuleProvider>
-              {/* ثبت ماژول‌ها فقط اگر فعال باشند */}
-                <RequireModuleActive moduleName="Identity">
-                  <IdentityModuleRegistration />
-                </RequireModuleActive>
-                <RequireModuleActive moduleName="Authorization">
-                  <AuthorizationModuleRegistration />
-                </RequireModuleActive>
-                <RequireModuleActive moduleName="Trader">
-                  <TraderModuleRegistration />
-                </RequireModuleActive>
-                <App />
-              </ModuleProvider>
-            </DashboardProvider>
-          </UIProvider>
-        </AuthProvider>
-      </BrowserRouter>
-    </QueryClientProvider>
-  </React.StrictMode>
+    <BootstrapLoading />
+  </React.StrictMode>,
 );
+
+loadActiveModules()
+  .then((modules) => {
+    const router = buildRouter(modules);
+    root.render(
+      <React.StrictMode>
+        <RouterProvider router={router} />
+      </React.StrictMode>,
+    );
+  })
+  .catch((err) => {
+    console.error("Failed to load active modules:", err);
+    root.render(
+      <React.StrictMode>
+        <BootstrapError message="خطا در بارگذاری تنظیمات ماژول‌ها" />
+      </React.StrictMode>,
+    );
+  });
