@@ -7,6 +7,8 @@ export function useIndicatorManagement() {
     () => ({
       api: IndicatorApi,
       permissionMode: 'full' as const,
+        excelMatchKey: 'code',   // ← ستون کلیدی برای upsert
+  excelExportFilename: 'indicators.xlsx',
       // initialPagination: { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' as const },
       initialPagination: {
         pageIndex: 0,

@@ -7,6 +7,10 @@ export function useCategoryManagement() {
     () => ({
       api: CategoryApi,
       permissionMode: 'full' as const,   // ← فعال‌سازی row-level permissions
+       excelMatchKey: 'code',
+  excelParentHeader: 'والد',  
+  excelExportFilename: 'categories.xlsx',
+  //  maxDepth: 5,
       mapToCreate: (e: CategoryDto): CreateCategoryCommand => ({
         title: String(e.title ?? ''),
         code: String(e.code ?? ''),

@@ -41,6 +41,8 @@ import { FlatRow } from '../ui/rows/FlatRow';
 import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
 import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
 import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
+import { useCrudExcel } from '../hooks';
+import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
 
 export interface GenericCrudPageFeatures<TDto extends BaseEntity = BaseEntity> {
   enableAdd?: boolean;
@@ -73,6 +75,11 @@ export interface GenericCrudPageFeatures<TDto extends BaseEntity = BaseEntity> {
   enableRefreshButton?: boolean;         // ← NEW (پیش‌فرض: true)
   enableBulkDelete?: boolean;            // ← NEW (پیش‌فرض: true)
   guardUnsavedChanges?: boolean;         // ← NEW (پیش‌فرض: true)
+
+  enableExcelImport?: boolean;      // ← NEW
+  enableExcelExport?: boolean;      // ← NEW
+  enableExcelTemplate?: boolean;    // ← NEW
+  excelExportScope?: 'filtered' | 'all';   // ← NEW (پیش‌فرض: 'filtered')
 }
 
 interface GenericCrudPageProps<
@@ -165,6 +172,11 @@ function CrudPageBody<TDto extends BaseEntity>({
   enableRefreshButton = true,
   enableBulkDelete = true,
   guardUnsavedChanges = true,
+
+  enableExcelImport = false,
+  enableExcelExport = false,
+  enableExcelTemplate = false,
+  excelExportScope = 'filtered',
   } = pageFeatures ?? {};
 
   const {
@@ -191,6 +203,26 @@ function CrudPageBody<TDto extends BaseEntity>({
     isFormSaving, formError,
     openAddForm, openEditForm, closeForm, submitForm,
   } = useCrudForm<TDto, any, any>();
+
+  const {
+  isImporting, isExporting, excelError, excelSuccessMessage,
+  importFromExcel, exportToExcel, downloadExcelTemplate,
+} = useCrudExcel<TDto, any, any>();
+const excelToolbar = (enableExcelImport || enableExcelExport || enableExcelTemplate) ? (
+  <CrudExcelToolbar
+    enableImport={enableExcelImport}
+    enableExport={enableExcelExport}
+    enableTemplate={enableExcelTemplate}
+    isImporting={isImporting}
+    isExporting={isExporting}
+    onImport={(file) => importFromExcel(file)}
+    onExport={() =>
+      exportToExcel(excelExportScope === 'all' ? items : filteredItems)
+    }
+    onDownloadTemplate={() => downloadExcelTemplate()}
+  />
+) : undefined;
+
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { pagination, setPagination } = useCrudPagination<any, any>();
   const { resourcePermissions } = useCrudPermissions<any, any>();
@@ -447,8 +479,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       onReset={resetChanges}
       onAdd={showModalAddButton ? handleAddModal : undefined}
       onAddInline={showInlineAddButton ? handleAddInline : undefined}
-      error={displayError}
-      successMessage={successMessage}
+        error={displayError ?? excelError}
+  successMessage={successMessage ?? excelSuccessMessage}
       enableSearch={enableSearch}
       globalSearch={globalSearch}
       onGlobalSearchChange={setGlobalSearch}
@@ -468,7 +500,7 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
       onBulkDelete={enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined}
       isBulkDeleting={isBulkDeleting}
-  
+  searchBarExtras={excelToolbar}
     />
   );
 }

@@ -65,6 +65,9 @@ const pageFeatures:GenericTreeCrudPageFeatures<CategoryDto> = {
   serverFilterMode: "manual",
   stickyAction: "left",
   stickyActionWidth: 100,
+  enableExcelImport: true,
+  enableExcelExport: true,
+  enableExcelTemplate: true,
   // tableMaxHeight: 600,
   // serverFilterDefs: [
   //   {

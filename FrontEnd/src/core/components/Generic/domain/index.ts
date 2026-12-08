@@ -6,3 +6,4 @@ export * from './save';
 export * from './permissions';
 export * from './utils'; 
 export * from './sorting';
+export * from './excel';   

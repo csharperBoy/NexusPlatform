@@ -11,9 +11,18 @@ import { computeModifiedIds } from '../domain/diff/modified';
 import type { FlatStoreState } from '../slices/storeType';
 import type { PaginationState, SelectionMode } from '../slices/types';
 import {
-  createDataSlice, createSelectionListsSlice, createFiltersSlice,
-  createEditingSlice, createPermissionsSlice, createSelectionSlice,
-  createDeleteSlice, createSaveSlice, createPaginationSlice, createFormSlice,createSortingSlice
+  createDataSlice,
+  createSelectionListsSlice,
+  createFiltersSlice,
+  createEditingSlice,
+  createPermissionsSlice,
+  createSelectionSlice,
+  createDeleteSlice,
+  createSaveSlice,
+  createPaginationSlice,
+  createFormSlice,
+  createSortingSlice,
+  createExcelSlice,     
 } from '../slices';
 
 export interface FlatStoreConfig<
@@ -33,6 +42,10 @@ export interface FlatStoreConfig<
   selectionApis?: Record<string, () => Promise<SelectionListDto[]>>;
   getCreateDefaults?: () => Record<string, unknown>;
   permissionMode?: PermissionMode;
+ 
+  excelMatchKey?: string;
+  excelParentHeader?: string;
+  excelExportFilename?: string;
   autoFetch?: boolean;
 }
 
@@ -56,17 +69,24 @@ export function createFlatStore<TDto extends BaseEntity, TCreateCmd, TUpdateCmd,
       mapToUpdate: config.mapToUpdate,
       getCreateDefaults: config.getCreateDefaults,
       permissionMode: config.permissionMode ?? 'off',
+       // ─── NEW:
+      excelMatchKey: config.excelMatchKey,
+      excelParentHeader: config.excelParentHeader,
+      excelExportFilename: config.excelExportFilename,
+
       ...createDataSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSelectionListsSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createFiltersSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createEditingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createPermissionsSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
-      ...createSortingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
+      ...createSortingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),      
+      ...createExcelSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a), 
       ...createSelectionSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({ mode: config.selectionMode ?? 'multi' })(s, g, a),
       ...createDeleteSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSaveSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>(strategy)(s, g, a),
       ...createPaginationSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>(config.initialPagination ?? null)(s, g, a),
       ...createFormSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
+
     };
   });
 

@@ -12,6 +12,10 @@ export interface CrudSliceCore<TDto, TCreateCmd, TUpdateCmd, TSearchReq> {
   mapToUpdate?: (item: TDto) => TUpdateCmd;
   getCreateDefaults?: () => Record<string, unknown>;
   permissionMode: PermissionMode;
+
+  excelMatchKey?: string;       
+  excelParentHeader?: string;    
+  excelExportFilename?: string;  
 }
 
 // ─── Data ──────────────────────────────────────────────
@@ -180,4 +184,16 @@ export interface SortingSlice {
   setSort: (key: string, direction: SortDirection) => void;
   toggleSort: (key: string) => void;
   clearSort: () => void;
+}
+
+export interface ExcelSlice<TDto extends BaseEntity> {
+  isImporting: boolean;
+  isExporting: boolean;
+  excelError: string | null;
+  excelSuccessMessage: string | null;
+
+  importFromExcel: (file: File) => Promise<void>;
+  exportToExcel: (items: TDto[], filenameOverride?: string) => Promise<void>;
+  downloadExcelTemplate: (filenameOverride?: string) => void;
+  clearExcelMessages: () => void;
 }

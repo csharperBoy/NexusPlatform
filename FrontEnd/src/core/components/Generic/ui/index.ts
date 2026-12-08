@@ -28,3 +28,5 @@ export { CrudNavigationBlocker } from './organisms/CrudNavigationBlocker';
 // Rows
 export { FlatRow } from './rows/FlatRow';
 export { TreeRow } from './rows/TreeRow';
+
+export { CrudExcelToolbar } from './organisms/CrudExcelToolbar';

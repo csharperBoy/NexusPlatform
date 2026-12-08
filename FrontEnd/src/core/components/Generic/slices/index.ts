@@ -13,3 +13,4 @@ export { createPaginationSlice } from './paginationSlice';
 export { createFormSlice } from './formSlice';
 export { createTreeSlice } from './treeSlice';
 export { createSortingSlice } from './sortingSlice';
+export { createExcelSlice } from './excelSlice';

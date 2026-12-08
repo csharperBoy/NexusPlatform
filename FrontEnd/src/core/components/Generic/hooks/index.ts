@@ -27,6 +27,7 @@ export { useCrudChanges } from './useCrudChanges';
 export { useTreeRows } from './useTreeRows';
 export { useCrudSorting } from './useCrudSorting';
 export { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
+export { useCrudExcel } from './useCrudExcel';
 export function useCrudData<TDto extends BaseEntity, C = unknown, U = unknown, S = unknown>() {
   return useCrudStore<
     any,

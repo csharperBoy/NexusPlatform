@@ -43,6 +43,8 @@ import { TreeRow } from '../ui/rows/TreeRow';
 import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
 import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
 import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
+import { useCrudExcel } from '../hooks';
+import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
 export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = HierarchicalEntity> {
   enableAddAsRoot?: boolean;
   enableInlineAddChild?: boolean;
@@ -73,6 +75,12 @@ export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = H
   enableRefreshButton?: boolean;         // ← NEW (پیش‌فرض: true)
   enableBulkDelete?: boolean;            // ← NEW (پیش‌فرض: true)
   guardUnsavedChanges?: boolean;         // ← NEW (پیش‌فرض: true)
+  
+  
+  enableExcelImport?: boolean;
+  enableExcelExport?: boolean;
+  enableExcelTemplate?: boolean;
+  excelExportScope?: 'filtered' | 'all';
 
 }
 
@@ -171,6 +179,11 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   enableRefreshButton = true,
   enableBulkDelete = true,
   guardUnsavedChanges = true,
+
+   enableExcelImport = false,
+  enableExcelExport = false,
+  enableExcelTemplate = false,
+  excelExportScope = 'filtered',
   } = pageFeatures ?? {};
 
   const {
@@ -230,6 +243,12 @@ useUnsavedChangesGuard({
     }
     return rows;
   }, [rows, pagination, paginationMode]);
+
+  const {
+  isImporting, isExporting, excelError, excelSuccessMessage,
+  importFromExcel, exportToExcel, downloadExcelTemplate,
+} = useCrudExcel<TDto, any, any>();
+
 
   // ─── effect: refetch on page/filter change (server mode) ───
   const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
@@ -419,34 +438,61 @@ const handleEdit = useCallback(
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
 
-  const expandCollapseExtras = enableExpandCollapseAll ? (
-    <div className="flex items-center gap-2 text-xs text-gray-500">
-      <button
-        type="button"
-        onClick={expandAll}
-        className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
-      >
-        گسترش همه
-      </button>
-      <button
-        type="button"
-        onClick={collapseAll}
-        className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
-      >
-        جمع‌کردن همه
-      </button>
-    </div>
-  ) : undefined;
+  // ─── Extras ───
+const expandCollapseExtras = enableExpandCollapseAll ? (
+  <div className="flex items-center gap-2 text-xs text-gray-500">
+    <button
+      type="button"
+      onClick={expandAll}
+      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
+    >
+      گسترش همه
+    </button>
+    <button
+      type="button"
+      onClick={collapseAll}
+      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
+    >
+      جمع‌کردن همه
+    </button>
+  </div>
+) : null;
 
-  const beforeTable = enableDragDrop ? (
-    <RootDropZone
-      visible={draggedIds.length > 0}
-      active={isOverRootZone}
-      onDragOver={handleRootDragOver}
-      onDragLeave={handleRootDragLeave}
-      onDrop={handleRootDrop}
-    />
-  ) : undefined;
+const excelToolbar = (enableExcelImport || enableExcelExport || enableExcelTemplate) ? (
+  <CrudExcelToolbar
+    enableImport={enableExcelImport}
+    enableExport={enableExcelExport}
+    enableTemplate={enableExcelTemplate}
+    isImporting={isImporting}
+    isExporting={isExporting}
+    onImport={(file) => importFromExcel(file)}
+    onExport={() => {
+      const itemsToExport = excelExportScope === 'all'
+        ? items
+        : rows.map((r) => r.node);
+      exportToExcel(itemsToExport);
+    }}
+    onDownloadTemplate={() => downloadExcelTemplate()}
+  />
+) : null;
+
+const combinedExtras = (excelToolbar || expandCollapseExtras) ? (
+  <div className="flex flex-wrap items-center gap-2">
+    {excelToolbar}
+    {expandCollapseExtras}
+  </div>
+) : undefined;
+
+// ─── قبل از تعریف table ───
+const beforeTable = enableDragDrop ? (
+  <RootDropZone
+    visible={draggedIds.length > 0}
+    active={isOverRootZone}
+    onDragOver={handleRootDragOver}
+    onDragLeave={handleRootDragLeave}
+    onDrop={handleRootDrop}
+  />
+) : undefined;
 
   const table = (
     <CrudTableShell<TDto>
@@ -598,8 +644,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       onReset={resetChanges}
       onAdd={enableAddAsRoot && canCreate ? () => handleAddChild(null) : undefined}
       addLabel="افزودن ریشه"
-      error={displayError}
-      successMessage={successMessage}
+       error={displayError ?? excelError}
+  successMessage={successMessage ?? excelSuccessMessage}
       enableSearch={enableSearch}
       globalSearch={globalSearch}
       onGlobalSearchChange={setGlobalSearch}
@@ -611,7 +657,7 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       onServerFilterClear={clearFilters}
       selectionLists={selectionLists}
       isLoading={isLoading}
-      searchBarExtras={expandCollapseExtras}
+        searchBarExtras={combinedExtras}
       beforeTable={beforeTable}
       table={table}
       footer={footer}

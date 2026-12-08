@@ -159,6 +159,10 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
   enableBulkDelete: true,
   guardUnsavedChanges: true,
 
+  enableExcelImport: true,
+  enableExcelExport: true,
+  enableExcelTemplate: true,
+  excelExportScope: 'filtered',
   serverFilterDefs: [
     {
       key: 'searchText',

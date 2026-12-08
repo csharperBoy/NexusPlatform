@@ -15,7 +15,8 @@ import {
   createDataSlice, createSelectionListsSlice, createFiltersSlice,
   createEditingSlice, createPermissionsSlice, createSelectionSlice,
   createDeleteSlice, createSaveSlice, createPaginationSlice,
-  createFormSlice, createTreeSlice,createSortingSlice
+  createFormSlice, createTreeSlice,createSortingSlice,
+  createExcelSlice
 } from '../slices';
 
 export interface TreeStoreConfig<
@@ -36,6 +37,9 @@ export interface TreeStoreConfig<
   permissionMode?: PermissionMode;
   autoFetch?: boolean;
   maxDepth?: number;
+  excelMatchKey?: string;
+excelParentHeader?: string;
+excelExportFilename?: string;
 }
 
 export type TreeStoreInstance<TDto extends HierarchicalEntity, TCreateCmd, TUpdateCmd, TSearchReq = unknown> =
@@ -58,12 +62,16 @@ export function createTreeStore<TDto extends HierarchicalEntity, TCreateCmd, TUp
       mapToUpdate: config.mapToUpdate,
       getCreateDefaults: config.getCreateDefaults,
       permissionMode: config.permissionMode ?? 'off',
+      excelMatchKey: config.excelMatchKey,
+      excelParentHeader: config.excelParentHeader,
+      excelExportFilename: config.excelExportFilename,
       ...createDataSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSelectionListsSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createFiltersSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createEditingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createPermissionsSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSortingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
+      ...createExcelSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSelectionSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({ mode: 'multi' })(s, g, a),
       ...createDeleteSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSaveSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>(strategy)(s, g, a),
