@@ -20,7 +20,9 @@ export const createDataSlice = <
   totalCount: 0,
   isLoading: false,
   error: null,
-
+  refresh: async (opts?: CrudApiOptions) => {
+    await get().fetchData(opts);
+  },
   fetchData: async (opts?: CrudApiOptions) => {
     set({ isLoading: true, error: null });
     try {
@@ -30,6 +32,7 @@ export const createDataSlice = <
       const params: {
         filters?: Record<string, unknown>;
         pagination?: { pageIndex: number; pageSize: number };
+        sort?: { by: string; direction: 'asc' | 'desc' };
       } = { filters: serverFilterValues };
 
       if (pagination && pagination.mode === 'server') {
@@ -38,7 +41,10 @@ export const createDataSlice = <
           pageSize: pagination.pageSize,
         };
       }
-
+      const { sortState } = get();
+      if (sortState.key && pagination?.mode === 'server') {
+        params.sort = { by: sortState.key, direction: sortState.direction };
+      }
       const result = await api.getList(params, merged);
 
       set({

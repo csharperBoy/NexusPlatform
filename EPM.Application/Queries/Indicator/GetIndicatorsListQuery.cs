@@ -12,7 +12,9 @@ namespace EPM.Application.Queries.Indicator
         IndicatorType? Type = null,
         DateTime? EffectiveFrom = null,
         int? Take = null,
-        int? Skip = null
+        int? Skip = null,
+        string? SortBy = null,
+        string? SortDirection = null // "asc" | "desc"
     ) : IRequest<Result<PagedResult<IndicatorDto>>>;
 
     public class GetIndicatorsListQueryHandler
@@ -36,7 +38,7 @@ namespace EPM.Application.Queries.Indicator
             try
             {
                 _logger.LogDebug("Getting Indicator List");
-                var result = await _service.GetListAsync(request.SearchText, request.Type , request.EffectiveFrom, request.Take, request.Skip);
+                var result = await _service.GetListAsync(request.SearchText, request.Type , request.EffectiveFrom, request.Take, request.Skip, request.SortBy, request.SortDirection);
                 return Result<PagedResult<IndicatorDto>>.Ok(result);
             }
             catch (Exception ex)

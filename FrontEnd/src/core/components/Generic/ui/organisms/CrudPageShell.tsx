@@ -1,6 +1,7 @@
 /**
  * ────────────────────────────────────────────────────────────
- * FEATURES · crud-page-shell, page-layout, custom-form-renderers
+ * FEATURES · crud-page-shell, page-layout, custom-form-renderers,
+ *            bulk-delete, refresh-button
  * LAYER    · ui/organisms
  * ────────────────────────────────────────────────────────────
  */
@@ -28,6 +29,13 @@ interface CrudPageShellProps {
   addLabel?: string;
   addInlineLabel?: string;
 
+  // ─── Refresh + Bulk delete (NEW) ───
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+  bulkDeleteCount?: number;
+  onBulkDelete?: () => void;
+  isBulkDeleting?: boolean;
+
   // ─── Banners ───
   error?: string | null;
   successMessage?: string | null;
@@ -47,15 +55,10 @@ interface CrudPageShellProps {
   isLoading?: boolean;
 
   // ─── Slots ───
-  /** کنترل‌های اضافی کنار search bar — مثلاً expand/collapse در درخت */
   searchBarExtras?: ReactNode;
-  /** محتوای بین هدر و جدول — مثلاً RootDropZone در درخت */
   beforeTable?: ReactNode;
-  /** جدول اصلی (یا هر ترکیبی برای master-detail) */
   table: ReactNode;
-  /** زیر جدول — معمولاً CrudPagination */
   footer?: ReactNode;
-  /** مودال‌های form/delete */
   modals?: ReactNode;
 }
 
@@ -73,6 +76,11 @@ export function CrudPageShell({
   onAddInline,
   addLabel,
   addInlineLabel,
+  onRefresh,
+  isRefreshing,
+  bulkDeleteCount,
+  onBulkDelete,
+  isBulkDeleting,
   error,
   successMessage,
   enableSearch = true,
@@ -112,6 +120,11 @@ export function CrudPageShell({
           onAddInline={onAddInline}
           addLabel={addLabel}
           addInlineLabel={addInlineLabel}
+          onRefresh={onRefresh}
+          isRefreshing={isRefreshing}
+          bulkDeleteCount={bulkDeleteCount}
+          onBulkDelete={onBulkDelete}
+          isBulkDeleting={isBulkDeleting}
         />
 
         <CrudBanners error={error} success={successMessage} />

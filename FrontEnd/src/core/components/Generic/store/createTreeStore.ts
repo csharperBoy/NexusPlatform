@@ -15,7 +15,7 @@ import {
   createDataSlice, createSelectionListsSlice, createFiltersSlice,
   createEditingSlice, createPermissionsSlice, createSelectionSlice,
   createDeleteSlice, createSaveSlice, createPaginationSlice,
-  createFormSlice, createTreeSlice,
+  createFormSlice, createTreeSlice,createSortingSlice
 } from '../slices';
 
 export interface TreeStoreConfig<
@@ -63,6 +63,7 @@ export function createTreeStore<TDto extends HierarchicalEntity, TCreateCmd, TUp
       ...createFiltersSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createEditingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createPermissionsSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
+      ...createSortingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSelectionSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({ mode: 'multi' })(s, g, a),
       ...createDeleteSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSaveSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>(strategy)(s, g, a),

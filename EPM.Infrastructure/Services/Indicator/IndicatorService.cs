@@ -116,7 +116,7 @@ namespace EPM.Infrastructure.Services.Indicator
         #endregion
         #region Query
 
-        public async Task<PagedResult<IndicatorDto>> GetListAsync(string? search, IndicatorType? type = null, DateTime? effectiveFrom = null, int? take = null, int? skip = null)
+        public async Task<PagedResult<IndicatorDto>> GetListAsync(string? search, IndicatorType? type = null, DateTime? effectiveFrom = null, int? take = null, int? skip = null, string? sortBy = null, string? sortDirection = null)
         {
             #region validate
             if (take < 0)
@@ -141,7 +141,7 @@ namespace EPM.Infrastructure.Services.Indicator
             #region search
             // ─── items با pagination ───
             var (entities, total) = await _uow.IndicatorSpecs.FindBySpecAsync(
-              new IndicatorSearchSpec(search,type , effectiveFrom, take, skip));
+              new IndicatorSearchSpec(search,type , effectiveFrom, take, skip, sortBy, sortDirection));
 
             var items = entities
                 .Select(indicator => new IndicatorDto

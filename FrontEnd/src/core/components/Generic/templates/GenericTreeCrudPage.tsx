@@ -40,6 +40,8 @@ import { CrudFormPageShell } from '../ui/organisms/CrudFormPageShell';
 import { CrudPagination } from '../ui/organisms/CrudPagination';
 import { RootDropZone } from '../ui/molecules/RootDropZone';
 import { TreeRow } from '../ui/rows/TreeRow';
+import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
+import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
 
 export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = HierarchicalEntity> {
   enableAddAsRoot?: boolean;
@@ -66,6 +68,12 @@ export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = H
   renderForm?: FormRenderer<TDto>;
   renderFormModal?: FormRenderer<TDto>;
   renderFormPage?: FormRenderer<TDto>;
+
+    enableSort?: boolean;                  // ← NEW (پیش‌فرض: true)
+  enableRefreshButton?: boolean;         // ← NEW (پیش‌فرض: true)
+  enableBulkDelete?: boolean;            // ← NEW (پیش‌فرض: true)
+  guardUnsavedChanges?: boolean;         // ← NEW (پیش‌فرض: true)
+
 }
 
 interface GenericTreeCrudPageProps<
@@ -158,10 +166,15 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     renderForm,
     renderFormModal,
     renderFormPage,
+    
+  enableSort = true,
+  enableRefreshButton = true,
+  enableBulkDelete = true,
+  guardUnsavedChanges = true,
   } = pageFeatures ?? {};
 
   const {
-    items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,
+    items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,refresh
   } = useCrudData<TDto, any, any>();
   const {
     newItemIds, modifiedIds, setField, resetChanges,
@@ -193,7 +206,17 @@ function TreePageBody<TDto extends HierarchicalEntity>({
     setDraggedIds, setDragOverId, setIsOverRootZone,
     canMoveNodes, moveNodes, addChild, discardNew, setExpanded,
   } = useCrudTree<TDto, any, any>();
+const { sortState, toggleSort } = useCrudSorting<any, any>();
+const {
+  bulkDeleteOpen, isBulkDeleting, bulkDeleteError,
+  openBulkDeleteModal, closeBulkDeleteModal, confirmBulkDelete,
+} = useCrudDelete<TDto, any, any>();
 
+useUnsavedChangesGuard({
+  hasChanges,
+  onSave: runSave,
+  enabled: guardUnsavedChanges,
+});
   const rows = useTreeRows<TDto>(sortChildren);
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
   const canCreate = canCreateResource(permissionMode, resourcePermissions);
@@ -444,6 +467,10 @@ const handleEdit = useCallback(
       onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
       hasMore={paginationMode === 'infinite' ? hasMore : undefined}
       loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
+      
+  sortState={sortState}
+  onSortClick={enableSort ? toggleSort : undefined}
+  sortEnabled={enableSort}
       renderRow={(item, stickyLayout) => {
         const row = displayedRows.find((r) => r.node.id === item.id);
         if (!row) return <tr key={item.id} />;
@@ -511,7 +538,14 @@ const handleEdit = useCallback(
         )
       )}
 
-
+ <CrudBulkDeleteModal
+      open={bulkDeleteOpen}
+      count={selectedIds.size}
+      isDeleting={isBulkDeleting}
+      error={bulkDeleteError}
+      onCancel={closeBulkDeleteModal}
+      onConfirm={confirmBulkDelete}
+    />
       <CrudDeleteModal
         open={!!deleteTarget}
         title={deleteTarget?.title ?? ''}
@@ -579,6 +613,12 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       table={table}
       footer={footer}
       modals={modals}
+      onRefresh={enableRefreshButton ? () => refresh() : undefined}
+  isRefreshing={isLoading}
+  bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
+  onBulkDelete={enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined}
+  isBulkDeleting={isBulkDeleting}
+  
     />
   );
 }

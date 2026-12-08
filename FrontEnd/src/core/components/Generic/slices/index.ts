@@ -12,3 +12,4 @@ export { createSaveSlice } from './saveSlice';
 export { createPaginationSlice } from './paginationSlice';
 export { createFormSlice } from './formSlice';
 export { createTreeSlice } from './treeSlice';
+export { createSortingSlice } from './sortingSlice';

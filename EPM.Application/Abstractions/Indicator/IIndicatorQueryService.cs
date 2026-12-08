@@ -13,7 +13,7 @@ namespace EPM.Application.Abstractions.Indicator
 {
     public interface IIndicatorQueryService
     {
-        Task<PagedResult<IndicatorDto>> GetListAsync(string? search, IndicatorType? type = null, DateTime? effectiveFrom = null, int? take=null, int? skip = null);
+        Task<PagedResult<IndicatorDto>> GetListAsync(string? search, IndicatorType? type = null, DateTime? effectiveFrom = null, int? take=null, int? skip = null, string? sortBy = null, string? sortDirection = null);
         Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search);
     }
 }

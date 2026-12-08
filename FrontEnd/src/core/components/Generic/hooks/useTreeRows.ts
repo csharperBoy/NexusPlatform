@@ -10,6 +10,8 @@ import {
   useCrudSelectionLists,
 } from './index';
 import { useCrudTree } from './index';
+import { useCrudSorting } from './index';
+import { buildSortComparator } from '../domain/sorting';
 
 export function useTreeRows<T extends HierarchicalEntity>(
   sortChildren?: (a: T, b: T) => number,
@@ -19,6 +21,8 @@ export function useTreeRows<T extends HierarchicalEntity>(
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { modifiedIds, newItemIds } = useCrudEditing<T, any, any>();
   const { selectedIds } = useCrudSelection<any, any>();
+  
+const { sortState } = useCrudSorting<any, any>();
   const {
     expandedIds,
     draggedIds,
@@ -40,11 +44,16 @@ export function useTreeRows<T extends HierarchicalEntity>(
             selectionLists,
           )
       : undefined;
+  // اگر column sort فعال است، از آن استفاده کن، وگرنه sortChildren داده‌شده
+  const effectiveSort =
+    sortState.key != null
+      ? buildSortComparator(sortState, columns) ?? sortChildren
+      : sortChildren;
 
     return flattenTree(items, {
       expandedIds,
-      matchesFilter,
-      sortChildren,
+      matchesFilter,      
+      sortChildren: effectiveSort,
       isModified: (id) => modifiedIds.has(id),
       isSelected: (id) => selectedIds.has(id),
       isDragging: (id) => draggedIds.includes(id),

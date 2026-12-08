@@ -25,7 +25,8 @@ export { useCrudForm } from './useCrudForm';
 export { useFilteredItems } from './useFilteredItems';
 export { useCrudChanges } from './useCrudChanges';
 export { useTreeRows } from './useTreeRows';
-
+export { useCrudSorting } from './useCrudSorting';
+export { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 export function useCrudData<TDto extends BaseEntity, C = unknown, U = unknown, S = unknown>() {
   return useCrudStore<
     any,
@@ -57,6 +58,7 @@ export function useCrudData<TDto extends BaseEntity, C = unknown, U = unknown, S
         setInitialItems: s.setInitialItems,
         resetToInitial: s.resetToInitial,
         clearError: s.clearError,
+        refresh: s.refresh,
       };
     }),
   );
@@ -118,6 +120,12 @@ export function useCrudDelete<TDto extends BaseEntity, C, U, S = unknown>() {
       openDeleteModal: s.openDeleteModal,
       closeDeleteModal: s.closeDeleteModal,
       confirmDelete: s.confirmDelete,
+      bulkDeleteError: s.bulkDeleteError,
+      bulkDeleteOpen: s.bulkDeleteOpen,
+      closeBulkDeleteModal: s.closeBulkDeleteModal,
+      openBulkDeleteModal: s.openBulkDeleteModal,
+      isBulkDeleting: s.isBulkDeleting,
+      confirmBulkDelete: s.confirmBulkDelete,      
     })),
   );
 }

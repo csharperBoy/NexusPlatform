@@ -33,6 +33,7 @@ export interface ResourcePermissions {
 export interface CrudListParams {
   filters?: Record<string, unknown>;
   pagination?: { pageIndex: number; pageSize: number };
+  sort?: { by: string; direction: 'asc' | 'desc' };   // ← NEW
 }
 
 export interface CrudListResult<T> {

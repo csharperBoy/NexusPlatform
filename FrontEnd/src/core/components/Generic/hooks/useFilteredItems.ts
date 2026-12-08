@@ -1,12 +1,10 @@
 import { useMemo } from 'react';
 import type { BaseEntity } from '../api/entities';
 import { matchesAllFilters } from '../domain/filters/matches';
+import { sortItems } from '../domain/sorting';
 import {
-  useCrudData,
-  useCrudFilters,
-  useCrudPagination,
-  useCrudSelectionLists,
-  useCrudEditing,
+  useCrudData, useCrudFilters, useCrudPagination,
+  useCrudSelectionLists, useCrudEditing, useCrudSorting,
 } from './index';
 
 export function useFilteredItems<T extends BaseEntity>() {
@@ -15,6 +13,7 @@ export function useFilteredItems<T extends BaseEntity>() {
   const { selectionLists } = useCrudSelectionLists<any, any>();
   const { pagination } = useCrudPagination<any, any>();
   const { newItemIds } = useCrudEditing<T, any, any>();
+  const { sortState } = useCrudSorting<any, any>();
 
   return useMemo(() => {
     const filteredItems = items.filter(
@@ -23,14 +22,20 @@ export function useFilteredItems<T extends BaseEntity>() {
         matchesAllFilters(it, globalSearch, columnFilters, columns, selectionLists),
     );
 
+    // ─── client-side sort (فقط اگر server mode نباشد) ───
+    const isServerMode = pagination?.mode === 'server';
+    const sortedItems = isServerMode
+      ? filteredItems
+      : sortItems(filteredItems, sortState, columns);
+
     const pagedItems =
       pagination && pagination.mode === 'client'
-        ? filteredItems.slice(
+        ? sortedItems.slice(
             pagination.pageIndex * pagination.pageSize,
             (pagination.pageIndex + 1) * pagination.pageSize,
           )
-        : filteredItems;
+        : sortedItems;
 
-    return { filteredItems, pagedItems };
-  }, [items, globalSearch, columnFilters, columns, selectionLists, pagination, newItemIds]);
+    return { filteredItems: sortedItems, pagedItems };
+  }, [items, globalSearch, columnFilters, columns, selectionLists, pagination, newItemIds, sortState]);
 }

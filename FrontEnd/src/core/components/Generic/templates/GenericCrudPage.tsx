@@ -38,6 +38,8 @@ import { CrudFormModal } from '../ui/organisms/CrudFormModal';
 import { CrudFormPageShell } from '../ui/organisms/CrudFormPageShell';
 import { CrudPagination } from '../ui/organisms/CrudPagination';
 import { FlatRow } from '../ui/rows/FlatRow';
+import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
+import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
 
 export interface GenericCrudPageFeatures<TDto extends BaseEntity = BaseEntity> {
   enableAdd?: boolean;
@@ -65,6 +67,11 @@ export interface GenericCrudPageFeatures<TDto extends BaseEntity = BaseEntity> {
   renderFormModal?: FormRenderer<TDto>;
   /** سطح ۲: کل صفحه را override می‌کند */
   renderFormPage?: FormRenderer<TDto>;
+
+    enableSort?: boolean;                  // ← NEW (پیش‌فرض: true)
+  enableRefreshButton?: boolean;         // ← NEW (پیش‌فرض: true)
+  enableBulkDelete?: boolean;            // ← NEW (پیش‌فرض: true)
+  guardUnsavedChanges?: boolean;         // ← NEW (پیش‌فرض: true)
 }
 
 interface GenericCrudPageProps<
@@ -152,10 +159,15 @@ function CrudPageBody<TDto extends BaseEntity>({
     renderForm,
     renderFormModal,
     renderFormPage,
+    
+  enableSort = true,
+  enableRefreshButton = true,
+  enableBulkDelete = true,
+  guardUnsavedChanges = true,
   } = pageFeatures ?? {};
 
   const {
-    items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,
+    items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData, refresh,
   } = useCrudData<TDto, any, any>();
   const {
     newItemIds, modifiedIds, setField, resetChanges,
@@ -189,6 +201,17 @@ function CrudPageBody<TDto extends BaseEntity>({
   // ─── effect: refetch on page/filter change (server mode) ───
   const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
   const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
+const { sortState, toggleSort } = useCrudSorting<any, any>();
+const {
+  bulkDeleteOpen, isBulkDeleting, bulkDeleteError,
+  openBulkDeleteModal, closeBulkDeleteModal, confirmBulkDelete,
+} = useCrudDelete<TDto, any, any>();
+
+useUnsavedChangesGuard({
+  hasChanges,
+  onSave: runSave,
+  enabled: guardUnsavedChanges,
+});
 
   const isFirstFetchRef = useRef(true);
   useEffect(() => {
@@ -304,6 +327,9 @@ const handleEdit = useCallback(
       onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
       hasMore={paginationMode === 'infinite' ? hasMore : undefined}
       loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
+       sortState={sortState}
+  onSortClick={enableSort ? toggleSort : undefined}
+  sortEnabled={enableSort}
       renderRow={(item, stickyLayout) => (
         <FlatRow<TDto>
           item={item}
@@ -358,7 +384,14 @@ const handleEdit = useCallback(
         />
       )
     )}
-
+ <CrudBulkDeleteModal
+      open={bulkDeleteOpen}
+      count={selectedIds.size}
+      isDeleting={isBulkDeleting}
+      error={bulkDeleteError}
+      onCancel={closeBulkDeleteModal}
+      onConfirm={confirmBulkDelete}
+    />
     <CrudDeleteModal
       open={!!deleteTarget}
       title={deleteTarget?.title ?? ''}
@@ -427,6 +460,12 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       table={table}
       footer={footer}
       modals={modals}
+      onRefresh={enableRefreshButton ? () => refresh() : undefined}
+      isRefreshing={isLoading}
+      bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
+      onBulkDelete={enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined}
+      isBulkDeleting={isBulkDeleting}
+  
     />
   );
 }

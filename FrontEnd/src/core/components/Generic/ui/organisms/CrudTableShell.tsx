@@ -1,13 +1,15 @@
 /**
  * ────────────────────────────────────────────────────────────
  * FEATURES · table-shell, sticky-headers, horizontal-sticky-columns,
- *            infinite-scroll, column-filter-row, empty-and-loading-states
+ *            infinite-scroll, column-filter-row, empty-and-loading-states,
+ *            sorting
  * LAYER    · ui/organisms
  * ────────────────────────────────────────────────────────────
  */
 import React, { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { BaseEntity } from '../../api/entities';
 import type { ColumnDef } from '../../domain/columns/types';
+import type { SortState } from '../../slices/types';
 import { computeStickyLayout, stickyCellStyle, type StickyLayout } from '../sticky';
 
 interface CrudTableShellProps<T extends BaseEntity> {
@@ -27,19 +29,16 @@ interface CrudTableShellProps<T extends BaseEntity> {
   stickyAction?: 'left' | 'right';
   stickyActionWidth?: number;
 
-  /**
-   * حداکثر ارتفاع جدول با اسکرول عمودی داخلی. برای sticky header لازم است.
-   * - پیش‌فرض: 'calc(100vh - 220px)' — sticky header همیشه کار می‌کند
-   * - 'none': غیرفعال (جدول بلند می‌شود، sticky header ندارد)
-   * - هر CSS value معتبر
-   */
   maxHeight?: number | string;
-
-  /** infinite scroll: هنگام رسیدن به انتها */
   onEndReached?: () => void;
   endReachedThreshold?: number;
   hasMore?: boolean;
   loadingMode?: 'replace' | 'append';
+
+  // ─── Sorting ───
+  sortState?: SortState;
+  onSortClick?: (key: string) => void;
+  sortEnabled?: boolean;
 }
 
 const DEFAULT_MAX_HEIGHT = 'calc(100vh - 220px)';
@@ -65,6 +64,9 @@ export function CrudTableShell<T extends BaseEntity>({
   endReachedThreshold = 200,
   hasMore,
   loadingMode = 'replace',
+  sortState,
+  onSortClick,
+  sortEnabled = true,
 }: CrudTableShellProps<T>) {
   const stickyMap = useMemo(
     () => computeStickyLayout(columns, stickyAction, stickyActionWidth),
@@ -90,7 +92,9 @@ export function CrudTableShell<T extends BaseEntity>({
   // ─── اسکرول → onEndReached ───
   const scrollRef = useRef<HTMLDivElement>(null);
   const isLoadingRef = useRef(isLoading);
-  useEffect(() => { isLoadingRef.current = isLoading; }, [isLoading]);
+  useEffect(() => {
+    isLoadingRef.current = isLoading;
+  }, [isLoading]);
 
   const handleScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
@@ -105,7 +109,6 @@ export function CrudTableShell<T extends BaseEntity>({
     [onEndReached, endReachedThreshold, hasMore],
   );
 
-  // ─── اگر محتوا کوتاه‌تر از maxHeight، بازهم trigger اولیه ───
   useEffect(() => {
     if (!onEndReached || !isScrollable || hasMore === false) return;
     if (isLoading) return;
@@ -119,9 +122,6 @@ export function CrudTableShell<T extends BaseEntity>({
   const showEmptyState = !isLoading && rows.length === 0;
   const showAppendLoading = loadingMode === 'append' && isLoading && rows.length > 0;
 
-  // ─── helper: ز-index برای th ───
-  // همه‌ی th ها sticky عمودی هستند (top: 0)
-  // th هایی که ستون sticky هم دارند نیاز به z-index بالاتر
   const thZIndex = (isHorizontallySticky: boolean) => (isHorizontallySticky ? 20 : 10);
 
   const renderTh = (
@@ -130,12 +130,32 @@ export function CrudTableShell<T extends BaseEntity>({
     horizontalInfo: ReturnType<typeof computeStickyLayout>[string] | undefined,
     extraStyle: React.CSSProperties = {},
     filterInput?: ReactNode,
+    sortable = false,
   ) => {
     const horizontalStyle = horizontalInfo
       ? horizontalInfo.side === 'left'
         ? { left: `${horizontalInfo.offset}px` }
         : { right: `${horizontalInfo.offset}px` }
       : {};
+
+    const isActiveSort = sortState?.key === key;
+    const sortDirection = isActiveSort ? sortState?.direction : null;
+
+    const labelContent =
+      sortable && onSortClick ? (
+        <button
+          type="button"
+          onClick={() => onSortClick(key)}
+          className="flex items-center gap-1 select-none hover:text-blue-600 text-right"
+        >
+          <span className="whitespace-nowrap">{label}</span>
+          <span className="text-xs opacity-60">
+            {sortDirection === 'asc' ? '▲' : sortDirection === 'desc' ? '▼' : '⇅'}
+          </span>
+        </button>
+      ) : (
+        <span className="whitespace-nowrap">{label}</span>
+      );
 
     return (
       <th
@@ -150,7 +170,7 @@ export function CrudTableShell<T extends BaseEntity>({
         }}
       >
         <div className="flex flex-col gap-1">
-          <span className="whitespace-nowrap">{label}</span>
+          {labelContent}
           {showColumnFilters && filterInput}
         </div>
       </th>
@@ -190,12 +210,15 @@ export function CrudTableShell<T extends BaseEntity>({
                 />
               ) : undefined;
 
+              const isSortable = sortEnabled && !!onSortClick && col.sortable !== false;
+
               return renderTh(
                 String(col.key),
                 col.label,
                 info,
                 col.minWidth ? { minWidth: `${col.minWidth}px` } : {},
                 filterInput,
+                isSortable,
               );
             })}
 
@@ -254,24 +277,9 @@ export function CrudTableShell<T extends BaseEntity>({
             <tr>
               <td colSpan={colSpan} className="text-center py-4">
                 <div className="inline-flex items-center gap-2 text-sm text-gray-500">
-                  <svg
-                    className="w-4 h-4 animate-spin"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                    />
+                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                   </svg>
                   در حال بارگذاری موارد بیشتر...
                 </div>

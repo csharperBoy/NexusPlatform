@@ -13,7 +13,7 @@ import type { PaginationState, SelectionMode } from '../slices/types';
 import {
   createDataSlice, createSelectionListsSlice, createFiltersSlice,
   createEditingSlice, createPermissionsSlice, createSelectionSlice,
-  createDeleteSlice, createSaveSlice, createPaginationSlice, createFormSlice,
+  createDeleteSlice, createSaveSlice, createPaginationSlice, createFormSlice,createSortingSlice
 } from '../slices';
 
 export interface FlatStoreConfig<
@@ -61,6 +61,7 @@ export function createFlatStore<TDto extends BaseEntity, TCreateCmd, TUpdateCmd,
       ...createFiltersSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createEditingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createPermissionsSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
+      ...createSortingSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSelectionSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>({ mode: config.selectionMode ?? 'multi' })(s, g, a),
       ...createDeleteSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>()(s, g, a),
       ...createSaveSlice<TDto, TCreateCmd, TUpdateCmd, TSearchReq>(strategy)(s, g, a),

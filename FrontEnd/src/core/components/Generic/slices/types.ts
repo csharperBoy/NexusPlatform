@@ -27,7 +27,8 @@ export interface DataSlice<TDto extends BaseEntity> {
   setItems: (updater: TDto[] | ((prev: TDto[]) => TDto[])) => void;
   setInitialItems: (items: TDto[]) => void;
   resetToInitial: () => void;
-  clearError: () => void;
+  clearError: () => void;  
+  refresh: (opts?: _Opt) => Promise<void>;  
 }
 
 // ─── SelectionLists ────────────────────────────────────
@@ -93,9 +94,18 @@ export interface DeleteSlice<TDto extends BaseEntity> {
   deleteTarget: DeleteTarget<TDto> | null;
   isDeleting: boolean;
   deleteError: string | null;
+
+  bulkDeleteOpen: boolean;
+  isBulkDeleting: boolean;
+  bulkDeleteError: string | null;
+
   openDeleteModal: (item: TDto, title?: string) => void;
   closeDeleteModal: () => void;
   confirmDelete: () => Promise<void>;
+
+  openBulkDeleteModal: () => void;
+  closeBulkDeleteModal: () => void;
+  confirmBulkDelete: () => Promise<void>;
 }
 
 // ─── Save ──────────────────────────────────────────────
@@ -156,4 +166,18 @@ export interface TreeSlice<TDto extends HierarchicalEntity> {
   moveNodes: (ids: string[], targetParentId: string | null) => DropCheckResult;
   addChild: (parentId: string | null) => string | null;
   discardNew: (id: string) => void;
+}
+
+export type SortDirection = 'asc' | 'desc';
+
+export interface SortState {
+  key: string | null;
+  direction: SortDirection;
+}
+
+export interface SortingSlice {
+  sortState: SortState;
+  setSort: (key: string, direction: SortDirection) => void;
+  toggleSort: (key: string) => void;
+  clearSort: () => void;
 }

@@ -2,7 +2,7 @@ import type { BaseEntity, HierarchicalEntity } from '../api/entities';
 import type {
   CrudSliceCore, DataSlice, SelectionListsSlice, FiltersSlice, EditingSlice,
   PermissionsSlice, SelectionSlice, DeleteSlice, SaveSlice, PaginationSlice,
-  FormSlice, TreeSlice,
+  FormSlice, SortingSlice, TreeSlice,
 } from './types';
 
 export type CrudBaseState<
@@ -20,7 +20,8 @@ export type CrudBaseState<
   DeleteSlice<TDto> &
   SaveSlice &
   PaginationSlice &
-  FormSlice<TDto>;
+  FormSlice<TDto> &
+  SortingSlice;
 
 export type FlatStoreState<TDto extends BaseEntity, TCreateCmd, TUpdateCmd, TSearchReq = unknown> =
   CrudBaseState<TDto, TCreateCmd, TUpdateCmd, TSearchReq>;

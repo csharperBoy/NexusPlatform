@@ -167,7 +167,10 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
   // tableMaxHeight: 600,  
   stickyAction: 'left',  
   stickyActionWidth: 100,
-  
+  enableSort: true,
+  enableRefreshButton: true,
+  enableBulkDelete: true,
+  guardUnsavedChanges: true,
   serverFilterDefs: [
     {
       key: 'searchText',

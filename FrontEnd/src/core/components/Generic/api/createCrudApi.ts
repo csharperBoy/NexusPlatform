@@ -65,6 +65,11 @@ export function createCrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown
         query.take = params.pagination.pageSize;
         query.skip = params.pagination.pageIndex * params.pagination.pageSize;
       }
+      // NEW:
+      if (params?.sort) {
+        query.sortBy = params.sort.by;
+        query.sortDirection = params.sort.direction;
+      }
       const res = await getApi().get(`${base}/GetList`, {
         ...baseConfig(opts),
         params: Object.keys(query).length > 0 ? query : undefined,

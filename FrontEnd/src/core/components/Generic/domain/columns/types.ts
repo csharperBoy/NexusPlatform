@@ -80,4 +80,9 @@ export interface ColumnDef<T> {
   excelMatchByDisplay?: boolean;
   /** جداکننده برای multi-select/taginput در اکسل (پیش‌فرض: /[،,;؛]/) */
   excelSeparator?: RegExp;
+  
+  /** قابل مرتب‌سازی؟ پیش‌فرض: true (اگر sorting فعال باشد) */
+  sortable?: boolean;
+  /** کلید فیلد برای sort (اگر با key فرق دارد — مثلاً virtual column) */
+  sortKey?: string;
 }
