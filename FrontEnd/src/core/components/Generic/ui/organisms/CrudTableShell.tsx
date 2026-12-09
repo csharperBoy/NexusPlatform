@@ -178,11 +178,11 @@ export function CrudTableShell<T extends BaseEntity>({
   };
 
   return (
-    <div
+       <div
       ref={scrollRef}
       onScroll={isScrollable ? handleScroll : undefined}
       style={scrollStyles}
-      className="overflow-auto w-full max-w-full min-w-0 [contain:inline-size] rounded-xl border border-gray-200 shadow-sm bg-white dark:border-gray-700 dark:bg-gray-800"
+      className="overflow-auto w-full max-w-full min-w-0 [contain:inline-size] bg-white dark:bg-gray-800"
     >
       <table className="w-full min-w-max text-right text-sm text-gray-700 dark:text-gray-300">
         <thead className="text-xs text-gray-700 dark:text-gray-300">

@@ -7,6 +7,11 @@
  * ────────────────────────────────────────────────────────────
  */
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { CrudPageShell } from '../ui/organisms/CrudPageShell';
+import { CrudTableToolbar } from '../ui/organisms/CrudTableToolbar';
+import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
+import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
+import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
 import {
   CrudProvider,
   createTreeStore,
@@ -32,7 +37,6 @@ import {
   useCrudTree,
   useTreeRows,
 } from '../hooks';
-import { CrudPageShell } from '../ui/organisms/CrudPageShell';
 import { CrudTableShell } from '../ui/organisms/CrudTableShell';
 import { CrudDeleteModal } from '../ui/organisms/CrudDeleteModal';
 import { CrudFormModal } from '../ui/organisms/CrudFormModal';
@@ -44,7 +48,6 @@ import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
 import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
 import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
 import { useCrudExcel } from '../hooks';
-import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
 export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = HierarchicalEntity> {
   enableAddAsRoot?: boolean;
   enableInlineAddChild?: boolean;
@@ -444,19 +447,62 @@ const expandCollapseExtras = enableExpandCollapseAll ? (
     <button
       type="button"
       onClick={expandAll}
-      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
+      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600 dark:text-gray-300"
     >
       گسترش همه
     </button>
     <button
       type="button"
       onClick={collapseAll}
-      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300"
+      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded border border-gray-300 dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600 dark:text-gray-300"
     >
       جمع‌کردن همه
     </button>
   </div>
-) : null;
+) : undefined;
+
+const tableToolbar = (
+  <CrudTableToolbar
+    search={
+      enableSearch ? (
+        <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
+      ) : undefined
+    }
+    serverFilters={
+      serverFilterDefs.length > 0 ? (
+        <CrudServerFilterBar
+          filters={serverFilterDefs}
+          values={serverFilterValues}
+          mode={serverFilterMode}
+          onChange={setServerFilter}
+          onApply={setServerFilters}
+          onClear={clearFilters}
+          selectionLists={selectionLists}
+          isLoading={isLoading}
+        />
+      ) : undefined
+    }
+    excel={
+      enableExcelImport || enableExcelExport || enableExcelTemplate ? (
+        <CrudExcelToolbar
+          enableImport={enableExcelImport}
+          enableExport={enableExcelExport}
+          enableTemplate={enableExcelTemplate}
+          isImporting={isImporting}
+          isExporting={isExporting}
+          onImport={(file) => importFromExcel(file)}
+          onExport={() =>
+            exportToExcel(
+              excelExportScope === 'all' ? items : rows.map((r) => r.node),
+            )
+          }
+          onDownloadTemplate={() => downloadExcelTemplate()}
+        />
+      ) : undefined
+    }
+    extras={expandCollapseExtras}
+  />
+);
 
 const excelToolbar = (enableExcelImport || enableExcelExport || enableExcelTemplate) ? (
   <CrudExcelToolbar
@@ -631,7 +677,7 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
     </div>
   );
 }
-  return (
+    return (
     <CrudPageShell
       title={title}
       totalCount={items.length}
@@ -644,30 +690,86 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       onReset={resetChanges}
       onAdd={enableAddAsRoot && canCreate ? () => handleAddChild(null) : undefined}
       addLabel="افزودن ریشه"
-       error={displayError ?? excelError}
-  successMessage={successMessage ?? excelSuccessMessage}
-      enableSearch={enableSearch}
-      globalSearch={globalSearch}
-      onGlobalSearchChange={setGlobalSearch}
-      serverFilterDefs={serverFilterDefs}
-      serverFilterMode={serverFilterMode}
-      serverFilterValues={serverFilterValues}
-      onServerFilterChange={setServerFilter}
-      onServerFilterApply={setServerFilters}
-      onServerFilterClear={clearFilters}
-      selectionLists={selectionLists}
-      isLoading={isLoading}
-        searchBarExtras={combinedExtras}
-      beforeTable={beforeTable}
-      table={table}
-      footer={footer}
-      modals={modals}
       onRefresh={enableRefreshButton ? () => refresh() : undefined}
-  isRefreshing={isLoading}
-  bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
-  onBulkDelete={enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined}
-  isBulkDeleting={isBulkDeleting}
-  
+      isRefreshing={isLoading}
+      bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
+      onBulkDelete={enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined}
+      isBulkDeleting={isBulkDeleting}
+      error={displayError ?? excelError}
+      successMessage={successMessage ?? excelSuccessMessage}
+      toolbar={tableToolbar}
+      beforeTable={beforeTable}
+      table={
+        <CrudTableShell<TDto>
+          columns={tableColumns}
+          rows={displayedRows.map((r) => r.node)}
+          getRowKey={(item) => item.id}
+          isLoading={isLoading}
+          emptyMessage="رکوردی یافت نشد."
+          showColumnFilters={enableColumnFilter}
+          columnFilters={columnFilters}
+          onColumnFilterChange={setColumnFilter}
+          showDragColumn={enableDragDrop}
+          showStatusColumn={enableStatusColumn}
+          showActionsColumn={showActionsColumn}
+          stickyAction={stickyAction}
+          stickyActionWidth={stickyActionWidth}
+          maxHeight={tableMaxHeight}
+          onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
+          hasMore={paginationMode === 'infinite' ? hasMore : undefined}
+          loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
+          sortState={sortState}
+          onSortClick={enableSort ? toggleSort : undefined}
+          sortEnabled={enableSort}
+          renderRow={(item, stickyLayout) => {
+            const row = displayedRows.find((r) => r.node.id === item.id);
+            if (!row) return <tr key={item.id} />;
+            return (
+              <TreeRow<TDto>
+                row={row}
+                columns={tableColumns}
+                selectionLists={selectionLists}
+                showStatusColumn={enableStatusColumn}
+                showActionsColumn={showActionsColumn}
+                enableEdit={enableEdit}
+                enableDelete={enableDelete}
+                enableDragDrop={enableDragDrop}
+                enableInlineAddChild={enableInlineAddChild && canCreate}
+                isEditingRow={editingRowId === item.id}
+                cellEditMode={cellEditMode}
+                permissionMode={permissionMode}
+                resourcePermissions={resourcePermissions}
+                stickyLayout={stickyLayout}
+                actionWidth={stickyActionWidth ?? 100}
+                onFieldChange={setField}
+                onRowClick={handleRowClick}
+                onEdit={handleEdit}
+                onCommitRowEdit={commitRowEdit}
+                onCancelRowEdit={cancelRowEdit}
+                onDelete={handleDelete}
+                onToggleExpand={toggleExpand}
+                onAddChild={handleAddChild}
+                onDiscardNew={discardNew}
+                onDragStart={handleDragStart}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                onDragEnd={handleDragEnd}
+              />
+            );
+          }}
+        />
+      }
+      footer={
+        paginationMode !== 'none' && paginationMode !== 'infinite' && pagination ? (
+          <CrudPagination
+            pagination={pagination}
+            onChange={setPagination}
+            totalFiltered={rows.length}
+          />
+        ) : undefined
+      }
+      modals={modals}
     />
   );
 }
