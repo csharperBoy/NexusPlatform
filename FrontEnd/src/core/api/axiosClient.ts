@@ -91,13 +91,20 @@ Object.entries(apiModules).forEach(([moduleName, baseURL]) => {
     },
   });
 
-  /* ===========================
+    /* ===========================
      REQUEST INTERCEPTOR
   =========================== */
   client.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
-      // اولویت: holder سنکرون (همیشه up-to-date بعد از login/refresh)
-      // fallback: storage (فقط اگر holder خالی بود، مثلاً بلافاصله بعد از reload)
+      // ۱. اعمال اجباری withCredentials برای همه‌ی درخواست‌ها
+      config.withCredentials = true;
+
+      // ۲. روی /auth/refresh هرگز Authorization نفرست (تا بک‌اند از کوکی استفاده کند)
+      if (config.url?.includes("/auth/refresh")) {
+        return config;
+      }
+
+      // ۳. تزریق توکن
       const token = getInMemoryToken() ?? (await storageAdapter.getAccessToken());
       if (token) {
         config.headers.set("Authorization", `Bearer ${token}`);

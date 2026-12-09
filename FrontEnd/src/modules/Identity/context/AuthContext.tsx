@@ -130,53 +130,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   /* ===========================
      SILENT REFRESH ON LOAD (Update for Offline/Mobile)
   =========================== */
+    /* ===========================
+     RESTORE SESSION ON LOAD
+  =========================== */
   useEffect(() => {
     if (refreshAttempted.current) return;
     refreshAttempted.current = true;
 
-    const initAuth = async () => {
+    const restoreSession = async () => {
       try {
-        // تلاش برای رفرش توکن از سرور (در حالت وب/آنلاین)
-        const res = await identityApi.refresh();
-        setAccessToken(res.accessToken);
-        setUser({ id: res.userId, userName: res.userName });
-        
-        // همگام‌سازی توکن جدید با استوریج
-        await storageAdapter.setAccessToken(res.accessToken);
-        await storageAdapter.setItem('user_info', JSON.stringify({ id: res.userId, userName: res.userName }));
-        
-            } catch (err: unknown) {
-        // تفکیک «آفلاین واقعی» از «سرور صریحاً رد کرد»
-        // اگر err.response وجود دارد، یعنی سرور پاسخ داده (401/403/500) → توکن معتبر نیست
-        const isNetworkError = !(err as { response?: unknown })?.response;
+        const savedToken = await storageAdapter.getAccessToken();
+        const savedUserInfoString = await storageAdapter.getItem("user_info");
 
-        if (isNetworkError) {
-          // فقط در حالت آفلاین واقعی: تلاش برای استفاده از توکن ذخیره‌شده
-          const savedToken = await storageAdapter.getAccessToken();
-          const savedUserInfoString = await storageAdapter.getItem('user_info');
-
-          if (savedToken && savedUserInfoString) {
-            try {
-              setAccessToken(savedToken);
-              setUser(JSON.parse(savedUserInfoString));
-              return; // ← از fallback با موفقیت استفاده شد
-            } catch {
-              // JSON نامعتبر بود → به پاک‌سازی برو
-            }
+        if (savedToken && savedUserInfoString) {
+          try {
+            setAccessToken(savedToken);
+            setUser(JSON.parse(savedUserInfoString));
+          } catch {
+            // user_info خراب → پاک‌سازی
+            setAccessToken(null);
+            setUser(null);
+            await storageAdapter.removeAccessToken();
+            await storageAdapter.removeItem("user_info");
           }
+        } else if (savedToken) {
+          // توکن داریم ولی user_info نداریم → از توکن استفاده کن
+          setAccessToken(savedToken);
         }
-
-        // سرور رد کرد یا fallback معتبر نبود → پاک‌سازی کامل
-        setAccessToken(null);
-        setUser(null);
-        await storageAdapter.removeAccessToken();
-        await storageAdapter.removeItem('user_info');
+        // اگر هیچ‌کدام نبود: کاربر logout می‌ماند
       } finally {
         setIsLoading(false);
       }
     };
 
-    initAuth();
+    restoreSession();
   }, []);
 
   return (
