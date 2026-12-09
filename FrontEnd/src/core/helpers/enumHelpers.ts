@@ -2,15 +2,12 @@
 import type { SelectionListDto } from "@/core/components/Generic";
 
 /**
- * تبدیل یک enum عددی به SelectionListDto.
- * 
+ * تبدیل enum عددی به SelectionListDto.
+ *
  * @param enumObj خود enum
- * @param labels اختیاری — keyed by enum VALUE (مثل [IndicatorType.Indicator]: "شاخص")
- *               یا keyed by enum KEY (مثل { Indicator: "شاخص" })
- * 
- * - value = String(enum value) → با data در DB هم‌خوان
- * - label = enum key (نام انگلیسی)
- * - display = برچسب فارسی، یا در نبودش label
+ * @param labels اختیاری — keyed by VALUE (مثل `[IndicatorType.Indicator]: "شاخص"`)
+ *               یا keyed by NAME (مثل `{ Indicator: "شاخص" }`).
+ *               هر دو پذیرفته می‌شود.
  */
 export function enumToSelectionList<T extends Record<string, string | number>>(
   enumObj: T,

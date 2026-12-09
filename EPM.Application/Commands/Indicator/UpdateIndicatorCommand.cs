@@ -16,7 +16,7 @@ namespace EPM.Application.Commands.Indicator
         Optional<IndicatorPeriod> Period,
         Optional<IndicatorMeasure> Measure,
         Optional<IndicatorDesirability> Desirability,
-        Optional<string> LkpForm,
+        Optional<string?> LkpForm,
         Optional<string?> Formula,
         Optional<string?> Description,
         Optional<DateTime?> EffectiveFrom,

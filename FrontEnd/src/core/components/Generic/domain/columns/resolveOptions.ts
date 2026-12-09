@@ -1,5 +1,6 @@
 import type { SelectionListDto } from '../../api/entities';
 import type { ColumnDef } from './types';
+import { normalizePersianText } from '../utils/normalizeText';
 
 /**
  * گرفتن گزینه‌های یک ستون:
@@ -39,13 +40,15 @@ export function findOptionId(
   options: SelectionListDto[],
   raw: string,
 ): string | null {
-  const t = raw.trim().toLowerCase();
+  const t = normalizePersianText(raw);
   if (!t) return null;
-  const found = options.find(
-    (o) =>
-      o.value.toLowerCase() === t ||
-      (o.display && o.display.toLowerCase() === t) ||
-      (o.label && o.label.toLowerCase() === t),
-  );
+
+  const found = options.find((o) => {
+    if (normalizePersianText(o.value) === t) return true;
+    if (o.display && normalizePersianText(o.display) === t) return true;
+    if (o.label && normalizePersianText(o.label) === t) return true;
+    return false;
+  });
+
   return found ? found.value : null;
 }

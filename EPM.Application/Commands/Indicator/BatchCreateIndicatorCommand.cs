@@ -50,7 +50,7 @@ namespace EPM.Application.Commands.Indicator
                          command.Period,
                          command.Measure,
                          command.Desirability,
-                         command.LkpForm,
+                         command.LkpForm ?? "",
                          command.Formula,
                          command.Description,
                          command.EffectiveFrom,

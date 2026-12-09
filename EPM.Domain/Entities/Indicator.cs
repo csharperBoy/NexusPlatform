@@ -111,8 +111,8 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
         Optional<IndicatorPeriod> period,
         Optional<IndicatorMeasure> measure,
         Optional<IndicatorDesirability> desirability,
-        Optional<string> lkpForm,
-        Optional<string> formula,          // ← string?
+        Optional<string?> lkpForm,
+        Optional<string?> formula,          // ← string?
         Optional<string?> description,      // ← string?
         Optional<DateTime?> effectiveFrom,
         Optional<DateTime?> effectiveTo,
@@ -157,7 +157,7 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
         }
         if (lkpForm.IsSet && !string.Equals(lkpForm.Value.Trim(), this.LkpForm.Trim(), StringComparison.Ordinal))
         {
-            this.LkpForm = lkpForm.Value;
+            this.LkpForm = lkpForm.Value ?? "";
             hasChanges = true;
         }
         if (formula.IsSet && !string.Equals(formula.Value?.Trim(), this.Formula?.Trim(), StringComparison.Ordinal))

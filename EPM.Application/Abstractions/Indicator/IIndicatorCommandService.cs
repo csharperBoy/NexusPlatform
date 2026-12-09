@@ -37,7 +37,7 @@ namespace EPM.Application.Abstractions.Indicator
             Optional<IndicatorPeriod> _Period,
             Optional<IndicatorMeasure> _Measure,
             Optional<IndicatorDesirability> _Desirability,
-            Optional<string> _LkpForm,
+            Optional<string?> _LkpForm,
             Optional<string?> _Formula,
             Optional<string?> _Description,
             Optional<DateTime?> _EffectiveFrom,

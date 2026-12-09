@@ -78,7 +78,7 @@ namespace EPM.Infrastructure.Services.Indicator
             indicator.AddDomainEvent(new ChangeIndicatorEvent(indicator.Id));
 
         }
-        public async Task<bool> UpdateAsync(Guid id, Optional<string> _Code, Optional<string> _Title, Optional<IndicatorType> _Type, Optional<IndicatorManuality> _Manuality, Optional<IndicatorPeriod> _Period, Optional<IndicatorMeasure> _Measure, Optional<IndicatorDesirability> _Desirability, Optional<string> _LkpForm, Optional<string?> _Formula, Optional<string?> _Description, Optional<DateTime?> _EffectiveFrom, Optional<DateTime?> _EffectiveTo, Optional<bool> _IsCurrent)
+        public async Task<bool> UpdateAsync(Guid id, Optional<string> _Code, Optional<string> _Title, Optional<IndicatorType> _Type, Optional<IndicatorManuality> _Manuality, Optional<IndicatorPeriod> _Period, Optional<IndicatorMeasure> _Measure, Optional<IndicatorDesirability> _Desirability, Optional<string?> _LkpForm, Optional<string?> _Formula, Optional<string?> _Description, Optional<DateTime?> _EffectiveFrom, Optional<DateTime?> _EffectiveTo, Optional<bool> _IsCurrent)
         {
             var indicator = await _uow.Indicators.GetByIdAsync(id);
             if (indicator is null || indicator.IsRemove)
