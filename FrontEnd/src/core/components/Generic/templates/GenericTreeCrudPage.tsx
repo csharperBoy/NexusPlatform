@@ -13,6 +13,7 @@ import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
 import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
 import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
 import { isAnyFilterActive } from '../domain/filters/matches';
+import { buildPreOrderList } from '../domain/tree/preOrder';
 import {
   CrudProvider,
   createTreeStore,
@@ -500,21 +501,21 @@ const beforeTable = enableDragDrop ? (
 ) : undefined;
 
 const handleExportExcel = () => {
-  if (excelExportScope === 'all') {
-    // 'all' → همه‌ی آیتم‌های لود شده (صرف‌نظر از فیلتر و expand)
-    exportToExcel(items);
-    return;
-  }
+  // ─── ۱. آیتم‌های پایه ───
+  // - 'all' → همه (صرف‌نظر از فیلتر و expand/collapse)
+  // - 'filtered' + فیلتر فعال → matched + ancestors (از rows)
+  // - 'filtered' + بدون فیلتر → همه
+  const baseItems = (() => {
+    if (excelExportScope === 'all') return items;
+    const hasFilter = isAnyFilterActive(globalSearch, columnFilters);
+    if (!hasFilter) return items;
+    return rows.map((r) => r.node);
+  })();
 
-  // 'filtered' →
-  //   - اگر فیلتری فعال نیست: همه (چون expand/collapse فقط UI state است)
-  //   - اگر فیلتر فعال است: matched + ancestors (که flattenTree می‌دهد)
-  const hasFilter = isAnyFilterActive(globalSearch, columnFilters);
-  if (!hasFilter) {
-    exportToExcel(items);
-  } else {
-    exportToExcel(rows.map((r) => r.node));
-  }
+  // ─── ۲. مرتب‌سازی depth-first (والد قبل از فرزندان) ───
+  const orderedItems = buildPreOrderList(baseItems, sortChildren);
+
+  exportToExcel(orderedItems);
 };
 
 const tableToolbar = (
