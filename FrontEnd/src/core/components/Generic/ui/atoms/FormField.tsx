@@ -66,17 +66,16 @@ export function FormField<T>({
     );
   }
 
-  if (col.type === 'taginput') {
-    return (
-      <div className={disabled ? 'pointer-events-none opacity-60' : ''}>
-        <TagInput
-          value={(value as string[]) ?? []}
-          onChange={(vals) => onChange(vals)}
-          placeholder={placeholder}
-        />
-      </div>
-    );
-  }
+if (col.type === 'taginput') {
+  return (
+    <TagInput
+      value={(value as string[]) ?? []}
+      onChange={(vals) => onChange(vals)}
+      placeholder={placeholder}
+      disabled={disabled}
+    />
+  );
+}
 
   if (col.type === 'boolean' || col.valueType === 'boolean') {
     return (

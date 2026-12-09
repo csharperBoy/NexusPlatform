@@ -167,7 +167,7 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
 
    enableView: true,
   viewPresentation: 'modal',
-  rowDoubleClickAction: 'view',
+  rowDoubleClickAction: 'auto',
 
   serverFilterDefs: [
     {
