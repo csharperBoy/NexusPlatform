@@ -21,13 +21,10 @@ export const useLoginForm = (onSuccess?: () => void) => {
         userIdentifier: identifier,
         password,
       });
-console.log("Login response:", res); // اینجا باید accessToken را ببینیم
-    
-      login(res);
-      console.log("after login call"); // ببینیم تا اینجا می‌رسد؟
+      // await کن تا storage save تمام شود قبل از navigate
+      await login(res);
     
       onSuccess?.();
-      console.log("after login call 2");
     } catch (err: any) {
       console.error("Login error:", err); // اینجا خطا را نشان می‌دهد
     

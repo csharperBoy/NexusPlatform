@@ -7,6 +7,7 @@ import axios, {
 import { storageAdapter } from "@/core/storage/storageAdapter";
 import { offlineQueue } from "./offlineQueue";
 import { OfflineStrategy } from "./apiOptions";
+import { getInMemoryToken, setInMemoryToken } from "@/modules/Identity/context/tokenHolder";
 
 /* ============================================================
    AXIOS TYPE EXTENSION
@@ -95,7 +96,9 @@ Object.entries(apiModules).forEach(([moduleName, baseURL]) => {
   =========================== */
   client.interceptors.request.use(
     async (config: InternalAxiosRequestConfig) => {
-      const token = await storageAdapter.getAccessToken();
+      // اولویت: holder سنکرون (همیشه up-to-date بعد از login/refresh)
+      // fallback: storage (فقط اگر holder خالی بود، مثلاً بلافاصله بعد از reload)
+      const token = getInMemoryToken() ?? (await storageAdapter.getAccessToken());
       if (token) {
         config.headers.set("Authorization", `Bearer ${token}`);
       }
@@ -201,12 +204,15 @@ Object.entries(apiModules).forEach(([moduleName, baseURL]) => {
 
           const newToken = refreshResponse.data.accessToken;
 
+          // هر دو (holder + storage) را آپدیت کن — holder برای درخواست‌های بعدی
+          setInMemoryToken(newToken);
           await storageAdapter.setAccessToken(newToken);
           onRefreshed(newToken);
 
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
           return client(originalRequest);
         } catch (refreshError) {
+          setInMemoryToken(null);
           await storageAdapter.removeAccessToken();
           window.dispatchEvent(new CustomEvent('auth:unauthorized'));
           return Promise.reject(refreshError);

@@ -9,8 +9,11 @@ import React, {
   useCallback,
 } from "react";
 import { identityApi } from "../api/identityApi";
-import { storageAdapter } from "@/core/storage/storageAdapter"; // اضافه شد
-
+import { storageAdapter } from "@/core/storage/storageAdapter";
+import {
+  getInMemoryToken,
+  setInMemoryToken,
+} from "./tokenHolder";
 interface UserInfo {
   id: string;
   userName: string;
@@ -25,7 +28,7 @@ interface AuthContextType {
     accessToken: string;
     userId: string;
     userName: string;
-  }) => void;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   setAccessToken: (token: string | null) => void;
 }
@@ -36,14 +39,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
    GLOBAL ACCESS TOKEN HOLDER (for axios)
 ============================================================ */
 
-let inMemoryAccessToken: string | null = null;
-
+// re-export از tokenHolder تا بقیه‌ی کد بدون تغییر کار کند
 export function getAccessToken(): string | null {
-  return inMemoryAccessToken;
+  return getInMemoryToken();
 }
 
-export function setGlobalAccessToken(token: string | null) {
-  inMemoryAccessToken = token;
+export function setGlobalAccessToken(token: string | null): void {
+  setInMemoryToken(token);
 }
 
 /* ============================================================
@@ -143,21 +145,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         await storageAdapter.setAccessToken(res.accessToken);
         await storageAdapter.setItem('user_info', JSON.stringify({ id: res.userId, userName: res.userName }));
         
-      } catch {
-        // اضافه شد: حالت آفلاین یا موبایل!
-        // اگر سرور در دسترس نبود یا کوکی کار نکرد، توکن ذخیره شده در دیتابیس لوکال را می‌خوانیم
-        const savedToken = await storageAdapter.getAccessToken();
-        const savedUserInfoString = await storageAdapter.getItem('user_info');
+            } catch (err: unknown) {
+        // تفکیک «آفلاین واقعی» از «سرور صریحاً رد کرد»
+        // اگر err.response وجود دارد، یعنی سرور پاسخ داده (401/403/500) → توکن معتبر نیست
+        const isNetworkError = !(err as { response?: unknown })?.response;
 
-        if (savedToken && savedUserInfoString) {
-          setAccessToken(savedToken);
-          setUser(JSON.parse(savedUserInfoString));
-        } else {
-          setAccessToken(null);
-          setUser(null);
-          await storageAdapter.removeAccessToken();
-          await storageAdapter.removeItem('user_info');
+        if (isNetworkError) {
+          // فقط در حالت آفلاین واقعی: تلاش برای استفاده از توکن ذخیره‌شده
+          const savedToken = await storageAdapter.getAccessToken();
+          const savedUserInfoString = await storageAdapter.getItem('user_info');
+
+          if (savedToken && savedUserInfoString) {
+            try {
+              setAccessToken(savedToken);
+              setUser(JSON.parse(savedUserInfoString));
+              return; // ← از fallback با موفقیت استفاده شد
+            } catch {
+              // JSON نامعتبر بود → به پاک‌سازی برو
+            }
+          }
         }
+
+        // سرور رد کرد یا fallback معتبر نبود → پاک‌سازی کامل
+        setAccessToken(null);
+        setUser(null);
+        await storageAdapter.removeAccessToken();
+        await storageAdapter.removeItem('user_info');
       } finally {
         setIsLoading(false);
       }
