@@ -136,7 +136,7 @@ export const createExcelSlice = <
     }
   },
 
-  exportToExcel: async (items: TDto[], filenameOverride?: string) => {
+    exportToExcel: async (items: TDto[], filenameOverride?: string) => {
     const state = get();
     set({ isExporting: true, excelError: null, excelSuccessMessage: null });
     try {
@@ -144,10 +144,18 @@ export const createExcelSlice = <
         filenameOverride ??
         state.excelExportFilename ??
         `${state.columns[0]?.label ?? 'export'}-${new Date().toISOString().slice(0, 10)}.xlsx`;
-      exportToXlsx(items, state.columns, state.selectionLists, filename);
+
+      exportToXlsx(items, state.columns, state.selectionLists, filename, {
+        parentHeader: state.excelParentHeader,
+        matchKey: state.excelMatchKey,
+      });
+
       set({ isExporting: false });
     } catch (err: any) {
-      set({ isExporting: false, excelError: 'خطا در خروجی اکسل: ' + (err?.message ?? '') });
+      set({
+        isExporting: false,
+        excelError: 'خطا در خروجی اکسل: ' + (err?.message ?? ''),
+      });
     }
   },
 

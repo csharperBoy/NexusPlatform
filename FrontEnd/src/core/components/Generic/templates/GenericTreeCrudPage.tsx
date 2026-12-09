@@ -12,6 +12,7 @@ import { CrudTableToolbar } from '../ui/organisms/CrudTableToolbar';
 import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
 import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
 import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
+import { isAnyFilterActive } from '../domain/filters/matches';
 import {
   CrudProvider,
   createTreeStore,
@@ -461,48 +462,6 @@ const expandCollapseExtras = enableExpandCollapseAll ? (
   </div>
 ) : undefined;
 
-const tableToolbar = (
-  <CrudTableToolbar
-    search={
-      enableSearch ? (
-        <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
-      ) : undefined
-    }
-    serverFilters={
-      serverFilterDefs.length > 0 ? (
-        <CrudServerFilterBar
-          filters={serverFilterDefs}
-          values={serverFilterValues}
-          mode={serverFilterMode}
-          onChange={setServerFilter}
-          onApply={setServerFilters}
-          onClear={clearFilters}
-          selectionLists={selectionLists}
-          isLoading={isLoading}
-        />
-      ) : undefined
-    }
-    excel={
-      enableExcelImport || enableExcelExport || enableExcelTemplate ? (
-        <CrudExcelToolbar
-          enableImport={enableExcelImport}
-          enableExport={enableExcelExport}
-          enableTemplate={enableExcelTemplate}
-          isImporting={isImporting}
-          isExporting={isExporting}
-          onImport={(file) => importFromExcel(file)}
-          onExport={() =>
-            exportToExcel(
-              excelExportScope === 'all' ? items : rows.map((r) => r.node),
-            )
-          }
-          onDownloadTemplate={() => downloadExcelTemplate()}
-        />
-      ) : undefined
-    }
-    extras={expandCollapseExtras}
-  />
-);
 
 const excelToolbar = (enableExcelImport || enableExcelExport || enableExcelTemplate) ? (
   <CrudExcelToolbar
@@ -539,6 +498,76 @@ const beforeTable = enableDragDrop ? (
     onDrop={handleRootDrop}
   />
 ) : undefined;
+
+const handleExportExcel = () => {
+  if (excelExportScope === 'all') {
+    // 'all' → همه‌ی آیتم‌های لود شده (صرف‌نظر از فیلتر و expand)
+    exportToExcel(items);
+    return;
+  }
+
+  // 'filtered' →
+  //   - اگر فیلتری فعال نیست: همه (چون expand/collapse فقط UI state است)
+  //   - اگر فیلتر فعال است: matched + ancestors (که flattenTree می‌دهد)
+  const hasFilter = isAnyFilterActive(globalSearch, columnFilters);
+  if (!hasFilter) {
+    exportToExcel(items);
+  } else {
+    exportToExcel(rows.map((r) => r.node));
+  }
+};
+
+const tableToolbar = (
+  <CrudTableToolbar
+    search={
+      enableSearch ? (
+        <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
+      ) : undefined
+    }
+    serverFilters={
+      serverFilterDefs.length > 0 ? (
+        <CrudServerFilterBar
+          filters={serverFilterDefs}
+          values={serverFilterValues}
+          mode={serverFilterMode}
+          onChange={setServerFilter}
+          onApply={setServerFilters}
+          onClear={clearFilters}
+          selectionLists={selectionLists}
+          isLoading={isLoading}
+        />
+      ) : undefined
+    }
+    onAdd={
+      enableAddAsRoot && canCreate ? () => handleAddChild(null) : undefined
+    }
+    addLabel="افزودن ریشه"
+    // ─── دکمه‌ی addInline در درخت وجود ندارد ───
+    // inline add در درخت از ＋ روی هر ردیف است (enableInlineAddChild)
+    onBulkDelete={
+      enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined
+    }
+    bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
+    isBulkDeleting={isBulkDeleting}
+    onRefresh={enableRefreshButton ? () => refresh() : undefined}
+    isRefreshing={isLoading}
+    excel={
+      enableExcelImport || enableExcelExport || enableExcelTemplate ? (
+        <CrudExcelToolbar
+          enableImport={enableExcelImport}
+          enableExport={enableExcelExport}
+          enableTemplate={enableExcelTemplate}
+          isImporting={isImporting}
+          isExporting={isExporting}
+          onImport={(file) => importFromExcel(file)}
+          onExport={handleExportExcel}
+          onDownloadTemplate={() => downloadExcelTemplate()}
+        />
+      ) : undefined
+    }
+    extras={expandCollapseExtras}
+  />
+);
 
   const table = (
     <CrudTableShell<TDto>
@@ -652,6 +681,8 @@ const beforeTable = enableDragDrop ? (
       )}
     </>
   );
+
+  
 if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
   if (renderFormPage) {
     return (
@@ -679,22 +710,14 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
 }
     return (
     <CrudPageShell
-      title={title}
+    title={title}
       totalCount={items.length}
-      selectedCount={selectedIds.size}
       newCount={newCount}
       modifiedCount={modifiedCount}
       hasChanges={hasChanges}
       saving={saving}
       onSave={() => runSave()}
       onReset={resetChanges}
-      onAdd={enableAddAsRoot && canCreate ? () => handleAddChild(null) : undefined}
-      addLabel="افزودن ریشه"
-      onRefresh={enableRefreshButton ? () => refresh() : undefined}
-      isRefreshing={isLoading}
-      bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
-      onBulkDelete={enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined}
-      isBulkDeleting={isBulkDeleting}
       error={displayError ?? excelError}
       successMessage={successMessage ?? excelSuccessMessage}
       toolbar={tableToolbar}

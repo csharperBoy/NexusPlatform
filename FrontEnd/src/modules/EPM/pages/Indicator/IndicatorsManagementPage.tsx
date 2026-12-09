@@ -153,7 +153,7 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
   stickyActionWidth: 100,
   
     // ─── Server pagination + sort ───
-  paginationMode: 'server',
+  paginationMode: 'infinite',
   enableSort: true,
   enableRefreshButton: true,
   enableBulkDelete: true,

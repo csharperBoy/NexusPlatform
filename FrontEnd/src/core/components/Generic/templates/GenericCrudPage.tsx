@@ -228,45 +228,6 @@ const excelToolbar = (enableExcelImport || enableExcelExport || enableExcelTempl
   />
 ) : undefined;
 
-const tableToolbar = (
-  <CrudTableToolbar
-    search={
-      enableSearch ? (
-        <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
-      ) : undefined
-    }
-    serverFilters={
-      serverFilterDefs.length > 0 ? (
-        <CrudServerFilterBar
-          filters={serverFilterDefs}
-          values={serverFilterValues}
-          mode={serverFilterMode}
-          onChange={setServerFilter}
-          onApply={setServerFilters}
-          onClear={clearFilters}
-          selectionLists={selectionLists}
-          isLoading={isLoading}
-        />
-      ) : undefined
-    }
-    excel={
-      enableExcelImport || enableExcelExport || enableExcelTemplate ? (
-        <CrudExcelToolbar
-          enableImport={enableExcelImport}
-          enableExport={enableExcelExport}
-          enableTemplate={enableExcelTemplate}
-          isImporting={isImporting}
-          isExporting={isExporting}
-          onImport={(file) => importFromExcel(file)}
-          onExport={() =>
-            exportToExcel(excelExportScope === 'all' ? items : filteredItems)
-          }
-          onDownloadTemplate={() => downloadExcelTemplate()}
-        />
-      ) : undefined
-    }
-  />
-);
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { pagination, setPagination } = useCrudPagination<any, any>();
   const { resourcePermissions } = useCrudPermissions<any, any>();
@@ -385,6 +346,54 @@ const handleEdit = useCallback(
   const showModalAddButton = enableAdd && canCreate && addPresentation !== 'inline';
   const showInlineAddButton = enableAdd && canCreate && (addPresentation === 'inline' || enableAddInline);
 
+const tableToolbar = (
+  <CrudTableToolbar
+    search={
+      enableSearch ? (
+        <CrudSearchBar value={globalSearch} onChange={setGlobalSearch} />
+      ) : undefined
+    }
+    serverFilters={
+      serverFilterDefs.length > 0 ? (
+        <CrudServerFilterBar
+          filters={serverFilterDefs}
+          values={serverFilterValues}
+          mode={serverFilterMode}
+          onChange={setServerFilter}
+          onApply={setServerFilters}
+          onClear={clearFilters}
+          selectionLists={selectionLists}
+          isLoading={isLoading}
+        />
+      ) : undefined
+    }
+    onAdd={showModalAddButton ? handleAddModal : undefined}
+    onAddInline={showInlineAddButton ? handleAddInline : undefined}
+    onBulkDelete={
+      enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined
+    }
+    bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
+    isBulkDeleting={isBulkDeleting}
+    onRefresh={enableRefreshButton ? () => refresh() : undefined}
+    isRefreshing={isLoading}
+    excel={
+      enableExcelImport || enableExcelExport || enableExcelTemplate ? (
+        <CrudExcelToolbar
+          enableImport={enableExcelImport}
+          enableExport={enableExcelExport}
+          enableTemplate={enableExcelTemplate}
+          isImporting={isImporting}
+          isExporting={isExporting}
+          onImport={(file) => importFromExcel(file)}
+          onExport={() =>
+            exportToExcel(excelExportScope === 'all' ? items : filteredItems)
+          }
+          onDownloadTemplate={() => downloadExcelTemplate()}
+        />
+      ) : undefined
+    }
+  />
+);
   const table = (
     <CrudTableShell<TDto>
       columns={tableColumns}
@@ -512,22 +521,14 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
 
     return (
     <CrudPageShell
-      title={title}
+     title={title}
       totalCount={items.length}
-      selectedCount={selectedIds.size}
       newCount={newCount}
       modifiedCount={modifiedCount}
       hasChanges={hasChanges}
       saving={saving}
       onSave={() => runSave()}
       onReset={resetChanges}
-      onAdd={showModalAddButton ? handleAddModal : undefined}
-      onAddInline={showInlineAddButton ? handleAddInline : undefined}
-      onRefresh={enableRefreshButton ? () => refresh() : undefined}
-      isRefreshing={isLoading}
-      bulkDeleteCount={enableBulkDelete ? selectedIds.size : 0}
-      onBulkDelete={enableBulkDelete && selectedIds.size > 0 ? openBulkDeleteModal : undefined}
-      isBulkDeleting={isBulkDeleting}
       error={displayError ?? excelError}
       successMessage={successMessage ?? excelSuccessMessage}
       toolbar={tableToolbar}
