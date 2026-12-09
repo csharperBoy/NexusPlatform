@@ -41,8 +41,14 @@ export function CrudFormModal<TDto extends BaseEntity>({
 }: CrudFormModalProps<TDto>) {
   if (!open) return null;
 
-  const title =
-    mode === 'add' ? 'افزودن رکورد جدید' : mode === 'edit' ? 'ویرایش رکورد' : '';
+    const title =
+    mode === 'add'
+      ? 'افزودن رکورد جدید'
+      : mode === 'edit'
+        ? 'ویرایش رکورد'
+        : mode === 'view'
+          ? 'مشاهده رکورد'
+          : '';
 
   return (
     <div

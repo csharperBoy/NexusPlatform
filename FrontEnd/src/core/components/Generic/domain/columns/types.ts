@@ -85,4 +85,9 @@ export interface ColumnDef<T> {
   sortable?: boolean;
   /** کلید فیلد برای sort (اگر با key فرق دارد — مثلاً virtual column) */
   sortKey?: string;
+
+    /** دوبار کلیک روی سلول، محتوای آن را در modal بزرگ باز می‌کند (برای متن طولانی) */
+  cellDoubleClickModal?: boolean;
+  /** عنوان modal دوبار کلیک (پیش‌فرض: label) */
+  cellDoubleClickTitle?: string;
 }

@@ -111,3 +111,19 @@
 | `searchable-multi-select` | `core/components/Selection/SearchableMultiSelect.tsx` |
 | `portal-dropdown` | `core/components/Selection/computeDropdownPosition.ts` |
 | `keyboard-navigation` | `core/components/Selection/SearchableSelect.tsx` |
+
+## Excel
+
+| Feature | Files |
+|---|---|
+| `excel-import` | `domain/excel/parse.ts`, `domain/excel/applyFlat.ts`, `domain/excel/applyTree.ts`, `slices/excelSlice.ts`, `ui/organisms/CrudExcelToolbar.tsx` |
+| `excel-export` | `domain/excel/export.ts`, `slices/excelSlice.ts`, `ui/organisms/CrudExcelToolbar.tsx` |
+| `excel-template` | `domain/excel/template.ts`, `slices/excelSlice.ts`, `ui/organisms/CrudExcelToolbar.tsx` |
+
+## View & Double-Click
+
+| Feature | Files |
+|---|---|
+| `view-mode` | `slices/types.ts` (FormMode), `slices/formSlice.ts` (openViewForm), `ui/molecules/GenericCrudForm.tsx`, `ui/organisms/CrudFormModal.tsx`, `ui/organisms/CrudFormPageShell.tsx`, `ui/rows/*` |
+| `row-double-click` | `ui/rows/FlatRow.tsx`, `ui/rows/TreeRow.tsx`, `templates/*` |
+| `column-double-click` | `domain/columns/types.ts` (cellDoubleClickModal), `ui/organisms/CrudCellContentModal.tsx`, `ui/rows/*`, `templates/*` |

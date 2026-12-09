@@ -14,7 +14,7 @@ import type { ColumnDef } from '../domain/columns/types';
  * offline queue) از Generic باقی می‌ماند.
  */
 export interface FormRenderContext<TDto extends BaseEntity> {
-  mode: 'add' | 'edit';
+  mode: 'add' | 'edit' | 'view';  
   formTarget: TDto | null;
   formParentId: string | null;
 

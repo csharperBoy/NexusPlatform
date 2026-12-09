@@ -14,6 +14,7 @@ export function useCrudForm<TDto extends BaseEntity, C, U, S = unknown>() {
       formError: s.formError,
       openAddForm: s.openAddForm,
       openEditForm: s.openEditForm,
+      openViewForm: s.openViewForm,   // ← NEW
       closeForm: s.closeForm,
       setFormPresentation: s.setFormPresentation,
       submitForm: s.submitForm,

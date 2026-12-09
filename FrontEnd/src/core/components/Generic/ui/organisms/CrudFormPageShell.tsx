@@ -37,13 +37,15 @@ export function CrudFormPageShell<TDto extends BaseEntity>({
   onCancel,
   formBody,
 }: CrudFormPageShellProps<TDto>) {
-  const heading =
+   const heading =
     title ??
     (mode === 'add'
       ? 'افزودن رکورد جدید'
       : mode === 'edit'
         ? 'ویرایش رکورد'
-        : '');
+        : mode === 'view'
+          ? 'مشاهده رکورد'
+          : '');
 
   return (
     <div className="mx-auto max-w-3xl">

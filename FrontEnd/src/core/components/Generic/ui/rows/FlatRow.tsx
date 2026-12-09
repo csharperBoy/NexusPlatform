@@ -39,6 +39,11 @@ export interface FlatRowProps<T extends BaseEntity> {
   onCancelRowEdit: () => void;
   onDelete: (item: T) => void;
   onDiscardNew: (id: string) => void;
+    // ─── NEW ───
+  enableView: boolean;
+    rowDoubleClickAction: 'edit' | 'view' | 'auto' | 'none';
+  onView: (item: T) => void;
+  onCellDoubleClick: (col: ColumnDef<T>, item: T) => void;
 }
 
 function FlatRowInner<T extends BaseEntity>({
@@ -65,6 +70,10 @@ function FlatRowInner<T extends BaseEntity>({
   onCancelRowEdit,
   onDelete,
   onDiscardNew,
+    enableView,
+  rowDoubleClickAction,
+  onView,
+  onCellDoubleClick,
 }: FlatRowProps<T>) {
   const rowBg = isNew
     ? 'bg-emerald-50/60'
@@ -89,9 +98,25 @@ function FlatRowInner<T extends BaseEntity>({
   const canDeleteThisRow = !isNew && canDeleteRow(item, permissionMode, resourcePermissions);
 
   return (
-    <tr
+        <tr
       className={`group transition-colors cursor-pointer ${rowBg}`}
       onClick={(e) => onRowClick(e, item.id)}
+            onDoubleClick={(e) => {
+        const tag = (e.target as HTMLElement).tagName;
+        if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        if (rowDoubleClickAction === 'edit') {
+          if (canEditThisRow) onEdit(item);
+        } else if (rowDoubleClickAction === 'view') {
+          onView(item);
+        } else if (rowDoubleClickAction === 'auto') {
+          if (canEditThisRow && enableEdit) {
+            onEdit(item);
+          } else if (enableView) {
+            onView(item);
+          }
+        }
+      }}
     >
       {columns.map((col) => {
         const info = stickyLayout[String(col.key)];
@@ -107,6 +132,14 @@ function FlatRowInner<T extends BaseEntity>({
               ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
               ...stickyCellStyle(info, 5),
             }}
+          onDoubleClick={
+              col.cellDoubleClickModal
+                ? (e) => {
+                    e.stopPropagation();
+                    onCellDoubleClick(col, item);
+                  }
+                : undefined
+            }
           >
             {fieldEditable ? (
               <CrudCell
@@ -181,6 +214,32 @@ function FlatRowInner<T extends BaseEntity>({
             </div>
           ) : (
             <div className="inline-flex items-center gap-1">
+               {enableView && (
+              <button
+                type="button"
+                title="مشاهده"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onView(item);
+                }}
+                className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.8}
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.8}
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                  />
+                </svg>
+              </button>
+            )}
               {enableEdit && cellEditMode === 'locked' && (
                 <button
                   type="button"

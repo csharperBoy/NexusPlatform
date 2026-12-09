@@ -46,6 +46,12 @@ export interface TreeRowProps<T extends HierarchicalEntity> {
   onDragLeave: (id: string) => void;
   onDrop: (e: React.DragEvent, id: string) => void;
   onDragEnd: () => void;
+  
+  // ─── NEW ───
+  enableView: boolean;
+    rowDoubleClickAction: 'edit' | 'view' | 'auto' | 'none';
+  onView: (item: T) => void;
+  onCellDoubleClick: (col: ColumnDef<T>, item: T) => void;
 }
 
 function TreeRowInner<T extends HierarchicalEntity>({
@@ -78,6 +84,10 @@ function TreeRowInner<T extends HierarchicalEntity>({
   onDragLeave,
   onDrop,
   onDragEnd,
+    enableView,
+  rowDoubleClickAction,
+  onView,
+  onCellDoubleClick,
 }: TreeRowProps<T>) {
   const {
     node,
@@ -123,6 +133,22 @@ function TreeRowInner<T extends HierarchicalEntity>({
   return (
     <tr
       onClick={(e) => onRowClick(e, node.id)}
+      onDoubleClick={(e) => {
+        const tag = (e.target as HTMLElement).tagName;
+        if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        if (rowDoubleClickAction === 'edit') {
+          if (canEditThisRow) onEdit(node);
+        } else if (rowDoubleClickAction === 'view') {
+          onView(node);
+        } else if (rowDoubleClickAction === 'auto') {
+          if (canEditThisRow && enableEdit) {
+            onEdit(node);
+          } else if (enableView) {
+            onView(node);
+          }
+        }
+      }}
       onDragOver={(e) => enableDragDrop && onDragOver(e, node.id)}
       onDragLeave={() => enableDragDrop && onDragLeave(node.id)}
       onDrop={(e) => enableDragDrop && onDrop(e, node.id)}
@@ -157,6 +183,14 @@ function TreeRowInner<T extends HierarchicalEntity>({
               ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
               ...stickyCellStyle(info, 5),
             }}
+             onDoubleClick={
+              col.cellDoubleClickModal
+                ? (e) => {
+                    e.stopPropagation();
+                    onCellDoubleClick(col, node);
+                  }
+                : undefined
+            }
           >
             {idx === 0 ? (
               <div className="flex items-center gap-1" style={{ paddingRight: `${depth * 24}px` }}>
@@ -279,6 +313,32 @@ function TreeRowInner<T extends HierarchicalEntity>({
             </div>
           ) : (
             <div className="inline-flex items-center gap-1">
+               {enableView && (
+              <button
+                type="button"
+                title="مشاهده"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onView(node);
+                }}
+                className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.8}
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.8}
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                  />
+                </svg>
+              </button>
+            )}
               {enableEdit && cellEditMode === 'locked' && (
                 <button
                   type="button"

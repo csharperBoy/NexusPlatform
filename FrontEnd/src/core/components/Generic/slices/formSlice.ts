@@ -40,7 +40,15 @@ export const createFormSlice = <
       formError: null,
     });
   },
-
+  openViewForm: (item, opts) => {
+    set({
+      formMode: 'view',
+      formTarget: item,
+      formParentId: null,
+      formPresentation: opts?.presentation ?? 'modal',
+      formError: null,
+    });
+  },
   closeForm: () => {
     if (get().isFormSaving) return;
     set({
@@ -56,7 +64,7 @@ export const createFormSlice = <
 
   submitForm: async (data) => {
     const state = get();
-    if (state.formMode === 'closed') return;
+    if (state.formMode === 'closed' || state.formMode === 'view') return;
 
     set({ isFormSaving: true, formError: null });
 

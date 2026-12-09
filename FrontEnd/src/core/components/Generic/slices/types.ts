@@ -135,7 +135,7 @@ export interface PaginationSlice {
 }
 
 // ─── Form ──────────────────────────────────────────────
-export type FormMode = 'closed' | 'add' | 'edit';
+export type FormMode = 'closed' | 'add' | 'edit' | 'view';
 export type FormPresentation = 'modal' | 'page';
 export interface FormSlice<TDto extends BaseEntity> {
   formMode: FormMode;
@@ -144,8 +144,14 @@ export interface FormSlice<TDto extends BaseEntity> {
   formPresentation: FormPresentation;
   isFormSaving: boolean;
   formError: string | null;
-  openAddForm: (opts?: { parentId?: string | null; presentation?: FormPresentation; initialValues?: Record<string, unknown> }) => void;
+
+  openAddForm: (opts?: {
+    parentId?: string | null;
+    presentation?: FormPresentation;
+    initialValues?: Record<string, unknown>;
+  }) => void;
   openEditForm: (item: TDto, opts?: { presentation?: FormPresentation }) => void;
+  openViewForm: (item: TDto, opts?: { presentation?: FormPresentation }) => void;   // ← NEW
   closeForm: () => void;
   setFormPresentation: (p: FormPresentation) => void;
   submitForm: (data: Record<string, unknown>) => Promise<void>;

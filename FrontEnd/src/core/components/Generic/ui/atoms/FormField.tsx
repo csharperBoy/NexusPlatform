@@ -1,3 +1,9 @@
+/**
+ * ────────────────────────────────────────────────────────────
+ * FEATURES · form-field, form-modal, form-page, view-mode
+ * LAYER    · ui/atoms
+ * ────────────────────────────────────────────────────────────
+ */
 import React from 'react';
 import { SearchableSelect } from '@/core/components/Selection/SearchableSelect';
 import { SearchableMultiSelect } from '@/core/components/Selection/SearchableMultiSelect';
@@ -29,7 +35,7 @@ export function FormField<T>({
   const fieldId = `form-field-${key}`;
 
   const commonInputClass =
-    'w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white disabled:opacity-60';
+    'w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white disabled:opacity-60 disabled:cursor-not-allowed';
 
   if (col.type === 'select' || col.type === 'tree-select') {
     return (
@@ -38,6 +44,7 @@ export function FormField<T>({
         value={value == null ? '' : String(value)}
         onChange={(sel) => onChange(sel?.value ?? null)}
         placeholder={placeholder}
+        disabled={disabled}   // ← NEW
       />
     );
   }
@@ -54,17 +61,20 @@ export function FormField<T>({
         value={ids}
         onChange={(ids) => onChange(ids)}
         placeholder={placeholder}
+        disabled={disabled}   // ← NEW
       />
     );
   }
 
   if (col.type === 'taginput') {
     return (
-      <TagInput
-        value={(value as string[]) ?? []}
-        onChange={(vals) => onChange(vals)}
-        placeholder={placeholder}
-      />
+      <div className={disabled ? 'pointer-events-none opacity-60' : ''}>
+        <TagInput
+          value={(value as string[]) ?? []}
+          onChange={(vals) => onChange(vals)}
+          placeholder={placeholder}
+        />
+      </div>
     );
   }
 
@@ -80,14 +90,14 @@ export function FormField<T>({
           checked={!!value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
-          className="h-4 w-4 rounded border-gray-300 text-blue-600"
+          className="h-4 w-4 rounded border-gray-300 text-blue-600 disabled:opacity-60 disabled:cursor-not-allowed"
         />
         <span className="text-sm text-gray-700 dark:text-gray-300">{placeholder}</span>
       </label>
     );
   }
 
-    if (col.type === 'date') {
+  if (col.type === 'date') {
     return (
       <PersianDatePicker
         value={value == null ? null : String(value)}

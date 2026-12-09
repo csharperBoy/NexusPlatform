@@ -28,14 +28,14 @@ export function GenericCrudForm<TDto extends BaseEntity>({
   onSubmit,
   onCancel,
 }: GenericCrudFormProps<TDto>) {
-  const visibleColumns = useMemo(() => {
+    const visibleColumns = useMemo(() => {
     return columns.filter((col) => {
       if (mode === 'add') {
         if (col.editableInAdd === false) return false;
         if (col.editableInAdd === true) return true;
         return col.editable !== false;
       }
-      if (mode === 'edit') {
+      if (mode === 'edit' || mode === 'view') {
         if (col.editableInEdit === false) return false;
         if (col.editableInEdit === true) return true;
         return col.editable !== false;
@@ -46,7 +46,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
 
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-
+  const isViewMode = mode === 'view';
   useEffect(() => {
     const init: Record<string, unknown> = {};
     visibleColumns.forEach((col) => {
@@ -83,18 +83,19 @@ export function GenericCrudForm<TDto extends BaseEntity>({
     });
   }, [visibleColumns, values]);
 
-  const canSubmit = missingRequired.length === 0 && !isSaving;
+    const canSubmit = isViewMode || (missingRequired.length === 0 && !isSaving);
 
-  const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-
+    if (isViewMode) {
+      onCancel();
+      return;
+    }
     const allTouched: Record<string, boolean> = {};
     visibleColumns.forEach((c) => (allTouched[String(c.key)] = true));
     setTouched(allTouched);
-
     if (!canSubmit) return;
 
-    // ─── نرمال‌سازی مقادیر بر اساس valueType ستون ───
     const payload: Record<string, unknown> = { ...values };
     visibleColumns.forEach((col) => {
       const key = String(col.key);
@@ -125,7 +126,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
                   value={values[key]}
                   onChange={(v) => setField(key, v)}
                   selectionLists={selectionLists}
-                  disabled={isSaving || fieldPermissions?.[key] === false}
+                  disabled={isSaving || isViewMode || fieldPermissions?.[key] === false}
                 />
               </div>
               {col.formHint && (
@@ -150,23 +151,25 @@ export function GenericCrudForm<TDto extends BaseEntity>({
       <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
         <button
           type="button"
-          onClick={onCancel}
+          onClick={isViewMode ? onCancel : onCancel}
           disabled={isSaving}
           className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
         >
-          انصراف
+          {isViewMode ? 'بستن' : 'انصراف'}
         </button>
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
-          {isSaving
-            ? 'در حال ارسال...'
-            : mode === 'add'
-              ? 'افزودن'
-              : 'ذخیره تغییرات'}
-        </button>
+        {!isViewMode && (
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {isSaving
+              ? 'در حال ارسال...'
+              : mode === 'add'
+                ? 'افزودن'
+                : 'ذخیره تغییرات'}
+          </button>
+        )}
       </div>
     </form>
   );

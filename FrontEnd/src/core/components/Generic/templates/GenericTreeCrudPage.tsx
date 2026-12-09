@@ -6,7 +6,7 @@
  * LAYER    · templates
  * ────────────────────────────────────────────────────────────
  */
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CrudPageShell } from '../ui/organisms/CrudPageShell';
 import { CrudTableToolbar } from '../ui/organisms/CrudTableToolbar';
 import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
@@ -50,6 +50,7 @@ import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
 import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
 import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
 import { useCrudExcel } from '../hooks';
+import { CrudCellContentModal } from '../ui';
 export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = HierarchicalEntity> {
   enableAddAsRoot?: boolean;
   enableInlineAddChild?: boolean;
@@ -87,6 +88,12 @@ export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = H
   enableExcelTemplate?: boolean;
   excelExportScope?: 'filtered' | 'all';
 
+    enableView?: boolean;                   // پیش‌فرض: false
+  viewPresentation?: 'modal' | 'page';    // پیش‌فرض: 'modal'
+  renderView?: FormRenderer<TDto>;        // اختیاری
+
+  // ─── Double-click (NEW) ───
+    rowDoubleClickAction?: 'edit' | 'view' | 'auto' | 'none';
 }
 
 interface GenericTreeCrudPageProps<
@@ -189,8 +196,13 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   enableExcelExport = false,
   enableExcelTemplate = false,
   excelExportScope = 'filtered',
+   enableView = false,
+    viewPresentation = 'modal',
+    renderView,
+    rowDoubleClickAction = 'none',
   } = pageFeatures ?? {};
 
+const [cellModal, setCellModal] = useState<{ col: ColumnDef<TDto>; item: TDto } | null>(null);
   const {
     items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,refresh
   } = useCrudData<TDto, any, any>();
@@ -212,7 +224,7 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   const {
     formMode, formTarget, formParentId, formPresentation,
     isFormSaving, formError,
-    openAddForm, openEditForm, closeForm, submitForm,
+    openAddForm, openEditForm, openViewForm, closeForm, submitForm,
   } = useCrudForm<TDto, any, any>();
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { pagination, setPagination } = useCrudPagination<any, any>();
@@ -229,7 +241,19 @@ const {
   bulkDeleteOpen, isBulkDeleting, bulkDeleteError,
   openBulkDeleteModal, closeBulkDeleteModal, confirmBulkDelete,
 } = useCrudDelete<TDto, any, any>();
+  const handleView = useCallback(
+    (item: TDto) => {
+      openViewForm(item, { presentation: viewPresentation });
+    },
+    [openViewForm, viewPresentation],
+  );
 
+  const handleCellDoubleClick = useCallback(
+    (col: ColumnDef<TDto>, item: TDto) => {
+      setCellModal({ col, item });
+    },
+    [],
+  );
 useUnsavedChangesGuard({
   hasChanges,
   enabled: guardUnsavedChanges,
@@ -402,14 +426,16 @@ const handleEdit = useCallback(
 
   // ─── form context ───
   const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
-    if (formMode === 'edit' && formTarget) return formTarget as unknown as Record<string, unknown>;
+    if ((formMode === 'edit' || formMode === 'view') && formTarget) {
+      return formTarget as unknown as Record<string, unknown>;
+    }
     if (formMode === 'add' && formParentId != null) return { parentId: formParentId };
     return undefined;
   }, [formMode, formTarget, formParentId]);
 
   const fieldPermissions = useMemo(
     () =>
-      formMode === 'edit' && formTarget
+      (formMode === 'edit' || formMode === 'view') && formTarget
         ? buildFieldPermissions(formTarget, columns, permissionMode, resourcePermissions)
         : undefined,
     [formMode, formTarget, columns, permissionMode, resourcePermissions],
@@ -435,10 +461,12 @@ const handleEdit = useCallback(
     fieldPermissions, columns, selectionLists, isFormSaving, formError, handleSubmit, closeForm,
   ]);
 
-  const customFormBody = useMemo(
-    () => (renderForm && formCtx ? renderForm(formCtx) : undefined),
-    [renderForm, formCtx],
-  );
+  const customFormBody = useMemo(() => {
+    if (!formCtx) return undefined;
+    if (formCtx.mode === 'view' && renderView) return renderView(formCtx);
+    if (renderForm) return renderForm(formCtx);
+    return undefined;
+  }, [renderForm, renderView, formCtx]);
 
   const showActionsColumn = enableEdit || enableDelete;
   const displayError = dataError ?? saveError;
@@ -627,6 +655,10 @@ const tableToolbar = (
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             onDragEnd={handleDragEnd}
+             enableView={enableView}
+            rowDoubleClickAction={rowDoubleClickAction}
+            onView={handleView}
+            onCellDoubleClick={handleCellDoubleClick}
           />
         );
       }}
@@ -668,6 +700,16 @@ const tableToolbar = (
         onCancel={closeBulkDeleteModal}
         onConfirm={confirmBulkDelete}
       />
+      {cellModal && (
+        <CrudCellContentModal<TDto>
+          open
+          title={cellModal.col.cellDoubleClickTitle ?? cellModal.col.label}
+          col={cellModal.col}
+          item={cellModal.item}
+          selectionLists={selectionLists}
+          onClose={() => setCellModal(null)}
+        />
+      )}
       <CrudDeleteModal
         open={!!deleteTarget}
         title={deleteTarget?.title ?? ''}
@@ -779,6 +821,10 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onDragEnd={handleDragEnd}
+                enableView={enableView}
+            rowDoubleClickAction={rowDoubleClickAction}
+            onView={handleView}
+            onCellDoubleClick={handleCellDoubleClick}
               />
             );
           }}

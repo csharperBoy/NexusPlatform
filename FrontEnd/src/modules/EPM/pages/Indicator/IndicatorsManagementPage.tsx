@@ -131,7 +131,8 @@ const columns: ColumnDef<IndicatorDto>[] = [
     label: 'توضیحات',
     type: 'text',
     required: false,
-    hideInTable: true,
+    // hideInTable: true,
+    cellDoubleClickModal: true,
     minWidth: 200,
     sortable: false,   // ← غیرفعال
   },
@@ -143,8 +144,8 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
   enableSearch: false,
   enableColumnFilter: false,
   enableStatusColumn: true,
-  addPresentation: "inline",  
-  editPresentation: "inline",
+  addPresentation: "modal",  
+  editPresentation: "modal",
   cellEditMode: 'locked',
   enableAddInline: false,
   serverFilterMode: 'manual',
@@ -163,6 +164,11 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
   enableExcelExport: true,
   enableExcelTemplate: true,
   excelExportScope: 'filtered',
+
+   enableView: true,
+  viewPresentation: 'modal',
+  rowDoubleClickAction: 'view',
+
   serverFilterDefs: [
     {
       key: 'searchText',

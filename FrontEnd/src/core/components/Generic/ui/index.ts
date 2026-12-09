@@ -26,6 +26,7 @@ export { CrudExcelToolbar } from './organisms/CrudExcelToolbar';
 export { CrudTableToolbar } from './organisms/CrudTableToolbar';
 export { CrudUnsavedChangesModal } from './organisms/CrudUnsavedChangesModal';
 export { CrudNavigationBlocker } from './organisms/CrudNavigationBlocker';
+export { CrudCellContentModal } from './organisms/CrudCellContentModal';
 // Rows
 export { FlatRow } from './rows/FlatRow';
 export { TreeRow } from './rows/TreeRow';
