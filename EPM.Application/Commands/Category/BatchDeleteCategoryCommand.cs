@@ -29,7 +29,7 @@ namespace EPM.Application.Commands.Category
         }
 
         public async Task<BatchResult<bool>> Handle(
-            BatchDeleteCategoryCommand request,
+            BatchDeleteCategoryCommand commands,
             CancellationToken cancellationToken)
         {
             var successMessages = new List<string>();
@@ -39,12 +39,12 @@ namespace EPM.Application.Commands.Category
 
             try
             {
-                foreach (var command in request.Commands)
+                foreach (var command in commands.Commands)
                 {
                     var idKey = command.Id.ToString();
                     try
                     {
-                        await _service.DeleteAsync(command.Id);
+                        await _service.DeleteAsync(command);
                         itemResults[idKey] = true;
                         successMessages.Add(
                             $"{IconInTextHelper.IconDelete} دسته‌بندی '{command.Title}' با موفقیت حذف شد.");

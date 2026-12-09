@@ -32,23 +32,15 @@ namespace EPM.Application.Commands.Category
         }
 
         public async Task<Result<bool>> Handle(
-            UpdateCategoryCommand request,
+            UpdateCategoryCommand command,
             CancellationToken cancellationToken)
         {
             try
             {
                 _logger.LogInformation(
-                    "Updating Category: {Id}", request.Id);
+                    "Updating Category: {Id}", command.Id);
 
-                await _service.UpdateAsync(
-                    request.Id,
-                    request.Code,
-                    request.Title,
-                    request.Type,
-                    request.ParentId,
-                    request.OrderNum,
-                    request.Description
-                    );
+                await _service.UpdateAsync(command);
 
                 await _service.SaveAsync();
 
@@ -57,7 +49,7 @@ namespace EPM.Application.Commands.Category
             catch (Exception ex)
             {
                 _logger.LogError(ex,
-                    "Failed to update Category: {Id}", request.Id);
+                    "Failed to update Category: {Id}", command.Id);
                 return Result<bool>.Fail(ex.Message);
             }
         }

@@ -65,13 +65,8 @@ namespace EPM.Application.Commands.Category
 
                     try
                     {
-                        Guid newId = await _service.CreateAsync(
-                            command.Code,
-                            command.Title,
-                            command.Type,
-                            resolvedParentId,
-                            command.OrderNum,
-                            command.Description);
+
+                        Guid newId = await _service.CreateAsync(command with { ParentId = resolvedParentId?.ToString() });
 
                         if (!string.IsNullOrEmpty(tempKey))
                         {
@@ -80,7 +75,7 @@ namespace EPM.Application.Commands.Category
                         }
 
                         successMessages.Add(
-                            $"{IconInTextHelper.IconAdd} برای دسته بندی '{command.Title}' - '{command.Code}' اطلاعات با موفقیت ثبت شد.");
+                                $"{IconInTextHelper.IconAdd} برای دسته بندی '{command.Title}' - '{command.Code}' اطلاعات با موفقیت ثبت شد.");
                     }
                     catch (Exception ex)
                     {

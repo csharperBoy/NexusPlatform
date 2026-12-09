@@ -30,22 +30,22 @@ namespace EPM.Application.Commands.Indicator
         }
 
         public async Task<Result<bool>> Handle(
-            DeleteIndicatorCommand request,
+            DeleteIndicatorCommand command,
             CancellationToken cancellationToken)
         {
             try
             {
-                _logger.LogInformation("Deleting Indicator: {Title}", request.Title);
+                _logger.LogInformation("Deleting Indicator: {Title}", command.Title);
 
-                await _service.DeleteAsync(request.Id);
+                await _service.DeleteAsync(command);
                 await _service.SaveAsync();
 
-                _logger.LogInformation("Indicator deleted: {Id}", request.Id);
+                _logger.LogInformation("Indicator deleted: {Id}", command.Id);
                 return Result<bool>.Ok(true);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete Indicator: {Id} - {Title}", request.Id, request.Title);
+                _logger.LogError(ex, "Failed to delete Indicator: {Id} - {Title}", command.Id, command.Title);
                 return Result<bool>.Fail(ex.Message);
             }
         }

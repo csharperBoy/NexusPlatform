@@ -28,7 +28,7 @@ namespace EPM.Application.Commands.Category
         }
 
         public async Task<BatchResult<bool>> Handle(
-            BatchUpdateCategoryCommand request,
+            BatchUpdateCategoryCommand commands,
             CancellationToken cancellationToken)
         {
             var successMessages = new List<string>();
@@ -38,19 +38,12 @@ namespace EPM.Application.Commands.Category
 
             try
             {
-                foreach (var command in request.Commands)
+                foreach (var command in commands.Commands)
                 {
                     var idKey = command.Id.ToString();
                     try
                     {
-                        bool hasChange = await _service.UpdateAsync(
-                            command.Id,
-                            command.Code,
-                            command.Title,
-                            command.Type,
-                            command.ParentId,
-                            command.OrderNum,
-                            command.Description);
+                        bool hasChange = await _service.UpdateAsync(command);
 
                         itemResults[idKey] = true;
 

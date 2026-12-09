@@ -28,7 +28,7 @@ namespace EPM.Application.Commands.Indicator
             _service = service;
         }
 
-        public async Task<BatchResult> Handle(BatchCreateIndicatorCommand request, CancellationToken cancellationToken)
+        public async Task<BatchResult> Handle(BatchCreateIndicatorCommand commands, CancellationToken cancellationToken)
         {
 
             var successMessages = new List<string>();
@@ -36,27 +36,13 @@ namespace EPM.Application.Commands.Indicator
 
             try
             {
-                foreach (var command in request.Commands)
+                foreach (var command in commands.Commands)
                 {
                     try
                     {
                         string successMessage = $"{IconInTextHelper.IconAdd} برای دسته بندی '{command.Title}' - '{command.Code}' ";
 
-                        Guid newId = await _service.CreateAsync(
-                         command.Code,
-                         command.Title,
-                         command.Type,
-                         command.Manuality,
-                         command.Period,
-                         command.Measure,
-                         command.Desirability,
-                         command.LkpForm ?? "",
-                         command.Formula,
-                         command.Description,
-                         command.EffectiveFrom,
-                         command.EffectiveTo,
-                         command.IsCurrent
-                         );
+                        Guid newId = await _service.CreateAsync(command);
                         successMessage = $"{successMessage} اطلاعات با موفقیت ثبت شد.";
                         successMessages.Add(successMessage);
                     }

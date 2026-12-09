@@ -39,22 +39,22 @@ namespace EPM.Application.Commands.Category
         }
 
         public async Task<Result<bool>> Handle(
-            DeleteCategoryCommand request,
+            DeleteCategoryCommand command,
             CancellationToken cancellationToken)
         {
             try
             {
-                _logger.LogInformation("Deleting Category: {Title}", request.Title);
+                _logger.LogInformation("Deleting Category: {Title}", command.Title);
 
-                await _service.DeleteAsync(request.Id);
+                await _service.DeleteAsync(command);
                 await _service.SaveAsync();
 
-                _logger.LogInformation("Category deleted: {Id}", request.Id);
+                _logger.LogInformation("Category deleted: {Id}", command.Id);
                 return Result<bool>.Ok(true);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to delete Category: {Id} - {Title}", request.Id, request.Title);
+                _logger.LogError(ex, "Failed to delete Category: {Id} - {Title}", command.Id, command.Title);
                 return Result<bool>.Fail(ex.Message);
             }
         }

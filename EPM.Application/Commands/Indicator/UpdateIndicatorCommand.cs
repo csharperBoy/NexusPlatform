@@ -39,31 +39,15 @@ namespace EPM.Application.Commands.Indicator
         }
 
         public async Task<Result<bool>> Handle(
-            UpdateIndicatorCommand request,
+            UpdateIndicatorCommand command,
             CancellationToken cancellationToken)
         {
             try
             {
                 _logger.LogInformation(
-                    "Updating Indicator: {Id}", request.Id);
+                    "Updating Indicator: {Id}", command.Id);
 
-                await _service.UpdateAsync(
-                    request.Id,
-                    request.Code,
-                    request.Title,
-                    request.Type,
-                    request.Manuality,
-                    request.Period,
-                    request.Measure,
-                    request.Desirability,
-                    request.LkpForm,
-                    request.Formula,
-                    request.Description,
-                    request.EffectiveFrom,
-                    request.EffectiveTo,
-                    request.IsCurrent
-                    );
-
+                await _service.UpdateAsync(command);
                 await _service.SaveAsync();
 
                 return Result<bool>.Ok(true);
@@ -71,7 +55,7 @@ namespace EPM.Application.Commands.Indicator
             catch (Exception ex)
             {
                 _logger.LogError(ex,
-                    "Failed to update Indicator: {Id}", request.Id);
+                    "Failed to update Indicator: {Id}", command.Id);
                 return Result<bool>.Fail(ex.Message);
             }
         }

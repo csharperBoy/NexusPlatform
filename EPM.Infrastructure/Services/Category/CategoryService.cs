@@ -1,4 +1,5 @@
-﻿using Core.Application.Abstractions.Caching.PublicService;
+﻿using Azure.Core;
+using Core.Application.Abstractions.Caching.PublicService;
 using Core.Domain.Common;
 using Core.Domain.Common.EntityProperties;
 using Core.Shared.DTOs;
@@ -6,6 +7,7 @@ using Core.Shared.Results;
 using DocumentFormat.OpenXml.Spreadsheet;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Category;
+using EPM.Application.Commands.Category;
 using EPM.Application.DTOs.Category;
 using EPM.Application.DTOs.Indicator;
 using EPM.Application.Events.Category;
@@ -34,62 +36,72 @@ namespace EPM.Infrastructure.Services.Category
         }
         #region Command
 
-        public async Task SaveAsync()
-        {
-            await _uow.SaveChangesAsync();
-            await removeCache();
-        }
 
-        public async Task<Guid> CreateAsync(string code, string title, CategoryType? type, Guid? parentId, int? orderNum, string? description)
-        {
 
-            var category = new CategoryEntity
-            (
-                _Code: code,
-                _Title: title,
-                _Type: type,
-                _OrderNum: orderNum,
-                _Description: description,
-                _ParentId: parentId
-            );
+        public async Task<Guid> CreateAsync(CreateCategoryCommand command)
+        {
+            // ParentId در این لایه باید از قبل resolve شده باشد (Guid یا null)
+            Guid? parentId = null;
+            if (!string.IsNullOrWhiteSpace(command.ParentId))
+            {
+                if (!Guid.TryParse(command.ParentId, out var parsed))
+                    throw new ArgumentException(
+                        $"ParentId نامعتبر است: '{command.ParentId}'. " +
+                        "ParentId باید در Handler به Guid واقعی resolve شده باشد.");
+
+                parentId = parsed;
+            }
+
+            var category = new CategoryEntity(
+                _Code: command.Code,
+                _Title: command.Title,
+                _Type: command.Type,
+                _OrderNum: command.OrderNum,
+                _Description: command.Description,
+                _ParentId: parentId);
+
             await _uow.Categories.AddAsync(category);
             _logger.LogDebug("Created category {CategoryId}", category.Id);
             category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
 
             return category.Id;
         }
-
-        public async Task DeleteAsync(Guid id)
+        public async Task<bool> UpdateAsync(UpdateCategoryCommand command)
         {
-            var category = await _uow.Categories.GetByIdAsync(id);
-            if (category is null)
-                throw new KeyNotFoundException($"Category '{id}' was not found.");
-
-            await category.SoftRemove();
-            await _uow.Categories.UpdateAsync(category);
-            _logger.LogDebug("Logically deleted category {CategoryId}", id);
-            category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
-
-        }
-
-        public async Task<bool> UpdateAsync(Guid id, Optional<string> code, Optional<string> title, Optional<CategoryType> type, Optional<Guid?> parentId, Optional<int?> orderNum, Optional<string?> description)
-        {
-            var category = await _uow.Categories.GetByIdAsync(id);
+            var category = await _uow.Categories.GetByIdAsync(command.Id);
             if (category is null || category.IsRemove)
-                throw new KeyNotFoundException($"Category '{id}' was not found.");
+                throw new KeyNotFoundException($"Category '{command.Id}' was not found.");
 
-            bool hasChanges = category.ApplyChange(code, title, type, parentId, orderNum, description);
+            bool hasChanges = category.ApplyChange(command.Code, command.Title, command.Type, command.ParentId, command.OrderNum, command.Description);
 
             if (hasChanges)
             {
                 category.Touch();
                 await _uow.Categories.UpdateAsync(category);
-                _logger.LogDebug("Updated category {CategoryId}", id);
+                _logger.LogDebug("Updated category {CategoryId}", command.Id);
                 category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
 
             }
 
             return hasChanges;
+        }
+        public async Task DeleteAsync(DeleteCategoryCommand command)
+        {
+            var category = await _uow.Categories.GetByIdAsync(command.Id);
+            if (category is null)
+                throw new KeyNotFoundException($"Category '{command.Id}' was not found.");
+
+            await category.SoftRemove();
+            await _uow.Categories.UpdateAsync(category);
+            _logger.LogDebug("Logically deleted category {CategoryId}", command.Id);
+            category.AddDomainEvent(new ChangeCategoryEvent(category.Id));
+
+        }
+
+        public async Task SaveAsync()
+        {
+            await _uow.SaveChangesAsync();
+            await removeCache();
         }
 
         #endregion

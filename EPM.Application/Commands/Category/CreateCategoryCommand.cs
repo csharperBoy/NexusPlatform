@@ -3,6 +3,7 @@ using EPM.Application.Abstractions.Category;
 using EPM.Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Database;
 
 namespace EPM.Application.Commands.Category
 {
@@ -31,13 +32,12 @@ namespace EPM.Application.Commands.Category
         }
 
         public async Task<Result<Guid>> Handle(
-            CreateCategoryCommand request,
-            CancellationToken cancellationToken)
+                                            CreateCategoryCommand request,
+                                            CancellationToken cancellationToken)
         {
             try
             {
                 // ─── resolve کردن ParentId ───
-                // در ایجاد تک‌رکورد فقط GUID واقعی مجاز است (چون tempId از قبل وجود ندارد).
                 Guid? resolvedParentId = null;
                 if (!string.IsNullOrWhiteSpace(request.ParentId))
                 {
@@ -52,18 +52,13 @@ namespace EPM.Application.Commands.Category
 
                 _logger.LogInformation("Creating Category: {Title}", request.Title);
 
-                Guid id = await _service.CreateAsync(
-                    request.Code,
-                    request.Title,
-                    request.Type,
-                    resolvedParentId,
-                    request.OrderNum,
-                    request.Description);
+                // کامند با ParentId حل‌شده به سرویس پاس داده می‌شود
+                var resolvedCommand = request with { ParentId = resolvedParentId?.ToString() };
 
+                Guid id = await _service.CreateAsync(resolvedCommand);
                 await _service.SaveAsync();
 
                 _logger.LogInformation("Category created: {Id} ({Title})", id, request.Title);
-
                 return Result<Guid>.Ok(id);
             }
             catch (Exception ex)

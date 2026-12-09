@@ -28,7 +28,7 @@ namespace EPM.Application.Commands.Indicator
         }
 
         public async Task<BatchResult<bool>> Handle(
-            BatchUpdateIndicatorCommand request,
+            BatchUpdateIndicatorCommand commands,
             CancellationToken cancellationToken)
         {
             var successMessages = new List<string>();
@@ -38,26 +38,12 @@ namespace EPM.Application.Commands.Indicator
 
             try
             {
-                foreach (var command in request.Commands)
+                foreach (var command in commands.Commands)
                 {
                     var idKey = command.Id.ToString();
                     try
                     {
-                        bool hasChange = await _service.UpdateAsync(
-                            command.Id,
-                            command.Code,
-                            command.Title,
-                            command.Type,
-                            command.Manuality,
-                            command.Period,
-                            command.Measure,
-                            command.Desirability,
-                            command.LkpForm,
-                            command.Formula,
-                            command.Description,
-                            command.EffectiveFrom,
-                            command.EffectiveTo,
-                            command.IsCurrent);
+                        bool hasChange = await _service.UpdateAsync(command);
 
                         itemResults[idKey] = true;
 

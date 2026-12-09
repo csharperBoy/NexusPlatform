@@ -5,6 +5,7 @@ using Core.Shared.DTOs;
 using Core.Shared.Results;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Indicator;
+using EPM.Application.Commands.Indicator;
 using EPM.Application.DTOs.Indicator;
 using EPM.Application.Events.Indicator;
 using EPM.Application.Helper;
@@ -36,28 +37,24 @@ namespace EPM.Infrastructure.Services.Indicator
         }
         #region Command
 
-        public async Task SaveAsync()
-        {
-            await _uow.SaveChangesAsync();
-            await removeCache();
-        }
-        public async Task<Guid> CreateAsync(string _Code, string _Title, IndicatorType _Type, IndicatorManuality _Manuality, IndicatorPeriod _Period, IndicatorMeasure _Measure, IndicatorDesirability _Desirability, string _LkpForm, string? _Formula, string? _Description, DateTime? _EffectiveFrom, DateTime? _EffectiveTo, bool _IsCurrent)
+        
+        public async Task<Guid> CreateAsync(CreateIndicatorCommand command)
         {
             var indicator = new IndicatorEntity
             (
-                _Code: _Code,
-                _Title: _Title,
-                _Type: _Type,
-                _manuality: _Manuality,
-                _period: _Period,
-                _measure: _Measure,
-                _desirability: _Desirability,
-                _lkpForm: _LkpForm,
-                _formula: _Formula,
-                _EffectiveFrom: _EffectiveFrom,
-                _EffectiveTo: _EffectiveTo,
-                _IsCurrent: _IsCurrent,
-                _description: _Description
+                _Code: command.Code,
+                _Title: command.Title,
+                _Type: command.Type,
+                _manuality: command.Manuality,
+                _period: command.Period,
+                _measure: command.Measure,
+                _desirability: command.Desirability,
+                _lkpForm: command.LkpForm ?? "",
+                _formula: command.Formula,
+                _EffectiveFrom: command.EffectiveFrom,
+                _EffectiveTo: command.EffectiveTo,
+                _IsCurrent: command.IsCurrent,
+                _description: command.Description
             );
             await _uow.Indicators.AddAsync(indicator);
             _logger.LogDebug("Created indicator {IndicatorId}", indicator.Id);
@@ -66,52 +63,56 @@ namespace EPM.Infrastructure.Services.Indicator
             return indicator.Id;
         }
 
-        public async Task DeleteAsync(Guid id)
+        public async Task<bool> UpdateAsync(UpdateIndicatorCommand command)
         {
-            var indicator = await _uow.Indicators.GetByIdAsync(id);
-            if (indicator is null)
-                throw new KeyNotFoundException($"Indicator '{id}' was not found.");
+            var entity = await _uow.Indicators.GetByIdAsync(command.Id);
+            if (entity is null || entity.IsRemove)
+                throw new KeyNotFoundException($"Indicator '{command.Id}' was not found.");
 
-            await indicator.SoftRemove();
-            await _uow.Indicators.UpdateAsync(indicator);
-            _logger.LogDebug("Logically deleted indicator {IndicatorId}", id);
-            indicator.AddDomainEvent(new ChangeIndicatorEvent(indicator.Id));
-
-        }
-        public async Task<bool> UpdateAsync(Guid id, Optional<string> _Code, Optional<string> _Title, Optional<IndicatorType> _Type, Optional<IndicatorManuality> _Manuality, Optional<IndicatorPeriod> _Period, Optional<IndicatorMeasure> _Measure, Optional<IndicatorDesirability> _Desirability, Optional<string?> _LkpForm, Optional<string?> _Formula, Optional<string?> _Description, Optional<DateTime?> _EffectiveFrom, Optional<DateTime?> _EffectiveTo, Optional<bool> _IsCurrent)
-        {
-            var indicator = await _uow.Indicators.GetByIdAsync(id);
-            if (indicator is null || indicator.IsRemove)
-                throw new KeyNotFoundException($"Indicator '{id}' was not found.");
-
-            bool hasChanges = indicator.ApplyChange(
-                _Code,
-                _Title,
-                _Type,
-                _Manuality,
-                _Period,
-                _Measure,
-                _Desirability,
-                _LkpForm,
-                _Formula,
-                _Description,
-                _EffectiveFrom,
-                _EffectiveTo,
-                _IsCurrent
+            bool hasChanges = entity.ApplyChange(
+                command.Code,
+                command.Title,
+                command.Type,
+                command.Manuality,
+                command.Period,
+                command.Measure,
+                command.Desirability,
+                command.LkpForm,
+                command.Formula,
+                command.Description,
+                command.EffectiveFrom,
+                command.EffectiveTo,
+                command.IsCurrent
                 );
 
             if (hasChanges)
             {
-                indicator.Touch();
-                await _uow.Indicators.UpdateAsync(indicator);
-                _logger.LogDebug("Updated indicator {IndicatorId}", id);
-                indicator.AddDomainEvent(new ChangeIndicatorEvent(indicator.Id));
+                entity.Touch();
+                await _uow.Indicators.UpdateAsync(entity);
+                _logger.LogDebug("Updated indicator {IndicatorId}", command.Id);
+                entity.AddDomainEvent(new ChangeIndicatorEvent(entity.Id));
 
             }
 
             return hasChanges;
         }
+        public async Task DeleteAsync(DeleteIndicatorCommand command)
+        {
+            var entity = await _uow.Indicators.GetByIdAsync(command.Id);
+            if (entity is null)
+                throw new KeyNotFoundException($"Indicator '{command.Id}' was not found.");
 
+            await entity.SoftRemove();
+            await _uow.Indicators.UpdateAsync(entity);
+            _logger.LogDebug("Logically deleted indicator {IndicatorId}", command.Id);
+            entity.AddDomainEvent(new ChangeIndicatorEvent(entity.Id));
+
+        }
+        public async Task SaveAsync()
+        {
+            await _uow.SaveChangesAsync();
+            await removeCache();
+        }
 
         #endregion
         #region Query

@@ -38,37 +38,24 @@ namespace EPM.Application.Commands.Indicator
         }
 
         public async Task<Result<Guid>> Handle(
-            CreateIndicatorCommand request,
+            CreateIndicatorCommand command,
             CancellationToken cancellationToken)
         {
             try
             {
-                _logger.LogInformation("Creating Indicator: {Title}", request.Title);
+                _logger.LogInformation("Creating Indicator: {Title}", command.Title);
 
-                Guid id = await _service.CreateAsync(
-                    request.Code,
-                    request.Title,
-                    request.Type,
-                    request.Manuality,
-                    request.Period,
-                    request.Measure,
-                    request.Desirability,
-                    request.LkpForm ?? "",
-                    request.Formula,
-                    request.Description,
-                    request.EffectiveFrom,
-                    request.EffectiveTo,
-                    request.IsCurrent);
+                Guid id = await _service.CreateAsync(command);
 
                 await _service.SaveAsync();
 
-                _logger.LogInformation("Indicator created: {Id} ({Title})", id, request.Title);
+                _logger.LogInformation("Indicator created: {Id} ({Title})", id, command.Title);
 
                 return Result<Guid>.Ok(id);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to create Indicator: {Title}", request.Title);
+                _logger.LogError(ex, "Failed to create Indicator: {Title}", command.Title);
                 return Result<Guid>.Fail(ex.Message);
             }
         }
