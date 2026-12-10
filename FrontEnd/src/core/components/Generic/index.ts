@@ -18,19 +18,10 @@ export { CrudProvider } from './store/CrudProvider';
 export { useCrudStore } from './store/useCrudStore';
 export { createFlatStore, type FlatStoreConfig } from './store/createFlatStore';
 export { createTreeStore, type TreeStoreConfig } from './store/createTreeStore';
+export { createScopedCrudApi, type ScopedCrudApiConfig } from './api';
 
 // Hooks
 export * from './hooks';
-
-// Templates
-export {
-  GenericCrudPage,
-  type GenericCrudPageFeatures,
-} from './templates/GenericCrudPage';
-export {
-  GenericTreeCrudPage,
-  type GenericTreeCrudPageFeatures,
-} from './templates/GenericTreeCrudPage';
 
 // Types
 export type {
@@ -42,3 +33,17 @@ export type {
   FormRenderContext,
   FormRenderer,
 } from './types/formRender';   // ← NEW
+
+// Templates
+export {
+  GenericCrudPage,
+  type GenericCrudPageFeatures,
+} from './templates/GenericCrudPage';
+export {
+  GenericTreeCrudPage,
+  type GenericTreeCrudPageFeatures,
+} from './templates/GenericTreeCrudPage';
+export {
+  GenericMasterDetailPage,
+  type MasterDetailPaneConfig,
+} from './templates/GenericMasterDetailPage';   // ← NEW

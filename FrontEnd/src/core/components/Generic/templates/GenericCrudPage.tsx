@@ -95,6 +95,12 @@ interface GenericCrudPageProps<
   columns: ColumnDef<TDto>[];
   storeConfig: Omit<FlatStoreConfig<TDto, TCreateCmd, TUpdateCmd, TSearchReq>, 'columns'>;
   pageFeatures?: GenericCrudPageFeatures<TDto>;
+
+  /** 'page' (پیش‌فرض) = full page + padding; 'pane' = بدون padding/background برای embed */
+  layout?: 'page' | 'pane';
+
+  /** وقتی selection عوض می‌شود (برای master-detail) */
+  onSelectionChange?: (selectedIds: Set<string>) => void;
 }
 
 export function GenericCrudPage<
@@ -102,7 +108,14 @@ export function GenericCrudPage<
   TCreateCmd,
   TUpdateCmd,
   TSearchReq = unknown,
->({ title, columns, storeConfig, pageFeatures }: GenericCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
+>({
+  title,
+  columns,
+  storeConfig,
+  pageFeatures,
+  layout = 'page',
+  onSelectionChange,
+}: GenericCrudPageProps<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) {
   const storeRef = useRef<FlatStoreInstance<TDto, TCreateCmd, TUpdateCmd, TSearchReq> | null>(null);
   if (!storeRef.current) {
     const paginationMode: 'client' | 'server' | 'infinite' | 'none' =
@@ -134,7 +147,13 @@ export function GenericCrudPage<
 
   return (
     <CrudProvider store={storeRef.current}>
-      <CrudPageBody title={title} columns={columns} pageFeatures={pageFeatures} />
+      <CrudPageBody
+        title={title}
+        columns={columns}
+        pageFeatures={pageFeatures}
+        layout={layout}
+        onSelectionChange={onSelectionChange}
+      />
     </CrudProvider>
   );
 }
@@ -143,12 +162,16 @@ interface CrudPageBodyProps<TDto extends BaseEntity> {
   title: string;
   columns: ColumnDef<TDto>[];
   pageFeatures?: GenericCrudPageFeatures<TDto>;
+  layout?: 'page' | 'pane';
+  onSelectionChange?: (selectedIds: Set<string>) => void;
 }
 
 function CrudPageBody<TDto extends BaseEntity>({
   title,
   columns,
   pageFeatures,
+  layout = 'page',
+  onSelectionChange,
 }: CrudPageBodyProps<TDto>) {
   const {
     enableAdd = true,
@@ -202,6 +225,10 @@ const [relationModal, setRelationModal] = useState<{
     editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
   } = useCrudEditing<TDto, any, any>();
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
+    useEffect(() => {
+    onSelectionChange?.(selectedIds);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIds]);  
   const {
     globalSearch, columnFilters, serverFilterValues,
     setGlobalSearch, setColumnFilter, setServerFilter, setServerFilters, clearFilters,
@@ -592,7 +619,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
 
     return (
     <CrudPageShell
-     title={title}
+    layout={layout}
+      title={title}
       totalCount={items.length}
       newCount={newCount}
       modifiedCount={modifiedCount}
@@ -654,7 +682,7 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
             onView={handleView}
             onCellDoubleClick={handleCellDoubleClick}
             
-  onOpenRelationManager={handleOpenRelationManager}
+            onOpenRelationManager={handleOpenRelationManager}
             />
           )}
         />

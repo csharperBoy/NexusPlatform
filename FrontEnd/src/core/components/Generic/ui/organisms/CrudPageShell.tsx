@@ -35,6 +35,9 @@ interface CrudPageShellProps {
   footer?: ReactNode;
   /** مودال‌ها */
   modals?: ReactNode;
+  
+  /** 'page' (پیش‌فرض) یا 'pane' (برای embed در master-detail) */
+  layout?: 'page' | 'pane';
 }
 
 export function CrudPageShell({
@@ -53,9 +56,16 @@ export function CrudPageShell({
   table,
   footer,
   modals,
+  
+  layout = 'page',
 }: CrudPageShellProps) {
+  const outerClass =
+    layout === 'pane'
+      ? 'dir-rtl text-right space-y-4'
+      : 'p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4';
+
   return (
-    <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen dark:bg-gray-900 space-y-4">
+      <div className={outerClass}>
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm dark:bg-gray-800 dark:border-gray-700 space-y-4">
         <CrudHeaderBar
           title={title}
