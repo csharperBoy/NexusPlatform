@@ -8,10 +8,10 @@ using Trader.Application.Dtos.Orders;
 namespace Trader.Application.Queries.Orders;
 
 public record QueryOrderIntentsQuery(OrderIntentQuery Filter)
-    : IRequest<Result<PagedResult<OrderIntentView>>>;
+    : IRequest<Result<TraderPagedResult<OrderIntentView>>>;
 
 public class QueryOrderIntentsQueryHandler
-    : IRequestHandler<QueryOrderIntentsQuery, Result<PagedResult<OrderIntentView>>>
+    : IRequestHandler<QueryOrderIntentsQuery, Result<TraderPagedResult<OrderIntentView>>>
 {
     private readonly IOrderIntentQueryService _service;
     private readonly ILogger<QueryOrderIntentsQueryHandler> _logger;
@@ -24,7 +24,7 @@ public class QueryOrderIntentsQueryHandler
         _logger = logger;
     }
 
-    public async Task<Result<PagedResult<OrderIntentView>>> Handle(
+    public async Task<Result<TraderPagedResult<OrderIntentView>>> Handle(
         QueryOrderIntentsQuery request, CancellationToken ct)
     {
         try
@@ -33,7 +33,7 @@ public class QueryOrderIntentsQueryHandler
             var pageSize = Math.Clamp(request.Filter.Take, 1, 500);
             var page = (request.Filter.Skip / pageSize) + 1;
 
-            return Result<PagedResult<OrderIntentView>>.Ok(new PagedResult<OrderIntentView>
+            return Result<TraderPagedResult<OrderIntentView>>.Ok(new TraderPagedResult<OrderIntentView>
             {
                 Items = items.ToList(),
                 TotalRecords = total,
@@ -44,7 +44,7 @@ public class QueryOrderIntentsQueryHandler
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to query OrderIntents");
-            return Result<PagedResult<OrderIntentView>>.Fail(ex.Message);
+            return Result<TraderPagedResult<OrderIntentView>>.Fail(ex.Message);
         }
     }
 }

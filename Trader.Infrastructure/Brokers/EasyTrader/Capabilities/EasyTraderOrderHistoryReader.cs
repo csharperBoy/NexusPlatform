@@ -17,7 +17,7 @@ namespace Trader.Infrastructure.Brokers.EasyTrader.Capabilities
             ILogger<EasyTraderOrderHistoryReader> logger)
             : base(api, logger) { }
 
-        public async Task<PagedResult<OrderHistoryItemDto>> GetOrderHistoryAsync(
+        public async Task<TraderPagedResult<OrderHistoryItemDto>> GetOrderHistoryAsync(
             ExternalSystemSession session,
             OrderHistoryQuery query,
             CancellationToken ct = default)
@@ -64,7 +64,7 @@ namespace Trader.Infrastructure.Brokers.EasyTrader.Capabilities
                 .Select(EasyTraderOrderHistoryMapper.Map)
                 .ToList();
 
-            return new PagedResult<OrderHistoryItemDto>
+            return new TraderPagedResult<OrderHistoryItemDto>
             {
                 Items = items,
                 TotalRecords = wire.TotalRecords,

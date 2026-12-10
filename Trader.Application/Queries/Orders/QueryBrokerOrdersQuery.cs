@@ -8,10 +8,10 @@ using Trader.Application.Dtos.Orders;
 namespace Trader.Application.Queries.Orders;
 
 public record QueryBrokerOrdersQuery(BrokerOrderQuery Filter)
-    : IRequest<Result<PagedResult<BrokerOrderView>>>;
+    : IRequest<Result<TraderPagedResult<BrokerOrderView>>>;
 
 public class QueryBrokerOrdersQueryHandler
-    : IRequestHandler<QueryBrokerOrdersQuery, Result<PagedResult<BrokerOrderView>>>
+    : IRequestHandler<QueryBrokerOrdersQuery, Result<TraderPagedResult<BrokerOrderView>>>
 {
     private readonly IBrokerOrderQueryService _service;
     private readonly ILogger<QueryBrokerOrdersQueryHandler> _logger;
@@ -24,7 +24,7 @@ public class QueryBrokerOrdersQueryHandler
         _logger = logger;
     }
 
-    public async Task<Result<PagedResult<BrokerOrderView>>> Handle(
+    public async Task<Result<TraderPagedResult<BrokerOrderView>>> Handle(
         QueryBrokerOrdersQuery request, CancellationToken ct)
     {
         try
@@ -33,7 +33,7 @@ public class QueryBrokerOrdersQueryHandler
             var pageSize = Math.Clamp(request.Filter.Take, 1, 500);
             var page = (request.Filter.Skip / pageSize) + 1;
 
-            return Result<PagedResult<BrokerOrderView>>.Ok(new PagedResult<BrokerOrderView>
+            return Result<TraderPagedResult<BrokerOrderView>>.Ok(new TraderPagedResult<BrokerOrderView>
             {
                 Items = items.ToList(),
                 TotalRecords = total,
@@ -44,7 +44,7 @@ public class QueryBrokerOrdersQueryHandler
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to query BrokerOrders");
-            return Result<PagedResult<BrokerOrderView>>.Fail(ex.Message);
+            return Result<TraderPagedResult<BrokerOrderView>>.Fail(ex.Message);
         }
     }
 }

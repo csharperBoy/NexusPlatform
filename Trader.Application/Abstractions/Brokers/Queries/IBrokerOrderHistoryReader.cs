@@ -6,7 +6,7 @@ namespace Trader.Application.Abstractions.Brokers.Queries
 {
         public interface IBrokerOrderHistoryReader : IBroker
         {
-            Task<PagedResult<OrderHistoryItemDto>> GetOrderHistoryAsync(
+            Task<TraderPagedResult<OrderHistoryItemDto>> GetOrderHistoryAsync(
                 ExternalSystemSession session, OrderHistoryQuery query,
                 CancellationToken ct = default);
 

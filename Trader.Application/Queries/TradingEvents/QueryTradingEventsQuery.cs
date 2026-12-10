@@ -8,10 +8,10 @@ using Trader.Application.Dtos.TradingEvents;
 namespace Trader.Application.Queries.TradingEvents;
 
 public record QueryTradingEventsQuery(TradingEventQuery Filter)
-    : IRequest<Result<PagedResult<TradingEventView>>>;
+    : IRequest<Result<TraderPagedResult<TradingEventView>>>;
 
 public class QueryTradingEventsQueryHandler
-    : IRequestHandler<QueryTradingEventsQuery, Result<PagedResult<TradingEventView>>>
+    : IRequestHandler<QueryTradingEventsQuery, Result<TraderPagedResult<TradingEventView>>>
 {
     private readonly ITradingEventQueryService _service;
     private readonly ILogger<QueryTradingEventsQueryHandler> _logger;
@@ -24,7 +24,7 @@ public class QueryTradingEventsQueryHandler
         _logger = logger;
     }
 
-    public async Task<Result<PagedResult<TradingEventView>>> Handle(
+    public async Task<Result<TraderPagedResult<TradingEventView>>> Handle(
     QueryTradingEventsQuery request,
     CancellationToken cancellationToken)
     {
@@ -36,7 +36,7 @@ public class QueryTradingEventsQueryHandler
             var pageSize = Math.Clamp(request.Filter.Take, 1, 1000);
             var page = (request.Filter.Skip / pageSize) + 1;
 
-            var paged = new PagedResult<TradingEventView>
+            var paged = new TraderPagedResult<TradingEventView>
             {
                 Items = items.ToList(),
                 TotalRecords = total,
@@ -44,12 +44,12 @@ public class QueryTradingEventsQueryHandler
                 PageSize = pageSize,
             };
 
-            return Result<PagedResult<TradingEventView>>.Ok(paged);
+            return Result<TraderPagedResult<TradingEventView>>.Ok(paged);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to query TradingEvents");
-            return Result<PagedResult<TradingEventView>>.Fail(ex.Message);
+            return Result<TraderPagedResult<TradingEventView>>.Fail(ex.Message);
         }
     }
 }

@@ -1,6 +1,6 @@
 ﻿namespace Trader.Application.Dtos;
 
-public class PagedResult<T>
+public class TraderPagedResult<T>
 {
     public List<T> Items { get; set; } = new();
     public int TotalRecords { get; set; }
