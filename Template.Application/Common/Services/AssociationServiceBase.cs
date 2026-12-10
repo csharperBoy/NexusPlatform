@@ -4,16 +4,19 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Caching.PublicService;
 using Core.Domain.Common;
 using Core.Domain.Common.EntityProperties;
+using Core.Shared.DTOs;
 using Template.Application.Abstractions;
 using Template.Application.Common.DTOs;
 using Template.Domain.Abstractions;
 
 namespace Template.Application.Common.Services;
 
-public abstract class AssociationSyncServiceBase<TDbContext, TAssociation, TLeft, TRight, TKey>
-    : IAssociationSyncService<TLeft, TRight, TKey>
+public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TRight, TKey>
+    : IAssociationSyncService<TLeft, TRight, TKey>,
+      IAssociationQueryService<TLeft, TRight, TKey>
     where TDbContext : DbContext
-    where TAssociation : BaseEntity, IAuditableEntity, ISoftRemovable, IAssociationEntity<TLeft, TRight, TKey>
+    where TAssociation : BaseEntity, IAuditableEntity, ISoftRemovable,
+                         IAssociationEntity<TLeft, TRight, TKey>
     where TLeft : class
     where TRight : class
     where TKey : IEquatable<TKey>
@@ -23,7 +26,7 @@ public abstract class AssociationSyncServiceBase<TDbContext, TAssociation, TLeft
     protected readonly ICachePublicService Cache;
     protected readonly ILogger Logger;
 
-    protected AssociationSyncServiceBase(
+    protected AssociationServiceBase(
         IRepository<TDbContext, TAssociation, TKey> repository,
         IUnitOfWork<TDbContext> unitOfWork,
         ICachePublicService cache,
@@ -35,21 +38,22 @@ public abstract class AssociationSyncServiceBase<TDbContext, TAssociation, TLeft
         Logger = logger;
     }
 
-    /// <summary>کلیدهای cache که باید بعد از Sync invalidate شوند.</summary>
+    // ===== Sync abstract =====
     protected abstract string[] CacheKeyPatterns { get; }
-
-    /// <summary>واکشی رکوردهای فعلی (فعال) برای یک سمت چپ.</summary>
     protected abstract Task<IReadOnlyList<TAssociation>> GetExistingAsync(TKey leftId, CancellationToken ct);
-
-    /// <summary>ساخت رکورد جدید.</summary>
     protected abstract TAssociation CreateAssociation(TKey leftId, TKey rightId, string? description);
-
-    /// <summary>به‌روزرسانی متادیتای رکورد موجود. خروجی: آیا تغییری اعمال شد.</summary>
     protected virtual bool ApplyMetadata(TAssociation assoc, string? description) => false;
 
-    /// <summary>رخداد دامنه برای invalidate.</summary>
-    protected abstract void RaiseChangeEvent(TKey leftId);
+    // ===== Sync hook =====
+    protected virtual Task OnAssociationRemovedAsync(TAssociation assoc, CancellationToken ct)
+        => Task.CompletedTask;
 
+    // ===== Query abstract =====
+    protected abstract string CacheKeyPrefix { get; }
+    protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectRightsAsync(TKey leftId, CancellationToken ct);
+    protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(TKey rightId, CancellationToken ct);
+
+    // ===== Sync impl =====
     public virtual async Task<AssociationSyncResult<TKey>> SyncAsync(
         TKey leftId, IReadOnlyList<SyncItem<TKey>> items, CancellationToken ct = default)
     {
@@ -61,7 +65,7 @@ public abstract class AssociationSyncServiceBase<TDbContext, TAssociation, TLeft
         var removed = new List<TKey>();
         var kept = new List<TKey>();
 
-        // حذف‌ها (soft)
+        // Remove (soft)
         foreach (var assoc in existing)
         {
             var rightId = assoc.GetRightId();
@@ -69,11 +73,12 @@ public abstract class AssociationSyncServiceBase<TDbContext, TAssociation, TLeft
             {
                 await assoc.SetIsRemove(true);
                 await Repository.UpdateAsync(assoc);
+                await OnAssociationRemovedAsync(assoc, ct);
                 removed.Add(rightId);
             }
         }
 
-        // افزودن‌ها + به‌روزرسانی متادیتا
+        // Add / Update metadata
         foreach (var item in items)
         {
             if (existingById.TryGetValue(item.Id, out var current))
@@ -93,8 +98,6 @@ public abstract class AssociationSyncServiceBase<TDbContext, TAssociation, TLeft
             }
         }
 
-        RaiseChangeEvent(leftId);
-
         return new AssociationSyncResult<TKey>(added, removed, kept);
     }
 
@@ -103,5 +106,28 @@ public abstract class AssociationSyncServiceBase<TDbContext, TAssociation, TLeft
         await UnitOfWork.SaveChangesAsync(ct);
         foreach (var pattern in CacheKeyPatterns)
             await Cache.RemoveByPatternAsync(pattern);
+    }
+
+    // ===== Query impl =====
+    public virtual async Task<IReadOnlyList<SelectionListDto>> GetRightsAsync(TKey leftId, CancellationToken ct = default)
+    {
+        var cacheKey = $"{CacheKeyPrefix}:rights:{leftId}";
+        var cached = await Cache.GetAsync<IReadOnlyList<SelectionListDto>>(cacheKey);
+        if (cached is not null) return cached;
+
+        var result = await ProjectRightsAsync(leftId, ct);
+        await Cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
+        return result;
+    }
+
+    public virtual async Task<IReadOnlyList<SelectionListDto>> GetLeftsAsync(TKey rightId, CancellationToken ct = default)
+    {
+        var cacheKey = $"{CacheKeyPrefix}:lefts:{rightId}";
+        var cached = await Cache.GetAsync<IReadOnlyList<SelectionListDto>>(cacheKey);
+        if (cached is not null) return cached;
+
+        var result = await ProjectLeftsAsync(rightId, ct);
+        await Cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
+        return result;
     }
 }

@@ -1,228 +1,96 @@
-﻿using Core.Application.Abstractions.Caching.PublicService;
-using Core.Domain.Common;
-using Core.Domain.Common.EntityProperties;
+﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions.Caching.PublicService;
 using Core.Shared.DTOs;
 using Core.Shared.Results;
-using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Indicator;
 using EPM.Application.Commands.Indicator;
 using EPM.Application.DTOs.Indicator;
 using EPM.Application.Events.Indicator;
 using EPM.Application.Helper;
 using EPM.Application.Specifications.Indicator;
+using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using EPM.Infrastructure.Data;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
-using IndicatorEntity = EPM.Domain.Entities.Indicator;
+using Template.Application.Common.Services;
 
-namespace EPM.Infrastructure.Services.Indicator
+namespace EPM.Infrastructure.Services.Indicator;
+
+public class IndicatorService
+    : FlatEntityServiceBase<EpmDbContext, Indicator, IndicatorDto, Guid, CreateIndicatorCommand, UpdateIndicatorCommand>,
+      IIndicatorQueryService
 {
-    public class IndicatorService : IIndicatorCommandService, IIndicatorQueryService
+    public IndicatorService(
+        IRepository<EpmDbContext, Indicator, Guid> repository,
+        IUnitOfWork<EpmDbContext> unitOfWork,
+        ISpecificationRepository<Indicator, Guid> specs,
+        ICachePublicService cache,
+        ILogger<IndicatorService> logger)
+        : base(repository, unitOfWork, specs, cache, logger) { }
+
+    protected override string CacheKeyPrefix => EpmCacheKeyHelper.epm_Indicator;
+
+    protected override Indicator CreateEntity(CreateIndicatorCommand cmd)
+        => new Indicator(
+            _Code: cmd.Code,
+            _Title: cmd.Title,
+            _Type: cmd.Type,
+            _manuality: cmd.Manuality,
+            _period: cmd.Period,
+            _measure: cmd.Measure,
+            _desirability: cmd.Desirability,
+            _lkpForm: cmd.LkpForm,
+            _formula: cmd.Formula,
+            _description: cmd.Description,
+            _EffectiveFrom: cmd.EffectiveFrom,
+            _EffectiveTo: cmd.EffectiveTo,
+            _IsCurrent: cmd.IsCurrent);
+
+    protected override bool ApplyChanges(Indicator entity, UpdateIndicatorCommand cmd)
+        => entity.ApplyChange(
+            cmd.Code, cmd.Title, cmd.Type, cmd.Manuality, cmd.Period,
+            cmd.Measure, cmd.Desirability, cmd.LkpForm, cmd.Formula,
+            cmd.Description, cmd.EffectiveFrom, cmd.EffectiveTo, cmd.IsCurrent);
+
+    protected override void RaiseChangeEvent(Indicator entity)
+        => entity.AddDomainEvent(new ChangeIndicatorEvent(entity.Id));
+
+    protected override IndicatorDto MapToDto(Indicator entity) => new()
     {
-        private readonly IEpmUnitOfWork<EpmDbContext> _uow;
-        private readonly ICachePublicService _cache;
-        private readonly ILogger<IndicatorService> _logger;
+        Id = entity.Id,
+        Type = entity.Type,
+        Code = entity.Code,
+        Title = entity.Title,
+        Description = entity.Description,
+        Desirability = entity.Desirability,
+        IsCurrent = entity.IsCurrent,
+        EffectiveFrom = entity.EffectiveFrom,
+        EffectiveTo = entity.EffectiveTo,
+        Formula = entity.Formula,
+        LkpForm = entity.LkpForm,
+        Manuality = entity.Manuality,
+        Measure = entity.Measure,
+        Period = entity.Period,
+        Permissions = new RecordPermissions(true, true, null)
+    };
 
-        public IndicatorService(IEpmUnitOfWork<EpmDbContext> uow, ICachePublicService cache, ILogger<IndicatorService> logger)
-        {
-            _uow = uow;
-            _cache = cache;
-            _logger = logger;
-        }
-        #region Command
+    protected override SelectionListDto MapToSelection(Indicator entity)
+        => new(entity.Id.ToString(), entity.Title ?? string.Empty);
 
-        
-        public async Task<Guid> CreateAsync(CreateIndicatorCommand command)
-        {
-            var indicator = new IndicatorEntity
-            (
-                _Code: command.Code,
-                _Title: command.Title,
-                _Type: command.Type,
-                _manuality: command.Manuality,
-                _period: command.Period,
-                _measure: command.Measure,
-                _desirability: command.Desirability,
-                _lkpForm: command.LkpForm ?? "",
-                _formula: command.Formula,
-                _EffectiveFrom: command.EffectiveFrom,
-                _EffectiveTo: command.EffectiveTo,
-                _IsCurrent: command.IsCurrent,
-                _description: command.Description
-            );
-            await _uow.Indicators.AddAsync(indicator);
-            _logger.LogDebug("Created indicator {IndicatorId}", indicator.Id);
-            indicator.AddDomainEvent(new ChangeIndicatorEvent(indicator.Id));
+    protected override Core.Domain.Specifications.ISpecification<Indicator> CreateSearchSpec(
+        string? search, int? take, int? skip, string? sortBy, string? sortDirection)
+        => new IndicatorSearchSpec(search, null, null, take, skip, sortBy, sortDirection);
 
-            return indicator.Id;
-        }
+    public async Task<PagedResult<IndicatorDto>> GetListWithFiltersAsync(
+        string? search, IndicatorType? type, DateTime? effectiveFrom,
+        int? take, int? skip, string? sortBy, string? sortDirection,
+        CancellationToken ct = default)
+    {
+        if (take < 0) throw new ArgumentOutOfRangeException(nameof(take));
+        if (skip < 0) throw new ArgumentOutOfRangeException(nameof(skip));
 
-        public async Task<bool> UpdateAsync(UpdateIndicatorCommand command)
-        {
-            var entity = await _uow.Indicators.GetByIdAsync(command.Id);
-            if (entity is null || entity.IsRemove)
-                throw new KeyNotFoundException($"Indicator '{command.Id}' was not found.");
-
-            bool hasChanges = entity.ApplyChange(
-                command.Code,
-                command.Title,
-                command.Type,
-                command.Manuality,
-                command.Period,
-                command.Measure,
-                command.Desirability,
-                command.LkpForm,
-                command.Formula,
-                command.Description,
-                command.EffectiveFrom,
-                command.EffectiveTo,
-                command.IsCurrent
-                );
-
-            if (hasChanges)
-            {
-                entity.Touch();
-                await _uow.Indicators.UpdateAsync(entity);
-                _logger.LogDebug("Updated indicator {IndicatorId}", command.Id);
-                entity.AddDomainEvent(new ChangeIndicatorEvent(entity.Id));
-
-            }
-
-            return hasChanges;
-        }
-        public async Task DeleteAsync(DeleteIndicatorCommand command)
-        {
-            var entity = await _uow.Indicators.GetByIdAsync(command.Id);
-            if (entity is null)
-                throw new KeyNotFoundException($"Indicator '{command.Id}' was not found.");
-
-            await entity.SoftRemove();
-            await _uow.Indicators.UpdateAsync(entity);
-            _logger.LogDebug("Logically deleted indicator {IndicatorId}", command.Id);
-            entity.AddDomainEvent(new ChangeIndicatorEvent(entity.Id));
-
-        }
-        public async Task SaveAsync()
-        {
-            await _uow.SaveChangesAsync();
-            await removeCache();
-        }
-
-        #endregion
-        #region Query
-
-        public async Task<PagedResult<IndicatorDto>> GetListAsync(string? search, IndicatorType? type = null, DateTime? effectiveFrom = null, int? take = null, int? skip = null, string? sortBy = null, string? sortDirection = null)
-        {
-            #region validate
-            if (take < 0)
-                throw new ArgumentOutOfRangeException(nameof(take), "Take must be zero or greater.");
-            if (skip < 0)
-                throw new ArgumentOutOfRangeException(nameof(skip), "Skip must be zero or greater.");
-            #endregion
-
-            #region cache search
-            var cacheKeyPayload = new { search,type,effectiveFrom, take, skip ,sortBy,sortDirection};
-            var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
-            var cacheKey = $"{EpmCacheKeyHelper.epm_Indicator_GetList}:{serializedParams}";
-
-            var cached = await _cache.GetAsync<PagedResult<IndicatorDto>>(cacheKey);
-            if (cached != null)
-            {
-                _logger.LogDebug("Cache hit for key: {CacheKey}", cacheKey);
-                return cached;
-            }
-            #endregion
-
-            #region search
-            // ─── items با pagination ───
-            var (entities, total) = await _uow.IndicatorSpecs.FindBySpecAsync(
-              new IndicatorSearchSpec(search,type , effectiveFrom, take, skip, sortBy, sortDirection));
-
-            var items = entities
-                .Select(indicator => new IndicatorDto
-                {
-                    Id = indicator.Id,
-                    Type = indicator.Type,
-                    Code = indicator.Code,
-                    Title = indicator.Title,
-                    Description = indicator.Description,
-                    Desirability = indicator.Desirability,
-                    IsCurrent = indicator.IsCurrent,
-                    EffectiveFrom = indicator.EffectiveFrom,
-                    EffectiveTo = indicator.EffectiveTo,
-                    Formula = indicator.Formula,
-                    LkpForm = indicator.LkpForm,
-                    Manuality = indicator.Manuality,
-                    Measure = indicator.Measure,
-                    Period = indicator.Period,
-                    Permissions = new RecordPermissions(true, true, null),
-                })
-                .ToList();
-
-                       
-            #endregion
-
-            #region cache set
-            var result = new PagedResult<IndicatorDto>(items, total);
-            await _cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
-            #endregion
-
-            return result;
-        }
-
-        public async Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search)
-        {
-
-            #region cache search
-            var cacheKeyPayload = new { search };
-
-            var serializedParams = JsonSerializer.Serialize(cacheKeyPayload);
-
-            var cacheKey = $"{EpmCacheKeyHelper.epm_Indicator_GetSelectionList}:{serializedParams}";
-
-            var cached = await _cache.GetAsync<IReadOnlyList<SelectionListDto>>(cacheKey);
-            if (cached != null)
-            {
-                _logger.LogDebug("Cache hit for key: {CacheKey}", cacheKey);
-                return cached;
-            }
-
-            #endregion
-            #region search
-
-            var query = await _uow.IndicatorSpecs.ListBySpecAsync(new IndicatorSearchSpec(search));
-
-            var entities = query
-                .Select(x => new SelectionListDto(x.Id.ToString(), x.Title))
-                .ToList();
-
-            #endregion
-            #region cache set
-
-            // 7. ذخیره نتیجه در کش با همان کلید منحصربه‌فرد
-            await _cache.SetAsync(cacheKey, entities, TimeSpan.FromMinutes(30));
-
-            #endregion
-            return entities;
-        }
-
-        #endregion
-
-        #region Helper
-        private async Task removeCache()
-        {
-
-            await _cache.RemoveByPatternAsync($"{EpmCacheKeyHelper.epm_Indicator}:*");
-        }
-
-
-        #endregion
+        var spec = new IndicatorSearchSpec(search, type, effectiveFrom, take, skip, sortBy, sortDirection);
+        var payload = new { search, type, effectiveFrom, take, skip, sortBy, sortDirection };
+        return await ExecutePagedQueryAsync(payload, spec, ct);
     }
-
 }

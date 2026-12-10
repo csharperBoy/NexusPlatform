@@ -1,71 +1,44 @@
 ﻿using Core.Shared.Results;
-using EPM.Application.Abstractions.Category;
+using EPM.Application.Abstractions;
+using EPM.Application.Common.Handlers;
+using EPM.Domain.Entities;
 using EPM.Domain.Enums;
-using MediatR;
 using Microsoft.Extensions.Logging;
-using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Database;
+using Template.Application.Abstractions;
+using Template.Application.Common.Commands;
+using Template.Application.Common.Handlers;
 
-namespace EPM.Application.Commands.Category
+namespace EPM.Application.Commands.Category;
+
+public record CreateCategoryCommand(
+    string Code,
+    string Title,
+    CategoryType? Type,
+    string? ParentId,
+    int? OrderNum,
+    string? Description,
+    string? ClientTempId = null
+) : CreateTreeCommand<Guid>
 {
-    public record CreateCategoryCommand(
-        string Code,
-        string Title,
-        CategoryType? Type,
-        string? ParentId,        // ← از Guid? به string? تغییر کرد
-        int? OrderNum,
-        string? Description,
-        string? ClientTempId = null
-    ) : IRequest<Result<Guid>>;
+    public override string? GetParentRef() => ParentId;
+    public override string? GetClientTempId() => ClientTempId;
+    public override CreateTreeCommand<Guid> WithParentRef(string? parentRef)
+        => this with { ParentId = parentRef };
+}
 
-    public class CreateCategoryCommandHandler
-        : IRequestHandler<CreateCategoryCommand, Result<Guid>>
+public class CreateCategoryCommandHandler
+    : CreateCommandHandler<CreateCategoryCommand, Category, Guid, UpdateCategoryCommand>
+{
+    public CreateCategoryCommandHandler(
+        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+        ILogger<CreateCategoryCommandHandler> logger) : base(service, logger) { }
+
+    public override async Task<Result<Guid>> Handle(CreateCategoryCommand cmd, CancellationToken ct)
     {
-        private readonly ICategoryCommandService _service;
-        private readonly ILogger<CreateCategoryCommandHandler> _logger;
-
-        public CreateCategoryCommandHandler(
-            ICategoryCommandService service,
-            ILogger<CreateCategoryCommandHandler> logger)
-        {
-            _service = service;
-            _logger = logger;
-        }
-
-        public async Task<Result<Guid>> Handle(
-                                            CreateCategoryCommand request,
-                                            CancellationToken cancellationToken)
-        {
-            try
-            {
-                // ─── resolve کردن ParentId ───
-                Guid? resolvedParentId = null;
-                if (!string.IsNullOrWhiteSpace(request.ParentId))
-                {
-                    if (!Guid.TryParse(request.ParentId, out var parsed))
-                    {
-                        return Result<Guid>.Fail(
-                            $"ParentId نامعتبر است: '{request.ParentId}'. " +
-                            "در ایجاد تک‌رکورد فقط شناسه واقعی مجاز است.");
-                    }
-                    resolvedParentId = parsed;
-                }
-
-                _logger.LogInformation("Creating Category: {Title}", request.Title);
-
-                // کامند با ParentId حل‌شده به سرویس پاس داده می‌شود
-                var resolvedCommand = request with { ParentId = resolvedParentId?.ToString() };
-
-                Guid id = await _service.CreateAsync(resolvedCommand);
-                await _service.SaveAsync();
-
-                _logger.LogInformation("Category created: {Id} ({Title})", id, request.Title);
-                return Result<Guid>.Ok(id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to create Category: {Title}", request.Title);
-                return Result<Guid>.Fail(ex.Message);
-            }
-        }
+        // برای single-create فقط GUID واقعی مجاز است.
+        if (!string.IsNullOrWhiteSpace(cmd.ParentId) && !Guid.TryParse(cmd.ParentId, out _))
+            return Result<Guid>.Fail(
+                $"ParentId نامعتبر است: '{cmd.ParentId}'. در ایجاد تک‌رکورد فقط شناسه واقعی مجاز است.");
+        return await base.Handle(cmd, ct);
     }
 }

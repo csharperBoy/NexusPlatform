@@ -4,7 +4,11 @@ using Template.Application.Common.DTOs;
 
 namespace Template.Application.Common.Commands;
 
-public record SyncCommand<TKey>(
+/// <summary>
+/// Abstract base. Concrete commands باید از این ارث ببرند تا MediatR بتواند
+/// handler را به‌صورت یکتا resolve کند (چون دو رابطه می‌توانند TKey یکسان داشته باشند).
+/// </summary>
+public abstract record SyncCommand<TKey>(
     TKey LeftId,
     IReadOnlyList<SyncItem<TKey>> Items
 ) : IRequest<Result<AssociationSyncResult<TKey>>>

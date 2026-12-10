@@ -3,10 +3,17 @@ using Core.Domain.Common.EntityProperties;
 using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
+using Template.Domain.Abstractions;
 
 namespace EPM.Domain.Entities;
 
-public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHierarchicalStructureEntity<Category,Guid?>
+public  class Category : BaseEntity , IAuditableEntity , ISoftRemovable , IHierarchicalStructureEntity<Category,Guid?>,
+
+
+    IHasCode,
+    IHasTitle,
+    IHasDescription,
+    IHasOrderNum
 {
     #region IAuditableEntity Impelement
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // 📌 زمان ایجاد

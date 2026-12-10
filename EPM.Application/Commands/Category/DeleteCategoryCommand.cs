@@ -1,62 +1,26 @@
-﻿using Core.Shared.Results;
-using EPM.Application.Abstractions.Category;
-using MediatR;
+﻿using EPM.Application.Common.Handlers;
+using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using System;
 using System.Text.Json.Serialization;
-using System.Threading;
-using System.Threading.Tasks;
+using Template.Application.Abstractions;
+using Template.Application.Common.Commands;
+using Template.Application.Common.Handlers;
 
-namespace EPM.Application.Commands.Category
+namespace EPM.Application.Commands.Category;
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum DeleteMode { Restrict, Cascade, PromoteChildren }
+
+public record DeleteCategoryCommand(
+    Guid Id,
+    string? Title = null,
+    DeleteMode Mode = DeleteMode.Restrict
+) : DeleteCommand<Guid>;
+
+public class DeleteCategoryCommandHandler
+    : DeleteCommandHandler<DeleteCategoryCommand, Category, Guid, CreateCategoryCommand, UpdateCategoryCommand>
 {
-
-    [JsonConverter(typeof(JsonStringEnumConverter))]
-    public enum DeleteMode
-    {
-        Restrict,
-        Cascade,
-        PromoteChildren
-    }
-
-    public record DeleteCategoryCommand(
-        Guid Id,
-        string? Title = null,
-        DeleteMode Mode = DeleteMode.Restrict
-    ) : IRequest<Result<bool>>;
-
-    public class DeleteCategoryCommandHandler
-        : IRequestHandler<DeleteCategoryCommand, Result<bool>>
-    {
-        private readonly ICategoryCommandService _service;
-        private readonly ILogger<DeleteCategoryCommandHandler> _logger;
-
-        public DeleteCategoryCommandHandler(
-            ICategoryCommandService service,
-            ILogger<DeleteCategoryCommandHandler> logger)
-        {
-            _service = service;
-            _logger = logger;
-        }
-
-        public async Task<Result<bool>> Handle(
-            DeleteCategoryCommand command,
-            CancellationToken cancellationToken)
-        {
-            try
-            {
-                _logger.LogInformation("Deleting Category: {Title}", command.Title);
-
-                await _service.DeleteAsync(command);
-                await _service.SaveAsync();
-
-                _logger.LogInformation("Category deleted: {Id}", command.Id);
-                return Result<bool>.Ok(true);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to delete Category: {Id} - {Title}", command.Id, command.Title);
-                return Result<bool>.Fail(ex.Message);
-            }
-        }
-    }
+    public DeleteCategoryCommandHandler(
+        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+        ILogger<DeleteCategoryCommandHandler> logger) : base(service, logger) { }
 }

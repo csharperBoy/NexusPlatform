@@ -1,47 +1,29 @@
-﻿
-using Core.Shared.Results;
-using EPM.Application.Abstractions.Category;
+﻿using Core.Shared.Results;
 using EPM.Application.DTOs.Category;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using Template.Application.Abstractions;
+using Template.Application.Common.Handlers;
 
-namespace EPM.Application.Queries.Category
+namespace EPM.Application.Queries.Category;
+
+public record GetCategoryListQuery(
+    string? searchText = null, int? take = null, int? skip = null
+) : IRequest<Result<PagedResult<CategoryDto>>>;
+
+// فقط بخش handler تغییر می‌کند
+public class GetCategoryListQueryHandler : GetListQueryHandler<GetCategoryListQuery, CategoryDto>
 {
-    public record GetCategoryListQuery(string? searchText = null,
-        int? take = null, int? skip = null
-        )
-        : IRequest<Result<PagedResult<CategoryDto>>>;
+    private readonly ITreeQueryService<Category, CategoryDto, Guid> _service;
 
-    public class GetCategoryListQueryHandler
-        : IRequestHandler<GetCategoryListQuery, Result<PagedResult<CategoryDto>>>
+    public GetCategoryListQueryHandler(
+        ITreeQueryService<Category, CategoryDto, Guid> service,
+        ILogger<GetCategoryListQueryHandler> logger) : base(logger)
     {
-        private readonly ICategoryQueryService _service;
-        private readonly ILogger<GetCategoryListQueryHandler> _logger;
-
-        public GetCategoryListQueryHandler(
-            ICategoryQueryService service,
-            ILogger<GetCategoryListQueryHandler> logger)
-        {
-            _service = service;
-            _logger = logger;
-        }
-
-        public async Task<Result<PagedResult<CategoryDto>>> Handle(
-            GetCategoryListQuery request,
-            CancellationToken cancellationToken)
-        {
-            try
-            {
-                _logger.LogDebug("Getting Trader Category List");
-
-                var result = await _service.GetListAsync(request.searchText, request.take, request.skip);
-                return Result<PagedResult<CategoryDto>>.Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to get Trader Category List");
-                return Result<PagedResult<CategoryDto>>.Fail(ex.Message);
-            }
-        }
+        _service = service;
     }
+
+    protected override Task<PagedResult<CategoryDto>> ExecuteAsync(
+        GetCategoryListQuery request, CancellationToken ct)
+        => _service.GetListAsync(request.searchText, request.take, request.skip, null, null, ct);
 }

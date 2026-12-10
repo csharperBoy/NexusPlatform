@@ -3,10 +3,12 @@ using Core.Domain.Common.EntityProperties;
 using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
+using Template.Domain.Abstractions;
 
 namespace EPM.Domain.Entities;
 
-public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISoftRemovable
+public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISoftRemovable,
+    IHasCode, IHasTitle, IHasDescription
 {
     #region IAuditableEntity
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
