@@ -8,12 +8,9 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { CrudPageShell } from '../ui/organisms/CrudPageShell';
-import { CrudTableToolbar } from '../ui/organisms/CrudTableToolbar';
-import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
-import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
-import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
+import { CrudTableShell,CrudDeleteModal ,CrudFormModal ,CrudFormPageShell,CrudPagination, FlatRow , CrudBulkDeleteModal , CrudNavigationBlocker , CrudPageShell , CrudTableToolbar , CrudSearchBar , CrudServerFilterBar, CrudExcelToolbar, CrudRelationManagerModal } from '../ui';
 
+import { canEditField } from '../domain';
 import {
   CrudProvider,
   createFlatStore,
@@ -39,15 +36,7 @@ import {
   useFilteredItems,
 } from '../hooks';
 
-import { CrudTableShell } from '../ui/organisms/CrudTableShell';
-import { CrudDeleteModal } from '../ui/organisms/CrudDeleteModal';
-import { CrudFormModal } from '../ui/organisms/CrudFormModal';
-import { CrudFormPageShell } from '../ui/organisms/CrudFormPageShell';
-import { CrudPagination } from '../ui/organisms/CrudPagination';
-import { FlatRow } from '../ui/rows/FlatRow';
 import { useCrudSorting, useUnsavedChangesGuard } from '../hooks';
-import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
-import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
 import { useCrudExcel } from '../hooks';
 import { CrudCellContentModal } from '../ui';
 
@@ -203,6 +192,10 @@ function CrudPageBody<TDto extends BaseEntity>({
   } = useCrudData<TDto, any, any>();
   
 const [cellModal, setCellModal] = useState<{ col: ColumnDef<TDto>; item: TDto } | null>(null);
+const [relationModal, setRelationModal] = useState<{
+  col: ColumnDef<TDto>;
+  item: TDto;
+} | null>(null);
   const {
     newItemIds, modifiedIds, setField, resetChanges,
     addRowInline, discardNewRow,
@@ -329,6 +322,12 @@ const handleEdit = useCallback(
     },
     [],
   );
+  const handleOpenRelationManager = useCallback(
+  (col: ColumnDef<TDto>, item: TDto) => {
+    setRelationModal({ col, item });
+  },
+  [],
+);
   // ─── form context ───
   const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
     if ((formMode === 'edit' || formMode === 'view') && formTarget) {
@@ -476,6 +475,8 @@ const tableToolbar = (
             rowDoubleClickAction={rowDoubleClickAction}
             onView={handleView}
             onCellDoubleClick={handleCellDoubleClick}
+            
+  onOpenRelationManager={handleOpenRelationManager}
         />
       )}
     />
@@ -505,6 +506,30 @@ const tableToolbar = (
         />
       )
     )}
+
+          {relationModal && (
+        <CrudRelationManagerModal<TDto>
+          open
+          parentItem={relationModal.item}
+          parentTitle={String(
+            (relationModal.item as any).title ??
+              (relationModal.item as any).name ??
+              relationModal.item.id,
+          )}
+          col={relationModal.col}
+          selectionLists={selectionLists}
+          editable={canEditField(
+            relationModal.item,
+            relationModal.col,
+            permissionMode,
+            resourcePermissions,
+          )}
+          onChange={(newIds) =>
+            setField(relationModal.item.id, String(relationModal.col.key), newIds)
+          }
+          onClose={() => setRelationModal(null)}
+        />
+      )}
  <CrudBulkDeleteModal
       open={bulkDeleteOpen}
       count={selectedIds.size}
@@ -628,6 +653,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
             rowDoubleClickAction={rowDoubleClickAction}
             onView={handleView}
             onCellDoubleClick={handleCellDoubleClick}
+            
+  onOpenRelationManager={handleOpenRelationManager}
             />
           )}
         />

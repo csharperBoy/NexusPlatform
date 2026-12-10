@@ -27,6 +27,7 @@ export { CrudTableToolbar } from './organisms/CrudTableToolbar';
 export { CrudUnsavedChangesModal } from './organisms/CrudUnsavedChangesModal';
 export { CrudNavigationBlocker } from './organisms/CrudNavigationBlocker';
 export { CrudCellContentModal } from './organisms/CrudCellContentModal';
+export { CrudRelationManagerModal } from './organisms/CrudRelationManagerModal';
 // Rows
 export { FlatRow } from './rows/FlatRow';
 export { TreeRow } from './rows/TreeRow';

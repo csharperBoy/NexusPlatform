@@ -44,6 +44,9 @@ export interface FlatRowProps<T extends BaseEntity> {
     rowDoubleClickAction: 'edit' | 'view' | 'auto' | 'none';
   onView: (item: T) => void;
   onCellDoubleClick: (col: ColumnDef<T>, item: T) => void;
+  
+  // ─── Relation (NEW) ───
+  onOpenRelationManager?: (col: ColumnDef<T>, item: T) => void;
 }
 
 function FlatRowInner<T extends BaseEntity>({
@@ -74,6 +77,7 @@ function FlatRowInner<T extends BaseEntity>({
   rowDoubleClickAction,
   onView,
   onCellDoubleClick,
+    onOpenRelationManager,
 }: FlatRowProps<T>) {
   const rowBg = isNew
     ? 'bg-emerald-50/60'
@@ -149,7 +153,12 @@ function FlatRowInner<T extends BaseEntity>({
                 onFieldChange={onFieldChange}
               />
             ) : (
-              <ReadonlyCell col={col} item={item} selectionLists={selectionLists} />
+              <ReadonlyCell 
+              col={col}
+               item={item} 
+               selectionLists={selectionLists}
+                onOpenRelationManager={onOpenRelationManager}
+               />
             )}
           </td>
         );

@@ -52,6 +52,10 @@ export interface TreeRowProps<T extends HierarchicalEntity> {
     rowDoubleClickAction: 'edit' | 'view' | 'auto' | 'none';
   onView: (item: T) => void;
   onCellDoubleClick: (col: ColumnDef<T>, item: T) => void;
+
+  
+  // ─── Relation (NEW) ───
+  onOpenRelationManager?: (col: ColumnDef<T>, item: T) => void;
 }
 
 function TreeRowInner<T extends HierarchicalEntity>({
@@ -88,6 +92,7 @@ function TreeRowInner<T extends HierarchicalEntity>({
   rowDoubleClickAction,
   onView,
   onCellDoubleClick,
+    onOpenRelationManager,
 }: TreeRowProps<T>) {
   const {
     node,
@@ -237,7 +242,12 @@ function TreeRowInner<T extends HierarchicalEntity>({
                     onFieldChange={onFieldChange}
                   />
                 ) : (
-                  <ReadonlyCell col={col} item={node} selectionLists={selectionLists} />
+                  <ReadonlyCell 
+                  col={col} 
+                  item={node} 
+                  selectionLists={selectionLists}
+                   onOpenRelationManager={onOpenRelationManager}
+                    />
                 )}
               </div>
             ) : fieldEditable ? (

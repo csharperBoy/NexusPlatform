@@ -19,6 +19,7 @@ export interface IndicatorDto  extends BaseEntity {
    effectiveTo?: Date | null;
    isCurrent: boolean;
   description?: string | null;
+  categoryIds?: string[] | null;
 }
 export interface GetIndicatorListQuery {
   searchText?: string | null; 
@@ -44,6 +45,7 @@ export interface CreateIndicatorCommand {
    effectiveTo?: Date | null;
    isCurrent: boolean;
   description?: string | null;
+  categoryIds?: string[] | null;
 }
 
 export interface UpdateIndicatorCommand {
@@ -61,6 +63,7 @@ export interface UpdateIndicatorCommand {
    effectiveTo?: Date | null;
    isCurrent: boolean;
   description?: string | null;
+  categoryIds?: string[] | null;
 }
 export interface DeleteIndicatorCommand {
   id: string;

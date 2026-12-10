@@ -14,6 +14,8 @@ import { CrudServerFilterBar } from '../ui/molecules/CrudServerFilterBar';
 import { CrudExcelToolbar } from '../ui/organisms/CrudExcelToolbar';
 import { isAnyFilterActive } from '../domain/filters/matches';
 import { buildPreOrderList } from '../domain/tree/preOrder';
+import { CrudRelationManagerModal } from '../ui/organisms/CrudRelationManagerModal';
+import { canEditField } from '../domain';
 import {
   CrudProvider,
   createTreeStore,
@@ -203,6 +205,10 @@ function TreePageBody<TDto extends HierarchicalEntity>({
   } = pageFeatures ?? {};
 
 const [cellModal, setCellModal] = useState<{ col: ColumnDef<TDto>; item: TDto } | null>(null);
+const [relationModal, setRelationModal] = useState<{
+  col: ColumnDef<TDto>;
+  item: TDto;
+} | null>(null);
   const {
     items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,refresh
   } = useCrudData<TDto, any, any>();
@@ -254,6 +260,12 @@ const {
     },
     [],
   );
+  const handleOpenRelationManager = useCallback(
+  (col: ColumnDef<TDto>, item: TDto) => {
+    setRelationModal({ col, item });
+  },
+  [],
+);
 useUnsavedChangesGuard({
   hasChanges,
   enabled: guardUnsavedChanges,
@@ -659,6 +671,7 @@ const tableToolbar = (
             rowDoubleClickAction={rowDoubleClickAction}
             onView={handleView}
             onCellDoubleClick={handleCellDoubleClick}
+  onOpenRelationManager={handleOpenRelationManager}
           />
         );
       }}
@@ -691,7 +704,29 @@ const tableToolbar = (
           />
         )
       )}
-
+      {relationModal && (
+        <CrudRelationManagerModal<TDto>
+          open
+          parentItem={relationModal.item}
+          parentTitle={String(
+            (relationModal.item as any).title ??
+              (relationModal.item as any).name ??
+              relationModal.item.id,
+          )}
+          col={relationModal.col}
+          selectionLists={selectionLists}
+          editable={canEditField(
+            relationModal.item,
+            relationModal.col,
+            permissionMode,
+            resourcePermissions,
+          )}
+          onChange={(newIds) =>
+            setField(relationModal.item.id, String(relationModal.col.key), newIds)
+          }
+          onClose={() => setRelationModal(null)}
+        />
+      )}
       <CrudBulkDeleteModal
         open={bulkDeleteOpen}
         count={selectedIds.size}
@@ -825,6 +860,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
             rowDoubleClickAction={rowDoubleClickAction}
             onView={handleView}
             onCellDoubleClick={handleCellDoubleClick}
+            
+  onOpenRelationManager={handleOpenRelationManager}
               />
             );
           }}

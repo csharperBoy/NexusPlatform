@@ -17,12 +17,15 @@ interface ReadonlyCellProps<T extends BaseEntity> {
   col: ColumnDef<T>;
   item: T;
   selectionLists: Record<string, SelectionListDto[]>;
+  /** فقط برای relation — کلیک روی ellipsis یا +N */
+  onOpenRelationManager?: (col: ColumnDef<T>, item: T) => void;
 }
 
 export function ReadonlyCell<T extends BaseEntity>({
   col,
   item,
   selectionLists,
+  onOpenRelationManager,
 }: ReadonlyCellProps<T>) {
   const raw = (item as Record<string, unknown>)[String(col.key)];
 
@@ -85,7 +88,82 @@ export function ReadonlyCell<T extends BaseEntity>({
       </span>
     );
   }
+  if (col.type === 'relation') {
+    const cfg = col.relationConfig;
+    const ids = Array.isArray(raw) ? (raw as string[]) : [];
+    const displayField = cfg?.displayField;
+    const displayData = displayField
+      ? ((item as any)[displayField] as Array<{ id: string; title: string }>) ?? []
+      : [];
+    const selectionList = cfg?.selectionKey
+      ? selectionLists[cfg.selectionKey] ?? []
+      : [];
 
+    const items = ids.map((id) => {
+      const fromDisplay = displayData.find((d) => d.id === id);
+      if (fromDisplay) return fromDisplay;
+      const fromSelection = selectionList.find((o) => o.value === id);
+      return fromSelection
+        ? { id, title: fromSelection.display || fromSelection.label }
+        : { id, title: String(id) };
+    });
+
+    const limit = cfg?.displayLimit ?? 3;
+    const shown = items.slice(0, limit);
+    const hidden = items.length - shown.length;
+    const titleKey = cfg?.titleKey ?? 'title';
+
+    if (items.length === 0) {
+      return (
+        <button
+          type="button"
+          onClick={() => onOpenRelationManager?.(col, item)}
+          className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-blue-600"
+        >
+          <span>—</span>
+          <span className="opacity-60">⋯</span>
+        </button>
+      );
+    }
+
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {shown.map((it) => (
+          <span
+            key={it.id}
+            className="inline-flex items-center px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded text-xs font-medium"
+            title={(it as any)[titleKey] ?? ''}
+          >
+            {it.title}
+          </span>
+        ))}
+        {hidden > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenRelationManager?.(col, item);
+            }}
+            className="text-xs text-blue-600 hover:text-blue-800 font-medium"
+            title="نمایش همه"
+          >
+            +{hidden}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenRelationManager?.(col, item);
+          }}
+          title="مدیریت"
+          className="p-0.5 text-gray-400 hover:text-blue-600 rounded leading-none text-base"
+        >
+          ⋯
+        </button>
+      </div>
+    );
+  }
   return (
     <span dir={dir} className={cls}>
       {raw == null || raw === '' ? '—' : String(raw)}

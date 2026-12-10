@@ -30,6 +30,7 @@ export function useIndicatorManagement() {
         formula: e.formula ?? null,
         lkpForm: e.lkpForm ?? null,
         description: e.description ?? null,
+  categoryIds: e.categoryIds ?? [],
       }),
       mapToUpdate: (e: IndicatorDto): UpdateIndicatorCommand => ({
         id: e.id,
@@ -46,6 +47,8 @@ export function useIndicatorManagement() {
         formula: e.formula ?? null,
         lkpForm: e.lkpForm ?? null,
         description: e.description ?? null,
+        
+  categoryIds: e.categoryIds ?? [],
       }),
     }),
     [],

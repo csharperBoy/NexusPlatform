@@ -38,7 +38,26 @@ export function getColumnSearchText<T>(
         : String(raw).slice(0, 10);
     return `${jalali} ${iso}`.trim();
   }
+  // ─── relation: search across titles (از display field یا selectionList) ───
+  if (col.type === 'relation') {
+    const ids = Array.isArray(raw) ? (raw as string[]) : [];
+    const displayField = col.relationConfig?.displayField;
+    const displayData = displayField
+      ? ((item as any)[displayField] as Array<{ id: string; title: string }>) ?? []
+      : [];
+    const selectionList = col.relationConfig?.selectionKey
+      ? selectionLists[col.relationConfig.selectionKey] ?? []
+      : [];
 
+    return ids
+      .map((id) => {
+        const fromDisplay = displayData.find((d) => d.id === id);
+        if (fromDisplay) return fromDisplay.title;
+        const fromSelection = selectionList.find((o) => o.value === id);
+        return fromSelection?.display || fromSelection?.label || String(id);
+      })
+      .join(' ');
+  }
   const options = resolveColumnOptions(col, selectionLists);
 
   if (options.length > 0) {

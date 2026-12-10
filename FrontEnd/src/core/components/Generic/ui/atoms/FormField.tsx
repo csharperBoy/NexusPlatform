@@ -49,7 +49,7 @@ export function FormField<T>({
     );
   }
 
-  if (col.type === 'multi-select') {
+if (col.type === 'multi-select' || col.type === 'relation') {
     const ids = Array.isArray(value)
       ? (value as any[]).map((x) =>
           String(typeof x === 'object' && x != null ? x.id : x),

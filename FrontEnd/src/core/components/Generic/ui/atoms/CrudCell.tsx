@@ -49,7 +49,7 @@ function CrudCellInner<T extends BaseEntity>({
     );
   }
 
-  if (col.type === 'multi-select') {
+  if (col.type === 'multi-select' || col.type === 'relation') {
     const ids = Array.isArray(raw)
       ? (raw as any[]).map((x) =>
           String(typeof x === 'object' && x != null ? x.id : x),

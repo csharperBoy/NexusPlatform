@@ -70,6 +70,22 @@ const columns: ColumnDef<IndicatorDto>[] = [
     sortable: false,
   },
   {
+  key: 'categoryIds',
+  label: 'دسته‌بندی‌ها',
+  type: 'relation',
+  required: false,
+  minWidth: 220,
+  relationConfig: {
+    selectionKey: 'categories',
+    displayField: 'categories',
+    displayLimit: 3,
+    managerColumns: [
+      { key: 'title', label: 'عنوان' },
+      { key: 'code', label: 'کد' },
+    ],
+  },
+},
+  {
     key: 'manuality',
     label: 'ماهیت',
     type: 'select',
