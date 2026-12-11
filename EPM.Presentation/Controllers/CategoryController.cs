@@ -2,8 +2,8 @@
 using System.Threading.Tasks;
 using Core.Presentation.Controllers;
 using Core.Presentation.Filters;
-using EPM.Application.Commands.Category;
-using EPM.Application.Queries.Category;
+using EPM.Application.Commands.Categories;
+using EPM.Application.Queries.Categories;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 

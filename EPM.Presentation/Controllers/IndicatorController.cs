@@ -1,7 +1,7 @@
 ﻿using Core.Presentation.Controllers;
 using Core.Presentation.Filters;
-using EPM.Application.Commands.Indicator;
-using EPM.Application.Queries.Indicator;
+using EPM.Application.Commands.Indicators;
+using EPM.Application.Queries.Indicators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EPM.Presentation.Controllers

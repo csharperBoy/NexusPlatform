@@ -2,12 +2,11 @@
 using Core.Application.Abstractions.Events;
 using Core.Infrastructure.Repositories;
 using EPM.Application.Abstractions;
-using EPM.Application.Abstractions.Category;
-using EPM.Application.Abstractions.Indicator;
+using EPM.Application.Abstractions.Indicators;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
-using EPM.Infrastructure.Services.Category;
-using EPM.Infrastructure.Services.Indicator;
+using EPM.Infrastructure.Services.Categories;
+using EPM.Infrastructure.Services.Indicators;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -67,10 +66,10 @@ EfSpecificationRepository<EpmDbContext, IndicatorValue, Guid>>();
                 EfSpecificationRepository<EpmDbContext, MapItem, Guid>>();
 
             // ─── Unit of Work ───
-            services.AddScoped<ICategoryCommandService, CategoryService>();
-            services.AddScoped<ICategoryQueryService, CategoryService>();
+            //services.AddScoped<ICategoryCommandService, CategoryService>();
+            //services.AddScoped<ICategoryQueryService, CategoryService>();
 
-            services.AddScoped<IIndicatorCommandService, IndicatorService>();
+            //services.AddScoped<IIndicatorCommandService, IndicatorService>();
             services.AddScoped<IIndicatorQueryService, IndicatorService>();
 
             services.AddScoped<IEpmUnitOfWork<EpmDbContext>, EpmUnitOfWork>();
