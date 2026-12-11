@@ -1,7 +1,6 @@
 ﻿using EPM.Presentation.Controllers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using System.Reflection;
 
 namespace EPM.Presentation.DependencyInjection;
 
@@ -15,12 +14,8 @@ public static class ServiceCollectionExtensions
             .AddApplicationPart(typeof(CategoryController).Assembly)
             .AddControllersAsServices();
 
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(
-                Assembly.Load("Epm.Application"));
-        });
-
+        // MediatR registration is handled by Epm_AddApplication() in Application layer.
+        // No need to duplicate here.
         return services;
     }
 }

@@ -10,6 +10,7 @@
     <ProjectReference Include="..\Core.Presentation\Core.Presentation.csproj" />
     <ProjectReference Include="..\Core.Shared\Core.Shared.csproj" />
     <ProjectReference Include="..\EPM.Application\EPM.Application.csproj" />
+    <ProjectReference Include="..\Template.Presentation\Template.Presentation.csproj" />
   </ItemGroup>
 
 </Project>
