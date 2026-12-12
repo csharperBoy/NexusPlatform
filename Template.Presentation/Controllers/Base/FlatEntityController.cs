@@ -42,6 +42,15 @@ public abstract class FlatEntityController<
         return HandleResult(result);
     }
 
+    [HttpGet("{id}")]
+    [AuthorizeResourceByKey("View")]
+    public virtual async Task<IActionResult> GetById([FromRoute] TKey id)
+    {
+        var query = MakeGetByIdQuery(id);
+        var result = await Mediator.Send(query);
+        return HandleGetSingle(result);
+    }
+
     [HttpPost("Create")]
     [AuthorizeResourceByKey("Create")]
     public virtual async Task<IActionResult> Create([FromBody] TCreateCmd command)
@@ -58,7 +67,7 @@ public abstract class FlatEntityController<
         return HandleBatchResult(result);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [AuthorizeResourceByKey("Edit")]
     public virtual async Task<IActionResult> Update([FromRoute] TKey id, [FromBody] TUpdateCmd command)
     {
@@ -75,7 +84,7 @@ public abstract class FlatEntityController<
         return HandleBatchResult(result);
     }
 
-    [HttpPost("delete/{id:guid}")]
+    [HttpPost("delete/{id}")]
     [AuthorizeResourceByKey("Delete")]
     public virtual async Task<IActionResult> Delete([FromRoute] TKey id, [FromBody] TDeleteCmd command)
     {
@@ -92,9 +101,14 @@ public abstract class FlatEntityController<
         return HandleBatchResult(result);
     }
 
-    /// <summary>Concrete باید override کند — یک خط: <c>cmd with { Id = id }</c></summary>
+    protected abstract IRequest<Result<TListDto?>> MakeGetByIdQuery(TKey id);
     protected abstract TUpdateCmd WithId(TUpdateCmd command, TKey id);
-
-    /// <summary>Concrete باید override کند — یک خط: <c>cmd with { Id = id }</c></summary>
     protected abstract TDeleteCmd WithDeleteId(TDeleteCmd command, TKey id);
+
+    protected IActionResult HandleGetSingle(Result<TListDto?> result)
+    {
+        if (!result.Succeeded) return BadRequest(result.Error);
+        if (result.Data == null) return NotFound();
+        return Ok(result.Data);
+    }
 }

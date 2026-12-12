@@ -309,6 +309,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Template.Infrastructure", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Template.Presentation", "Template.Presentation\Template.Presentation.csproj", "{D7A2D463-9F18-47D5-897B-7F40E35C3802}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "DOC", "DOC", "{4DA25518-2328-44BC-9624-8911A63E24CF}"
+	ProjectSection(SolutionItems) = preProject
+		DEVELOPMENT-ROADMAP.md = DEVELOPMENT-ROADMAP.md
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -816,6 +821,7 @@ Global
 		{F9064059-68EC-4309-B2FB-84718DEEA2EC} = {6716B921-F5F5-4617-A000-101F7F4538AE}
 		{C93AB240-42FB-40FF-BF38-36D4D5A64352} = {6716B921-F5F5-4617-A000-101F7F4538AE}
 		{D7A2D463-9F18-47D5-897B-7F40E35C3802} = {6716B921-F5F5-4617-A000-101F7F4538AE}
+		{4DA25518-2328-44BC-9624-8911A63E24CF} = {6716B921-F5F5-4617-A000-101F7F4538AE}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {A3305909-76C1-4298-B275-0C2A8F896D26}

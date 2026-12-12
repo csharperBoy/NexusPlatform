@@ -169,4 +169,10 @@ public abstract class FlatEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
         if (take < 0) throw new ArgumentOutOfRangeException(nameof(take));
         if (skip < 0) throw new ArgumentOutOfRangeException(nameof(skip));
     }
+    public virtual async Task<TDto?> GetSingleAsync(TKey id, CancellationToken ct = default)
+    {
+        var entity = await Repository.GetByIdAsync(id);
+        if (entity is null || entity.IsRemove) return null;
+        return MapToDto(entity);
+    }
 }

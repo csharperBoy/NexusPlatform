@@ -12,4 +12,5 @@ public interface IFlatQueryService<TEntity, TDto, TKey>
 {
     Task<PagedResult<TDto>> GetListAsync(IFlatListQuery query, CancellationToken ct = default);
     Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search, CancellationToken ct = default);
+    Task<TDto?> GetSingleAsync(TKey id, CancellationToken ct = default);
 }
