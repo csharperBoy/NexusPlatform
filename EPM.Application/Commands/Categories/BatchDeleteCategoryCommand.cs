@@ -1,4 +1,5 @@
-﻿ 
+﻿
+using EPM.Application.Abstractions.Categories;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
@@ -14,6 +15,6 @@ public class BatchDeleteCategoryCommandHandler
     : BatchDeleteCommandHandler<BatchDeleteCategoryCommand, DeleteCategoryCommand, Category, Guid, CreateCategoryCommand, UpdateCategoryCommand>
 {
     public BatchDeleteCategoryCommandHandler(
-        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+        ICategoryService service,
         ILogger<BatchDeleteCategoryCommandHandler> logger) : base(service, logger) { }
 }

@@ -1,4 +1,5 @@
-﻿ 
+﻿
+using EPM.Application.Abstractions.Indicators;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
@@ -14,6 +15,6 @@ public class BatchDeleteIndicatorCommandHandler
     : BatchDeleteCommandHandler<BatchDeleteIndicatorCommand, DeleteIndicatorCommand, Indicator, Guid, CreateIndicatorCommand, UpdateIndicatorCommand>
 {
     public BatchDeleteIndicatorCommandHandler(
-        IFlatCommandService<Indicator, Guid, CreateIndicatorCommand, UpdateIndicatorCommand> service,
+        IIndicatorService service,
         ILogger<BatchDeleteIndicatorCommandHandler> logger) : base(service, logger) { }
 }

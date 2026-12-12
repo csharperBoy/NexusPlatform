@@ -12,7 +12,7 @@ namespace EPM.Presentation.Controllers;
 [Route("api/Epm/[controller]")]
 [ResourceKey("epm.indicatorcategory")]
 public class IndicatorCategoryController : AssociationController<
-    Guid,
+    Guid, Guid,
     GetCategoriesByIndicatorQuery,
     GetIndicatorsByCategoryQuery,
     SyncIndicatorCategoriesCommand,

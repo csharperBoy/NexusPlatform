@@ -11,23 +11,24 @@ using Template.Domain.Abstractions;
 
 namespace Template.Application.Common.Services;
 
-public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TRight, TKey>
-    : IAssociationSyncService<TLeft, TRight, TKey>,
-      IAssociationQueryService<TLeft, TRight, TKey>
+public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TRight, TLeftKey, TRightKey>
+    : IAssociationSyncService<TLeft, TRight, TLeftKey, TRightKey>,
+      IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey>
     where TDbContext : DbContext
     where TAssociation : BaseEntity, IAuditableEntity, ISoftRemovable,
-                         IAssociationEntity<TLeft, TRight, TKey>
+                         IAssociationEntity<TLeft, TRight, TLeftKey, TRightKey>
     where TLeft : class
     where TRight : class
-    where TKey : IEquatable<TKey>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
 {
-    protected readonly IRepository<TDbContext, TAssociation, TKey> Repository;
+    protected readonly IRepository<TDbContext, TAssociation, Guid> Repository;
     protected readonly IUnitOfWork<TDbContext> UnitOfWork;
     protected readonly ICachePublicService Cache;
     protected readonly ILogger Logger;
 
     protected AssociationServiceBase(
-        IRepository<TDbContext, TAssociation, TKey> repository,
+        IRepository<TDbContext, TAssociation, Guid> repository,
         IUnitOfWork<TDbContext> unitOfWork,
         ICachePublicService cache,
         ILogger logger)
@@ -38,34 +39,29 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
         Logger = logger;
     }
 
-    // ===== Sync abstract =====
+    // ===== Sync =====
     protected abstract string[] CacheKeyPatterns { get; }
-    protected abstract Task<IReadOnlyList<TAssociation>> GetExistingAsync(TKey leftId, CancellationToken ct);
-    protected abstract TAssociation CreateAssociation(TKey leftId, TKey rightId, string? description);
+    protected abstract Task<IReadOnlyList<TAssociation>> GetExistingAsync(TLeftKey leftId, CancellationToken ct);
+    protected abstract TAssociation CreateAssociation(TLeftKey leftId, TRightKey rightId, string? description);
     protected virtual bool ApplyMetadata(TAssociation assoc, string? description) => false;
+    protected virtual Task OnAssociationRemovedAsync(TAssociation assoc, CancellationToken ct) => Task.CompletedTask;
 
-    // ===== Sync hook =====
-    protected virtual Task OnAssociationRemovedAsync(TAssociation assoc, CancellationToken ct)
-        => Task.CompletedTask;
-
-    // ===== Query abstract =====
+    // ===== Query =====
     protected abstract string CacheKeyPrefix { get; }
-    protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectRightsAsync(TKey leftId, CancellationToken ct);
-    protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(TKey rightId, CancellationToken ct);
+    protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectRightsAsync(TLeftKey leftId, CancellationToken ct);
+    protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(TRightKey rightId, CancellationToken ct);
 
-    // ===== Sync impl =====
-    public virtual async Task<AssociationSyncResult<TKey>> SyncAsync(
-        TKey leftId, IReadOnlyList<SyncItem<TKey>> items, CancellationToken ct = default)
+    public virtual async Task<AssociationSyncResult<TRightKey>> SyncAsync(
+        TLeftKey leftId, IReadOnlyList<SyncItem<TRightKey>> items, CancellationToken ct = default)
     {
         var existing = await GetExistingAsync(leftId, ct);
         var existingById = existing.ToDictionary(x => x.GetRightId());
         var desiredIds = items.Select(x => x.Id).Distinct().ToHashSet();
 
-        var added = new List<TKey>();
-        var removed = new List<TKey>();
-        var kept = new List<TKey>();
+        var added = new List<TRightKey>();
+        var removed = new List<TRightKey>();
+        var kept = new List<TRightKey>();
 
-        // Remove (soft)
         foreach (var assoc in existing)
         {
             var rightId = assoc.GetRightId();
@@ -78,7 +74,6 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
             }
         }
 
-        // Add / Update metadata
         foreach (var item in items)
         {
             if (existingById.TryGetValue(item.Id, out var current))
@@ -98,7 +93,7 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
             }
         }
 
-        return new AssociationSyncResult<TKey>(added, removed, kept);
+        return new AssociationSyncResult<TRightKey>(added, removed, kept);
     }
 
     public virtual async Task SaveAsync(CancellationToken ct = default)
@@ -108,8 +103,7 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
             await Cache.RemoveByPatternAsync(pattern);
     }
 
-    // ===== Query impl =====
-    public virtual async Task<IReadOnlyList<SelectionListDto>> GetRightsAsync(TKey leftId, CancellationToken ct = default)
+    public virtual async Task<IReadOnlyList<SelectionListDto>> GetRightsAsync(TLeftKey leftId, CancellationToken ct = default)
     {
         var cacheKey = $"{CacheKeyPrefix}:rights:{leftId}";
         var cached = await Cache.GetAsync<IReadOnlyList<SelectionListDto>>(cacheKey);
@@ -120,7 +114,7 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
         return result;
     }
 
-    public virtual async Task<IReadOnlyList<SelectionListDto>> GetLeftsAsync(TKey rightId, CancellationToken ct = default)
+    public virtual async Task<IReadOnlyList<SelectionListDto>> GetLeftsAsync(TRightKey rightId, CancellationToken ct = default)
     {
         var cacheKey = $"{CacheKeyPrefix}:lefts:{rightId}";
         var cached = await Cache.GetAsync<IReadOnlyList<SelectionListDto>>(cacheKey);

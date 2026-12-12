@@ -1,5 +1,5 @@
 ﻿using Core.Domain.Common;
- 
+using EPM.Application.Abstractions.Categories;
 using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -23,6 +23,6 @@ public class UpdateCategoryCommandHandler
     : UpdateCommandHandler<UpdateCategoryCommand, Category, Guid, CreateCategoryCommand>
 {
     public UpdateCategoryCommandHandler(
-        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+        ICategoryService service,
         ILogger<UpdateCategoryCommandHandler> logger) : base(service, logger) { }
 }

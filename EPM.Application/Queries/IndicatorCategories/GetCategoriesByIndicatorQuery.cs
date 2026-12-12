@@ -1,7 +1,5 @@
-﻿using Core.Shared.DTOs;
-using Core.Shared.Results;
+﻿using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Domain.Entities;
-using MediatR;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
 using Template.Application.Common.Handlers;
@@ -13,9 +11,9 @@ public record GetCategoriesByIndicatorQuery(Guid IndicatorId)
     : GetRightsByLeftQuery<Guid>(IndicatorId);
 
 public class GetCategoriesByIndicatorQueryHandler
-    : GetRightsByLeftQueryHandler<GetCategoriesByIndicatorQuery, Indicator, Category, Guid>
+    : GetRightsByLeftQueryHandler<GetCategoriesByIndicatorQuery, Indicator, Category, Guid, Guid>
 {
     public GetCategoriesByIndicatorQueryHandler(
-        IAssociationQueryService<Indicator, Category, Guid> service,
+        IIndicatorCategoryService service,
         ILogger<GetCategoriesByIndicatorQueryHandler> logger) : base(service, logger) { }
 }

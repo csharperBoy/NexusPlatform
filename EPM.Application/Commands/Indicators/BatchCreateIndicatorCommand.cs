@@ -1,7 +1,6 @@
-﻿ 
+﻿using EPM.Application.Abstractions.Indicators;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using Template.Application.Abstractions;
 using Template.Application.Common.Commands;
 using Template.Application.Common.Handlers;
 
@@ -14,6 +13,6 @@ public class BatchCreateIndicatorCommandHandler
     : BatchCreateCommandHandler<BatchCreateIndicatorCommand, CreateIndicatorCommand, Indicator, Guid, UpdateIndicatorCommand>
 {
     public BatchCreateIndicatorCommandHandler(
-        IFlatCommandService<Indicator, Guid, CreateIndicatorCommand, UpdateIndicatorCommand> service,
+        IIndicatorService service,
         ILogger<BatchCreateIndicatorCommandHandler> logger) : base(service, logger) { }
 }

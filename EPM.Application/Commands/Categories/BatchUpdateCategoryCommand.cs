@@ -1,4 +1,5 @@
-﻿ 
+﻿
+using EPM.Application.Abstractions.Categories;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
@@ -14,6 +15,6 @@ public class BatchUpdateCategoryCommandHandler
     : BatchUpdateCommandHandler<BatchUpdateCategoryCommand, UpdateCategoryCommand, Category, Guid, CreateCategoryCommand>
 {
     public BatchUpdateCategoryCommandHandler(
-        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+        ICategoryService service,
         ILogger<BatchUpdateCategoryCommandHandler> logger) : base(service, logger) { }
 }

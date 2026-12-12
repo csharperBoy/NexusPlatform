@@ -1,4 +1,5 @@
-﻿using EPM.Domain.Entities;
+﻿using EPM.Application.Abstractions.Categories;
+using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
 using Template.Application.Common.Commands;
@@ -17,7 +18,7 @@ public class BatchCreateCategoryCommandHandler
     : BatchCreateTreeCommandHandler<BatchCreateCategoryCommand, CreateCategoryCommand, Category, Guid, UpdateCategoryCommand>
 {
     public BatchCreateCategoryCommandHandler(
-        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+        ICategoryService service,
         ILogger<BatchCreateCategoryCommandHandler> logger) : base(service, logger) { }
 
     protected override string DescribeCommand(CreateCategoryCommand cmd)

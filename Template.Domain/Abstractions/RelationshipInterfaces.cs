@@ -2,23 +2,25 @@
 
 /// <summary>
 /// الگوی Association برای ارتباط M:N. هر طرف مستقل است.
+/// TLeftKey و TRightKey از هم جدا هستند (مثلاً User=int, Indicator=Guid).
 /// </summary>
-public interface IAssociationEntity<TLeft, TRight, TKey>
+public interface IAssociationEntity<TLeft, TRight, TLeftKey, TRightKey>
     where TLeft : class
     where TRight : class
-    where TKey : IEquatable<TKey>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
 {
-    TKey GetLeftId();
-    TKey GetRightId();
-    void SetLeftId(TKey id);
-    void SetRightId(TKey id);
+    TLeftKey GetLeftId();
+    TRightKey GetRightId();
+    void SetLeftId(TLeftKey id);
+    void SetRightId(TRightKey id);
 }
 
 /// <summary>
 /// الگوی Detail برای ارتباط 1:N. Detail بدون Master معنا ندارد.
 /// </summary>
-public interface IDetailEntity<TKey> where TKey : IEquatable<TKey>
+public interface IDetailEntity<TMasterKey> where TMasterKey : IEquatable<TMasterKey>
 {
-    TKey GetMasterId();
-    void SetMasterId(TKey id);
+    TMasterKey GetMasterId();
+    void SetMasterId(TMasterKey id);
 }

@@ -1,4 +1,5 @@
-﻿ 
+﻿
+using EPM.Application.Abstractions.Indicators;
 using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,6 @@ public class CreateIndicatorCommandHandler
     : CreateCommandHandler<CreateIndicatorCommand, Indicator, Guid, UpdateIndicatorCommand>
 {
     public CreateIndicatorCommandHandler(
-        IFlatCommandService<Indicator, Guid, CreateIndicatorCommand, UpdateIndicatorCommand> service,
+        IIndicatorService service,
         ILogger<CreateIndicatorCommandHandler> logger) : base(service, logger) { }
 }

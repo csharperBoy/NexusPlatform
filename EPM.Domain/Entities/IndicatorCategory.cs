@@ -9,20 +9,18 @@ public partial class IndicatorCategory
     : BaseEntity,
       IAuditableEntity,
       ISoftRemovable,
-      IAssociationEntity<Indicator, Category, Guid>
+      IAssociationEntity<Indicator, Category, Guid, Guid>
 {
-    #region IAuditableEntity Impelement
+    #region IAuditableEntity
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? CreatedBy { get; set; }
     public DateTime? ModifiedAt { get; set; }
     public string? ModifiedBy { get; set; }
-
     public void Touch() => ModifiedAt = DateTime.UtcNow;
     #endregion
 
-    #region ISoftRemovable Impelement
+    #region ISoftRemovable
     public bool IsRemove { get; private set; } = false;
-
     public async Task SetIsRemove(bool value)
     {
         IsRemove = value;
@@ -31,7 +29,7 @@ public partial class IndicatorCategory
     }
     #endregion
 
-    #region IAssociationEntity<Indicator, Category, Guid> Impelement
+    #region IAssociationEntity
     public Guid FkIndicatorId { get; set; }
     public Guid FkCategoryId { get; set; }
 
@@ -45,6 +43,5 @@ public partial class IndicatorCategory
 
     public virtual Category FkCategory { get; set; } = null!;
     public virtual Indicator FkIndicator { get; set; } = null!;
-
     public virtual ICollection<MapItem> MapItems { get; set; } = new List<MapItem>();
 }

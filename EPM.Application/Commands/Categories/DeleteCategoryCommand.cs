@@ -1,4 +1,5 @@
-﻿ 
+﻿
+using EPM.Application.Abstractions.Categories;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using System.Text.Json.Serialization;
@@ -21,6 +22,6 @@ public class DeleteCategoryCommandHandler
     : DeleteCommandHandler<DeleteCategoryCommand, Category, Guid, CreateCategoryCommand, UpdateCategoryCommand>
 {
     public DeleteCategoryCommandHandler(
-        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+        ICategoryService service,
         ILogger<DeleteCategoryCommandHandler> logger) : base(service, logger) { }
 }

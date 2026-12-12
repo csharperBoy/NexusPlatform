@@ -5,11 +5,13 @@ using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Categories;
 using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Application.Abstractions.Indicators;
+using EPM.Application.Abstractions.IndicatorValues;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
 using EPM.Infrastructure.Services.Categories;
 using EPM.Infrastructure.Services.IndicatorCategories;
 using EPM.Infrastructure.Services.Indicators;
+using EPM.Infrastructure.Services.IndicatorValues;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -82,6 +84,10 @@ public static class ServiceCollectionExtensions
         // --- IndicatorCategory (Association) ---
         services.AddScoped<IndicatorCategoryService>();
         services.AddScoped<IIndicatorCategoryService>(sp => sp.GetRequiredService<IndicatorCategoryService>());
+
+        // --- IndicatorValue (Master-Detail) ---
+        services.AddScoped<IndicatorValueService>();
+        services.AddScoped<IIndicatorValueService>(sp => sp.GetRequiredService<IndicatorValueService>());
         /* ═══════════ Background services ═══════════ */
         services.AddHostedService<ModuleInitializer>();
 

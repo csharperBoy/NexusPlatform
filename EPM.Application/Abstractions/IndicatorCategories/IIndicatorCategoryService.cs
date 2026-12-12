@@ -4,8 +4,7 @@ using Template.Application.Abstractions;
 namespace EPM.Application.Abstractions.IndicatorCategories;
 
 public interface IIndicatorCategoryService
-    : IAssociationSyncService<Indicator, Category, Guid>,
-      IAssociationQueryService<Indicator, Category, Guid>
+    : IAssociationSyncService<Indicator, Category, Guid, Guid>,
+      IAssociationQueryService<Indicator, Category, Guid, Guid>
 {
-    // متدهای خاص IndicatorCategory در آینده اینجا اضافه می‌شوند
 }

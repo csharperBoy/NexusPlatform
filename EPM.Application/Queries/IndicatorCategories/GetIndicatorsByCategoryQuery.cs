@@ -1,4 +1,4 @@
-﻿ 
+﻿using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
@@ -11,9 +11,9 @@ public record GetIndicatorsByCategoryQuery(Guid CategoryId)
     : GetLeftsByRightQuery<Guid>(CategoryId);
 
 public class GetIndicatorsByCategoryQueryHandler
-    : GetLeftsByRightQueryHandler<GetIndicatorsByCategoryQuery, Indicator, Category, Guid>
+    : GetLeftsByRightQueryHandler<GetIndicatorsByCategoryQuery, Indicator, Category, Guid, Guid>
 {
     public GetIndicatorsByCategoryQueryHandler(
-        IAssociationQueryService<Indicator, Category, Guid> service,
+        IIndicatorCategoryService service,
         ILogger<GetIndicatorsByCategoryQueryHandler> logger) : base(service, logger) { }
 }

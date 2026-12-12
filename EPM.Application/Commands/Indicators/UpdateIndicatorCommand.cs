@@ -1,5 +1,5 @@
 ﻿using Core.Domain.Common;
- 
+using EPM.Application.Abstractions.Indicators;
 using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -30,6 +30,6 @@ public class UpdateIndicatorCommandHandler
     : UpdateCommandHandler<UpdateIndicatorCommand, Indicator, Guid, CreateIndicatorCommand>
 {
     public UpdateIndicatorCommandHandler(
-        IFlatCommandService<Indicator, Guid, CreateIndicatorCommand, UpdateIndicatorCommand> service,
+       IIndicatorService service,
         ILogger<UpdateIndicatorCommandHandler> logger) : base(service, logger) { }
 }

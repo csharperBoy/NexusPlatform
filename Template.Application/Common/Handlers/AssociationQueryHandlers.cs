@@ -7,16 +7,17 @@ using Template.Application.Common.Queries;
 
 namespace Template.Application.Common.Handlers;
 
-public abstract class GetRightsByLeftQueryHandler<TQuery, TLeft, TRight, TKey>
+public abstract class GetRightsByLeftQueryHandler<TQuery, TLeft, TRight, TLeftKey, TRightKey>
     : IRequestHandler<TQuery, Result<IList<SelectionListDto>>>
-    where TQuery : GetRightsByLeftQuery<TKey>
-    where TKey : IEquatable<TKey>
+    where TQuery : GetRightsByLeftQuery<TLeftKey>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
 {
-    private readonly IAssociationQueryService<TLeft, TRight, TKey> _service;
+    private readonly IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey> _service;
     protected readonly ILogger Logger;
 
     protected GetRightsByLeftQueryHandler(
-        IAssociationQueryService<TLeft, TRight, TKey> service, ILogger logger)
+        IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey> service, ILogger logger)
     {
         _service = service;
         Logger = logger;
@@ -38,16 +39,17 @@ public abstract class GetRightsByLeftQueryHandler<TQuery, TLeft, TRight, TKey>
     }
 }
 
-public abstract class GetLeftsByRightQueryHandler<TQuery, TLeft, TRight, TKey>
+public abstract class GetLeftsByRightQueryHandler<TQuery, TLeft, TRight, TLeftKey, TRightKey>
     : IRequestHandler<TQuery, Result<IList<SelectionListDto>>>
-    where TQuery : GetLeftsByRightQuery<TKey>
-    where TKey : IEquatable<TKey>
+    where TQuery : GetLeftsByRightQuery<TRightKey>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
 {
-    private readonly IAssociationQueryService<TLeft, TRight, TKey> _service;
+    private readonly IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey> _service;
     protected readonly ILogger Logger;
 
     protected GetLeftsByRightQueryHandler(
-        IAssociationQueryService<TLeft, TRight, TKey> service, ILogger logger)
+        IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey> service, ILogger logger)
     {
         _service = service;
         Logger = logger;

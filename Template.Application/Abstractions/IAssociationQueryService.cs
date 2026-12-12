@@ -2,9 +2,10 @@
 
 namespace Template.Application.Abstractions;
 
-public interface IAssociationQueryService<TLeft, TRight, TKey>
-    where TKey : IEquatable<TKey>
+public interface IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
 {
-    Task<IReadOnlyList<SelectionListDto>> GetRightsAsync(TKey leftId, CancellationToken ct = default);
-    Task<IReadOnlyList<SelectionListDto>> GetLeftsAsync(TKey rightId, CancellationToken ct = default);
+    Task<IReadOnlyList<SelectionListDto>> GetRightsAsync(TLeftKey leftId, CancellationToken ct = default);
+    Task<IReadOnlyList<SelectionListDto>> GetLeftsAsync(TRightKey rightId, CancellationToken ct = default);
 }

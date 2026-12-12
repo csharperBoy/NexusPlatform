@@ -10,10 +10,9 @@ using Template.Application.Common.Services;
 
 namespace EPM.Infrastructure.Services.IndicatorCategories;
 
-
 public class IndicatorCategoryService
-    : AssociationServiceBase<EpmDbContext, IndicatorCategory, Indicator, Category, Guid>,
-      IIndicatorCategoryService    
+    : AssociationServiceBase<EpmDbContext, IndicatorCategory, Indicator, Category, Guid, Guid>,
+      IIndicatorCategoryService
 {
     private readonly IRepository<EpmDbContext, MapItem, Guid> _mapItems;
 
@@ -29,7 +28,6 @@ public class IndicatorCategoryService
     }
 
     protected override string CacheKeyPrefix => "epm:indicatorcategory";
-
     protected override string[] CacheKeyPatterns => new[]
     {
         "epm:indicatorcategory:*",
@@ -37,38 +35,26 @@ public class IndicatorCategoryService
         "epm:category:*"
     };
 
-    protected override async Task<IReadOnlyList<IndicatorCategory>> GetExistingAsync(
-        Guid leftId, CancellationToken ct)
+    protected override async Task<IReadOnlyList<IndicatorCategory>> GetExistingAsync(Guid leftId, CancellationToken ct)
     {
-        var query = await Repository.AsQueryable();
-        return await query
-            .Where(x => x.FkIndicatorId == leftId && !x.IsRemove)
-            .ToListAsync(ct);
+        var q = await Repository.AsQueryable();
+        return await q.Where(x => x.FkIndicatorId == leftId && !x.IsRemove).ToListAsync(ct);
     }
 
     protected override IndicatorCategory CreateAssociation(Guid leftId, Guid rightId, string? description)
-        => new IndicatorCategory
-        {
-            FkIndicatorId = leftId,
-            FkCategoryId = rightId,
-            Description = description
-        };
+        => new() { FkIndicatorId = leftId, FkCategoryId = rightId, Description = description };
 
     protected override bool ApplyMetadata(IndicatorCategory assoc, string? description)
     {
-        if (string.Equals(assoc.Description, description, StringComparison.Ordinal))
-            return false;
+        if (string.Equals(assoc.Description, description, StringComparison.Ordinal)) return false;
         assoc.Description = description;
         return true;
     }
 
     protected override async Task OnAssociationRemovedAsync(IndicatorCategory assoc, CancellationToken ct)
     {
-        var query = await _mapItems.AsQueryable();
-        var orphans = await query
-            .Where(x => x.FkIndicatorCategoryId == assoc.Id && !x.IsRemove)
-            .ToListAsync(ct);
-
+        var q = await _mapItems.AsQueryable();
+        var orphans = await q.Where(x => x.FkIndicatorCategoryId == assoc.Id && !x.IsRemove).ToListAsync(ct);
         foreach (var item in orphans)
         {
             await item.SetIsRemove(true);
@@ -76,31 +62,19 @@ public class IndicatorCategoryService
         }
     }
 
-    protected override async Task<IReadOnlyList<SelectionListDto>> ProjectRightsAsync(
-        Guid leftId, CancellationToken ct)
+    protected override async Task<IReadOnlyList<SelectionListDto>> ProjectRightsAsync(Guid leftId, CancellationToken ct)
     {
-        var query = await Repository.AsQueryable();
-        var assocs = await query
-            .Where(x => x.FkIndicatorId == leftId && !x.IsRemove)
-            .Include(x => x.FkCategory)
-            .ToListAsync(ct);
-
-        return assocs
-            .Select(a => new SelectionListDto(a.FkCategoryId.ToString(), a.FkCategory.Title ?? string.Empty))
-            .ToList();
+        var q = await Repository.AsQueryable();
+        var list = await q.Where(x => x.FkIndicatorId == leftId && !x.IsRemove)
+            .Include(x => x.FkCategory).ToListAsync(ct);
+        return list.Select(a => new SelectionListDto(a.FkCategoryId.ToString(), a.FkCategory.Title ?? string.Empty)).ToList();
     }
 
-    protected override async Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(
-        Guid rightId, CancellationToken ct)
+    protected override async Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(Guid rightId, CancellationToken ct)
     {
-        var query = await Repository.AsQueryable();
-        var assocs = await query
-            .Where(x => x.FkCategoryId == rightId && !x.IsRemove)
-            .Include(x => x.FkIndicator)
-            .ToListAsync(ct);
-
-        return assocs
-            .Select(a => new SelectionListDto(a.FkIndicatorId.ToString(), a.FkIndicator.Title ?? string.Empty))
-            .ToList();
+        var q = await Repository.AsQueryable();
+        var list = await q.Where(x => x.FkCategoryId == rightId && !x.IsRemove)
+            .Include(x => x.FkIndicator).ToListAsync(ct);
+        return list.Select(a => new SelectionListDto(a.FkIndicatorId.ToString(), a.FkIndicator.Title ?? string.Empty)).ToList();
     }
 }

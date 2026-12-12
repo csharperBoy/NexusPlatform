@@ -2,10 +2,11 @@
 
 namespace Template.Application.Abstractions;
 
-public interface IAssociationSyncService<TLeft, TRight, TKey>
-    where TKey : IEquatable<TKey>
+public interface IAssociationSyncService<TLeft, TRight, TLeftKey, TRightKey>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
 {
-    Task<AssociationSyncResult<TKey>> SyncAsync(TKey leftId, IReadOnlyList<SyncItem<TKey>> items,
-        CancellationToken ct = default);
+    Task<AssociationSyncResult<TRightKey>> SyncAsync(
+        TLeftKey leftId, IReadOnlyList<SyncItem<TRightKey>> items, CancellationToken ct = default);
     Task SaveAsync(CancellationToken ct = default);
 }
