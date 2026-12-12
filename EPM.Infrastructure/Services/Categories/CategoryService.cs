@@ -2,6 +2,7 @@
 using Core.Application.Abstractions.Caching.PublicService;
 using Core.Shared.DTOs;
 using Core.Shared.Results;
+using EPM.Application.Abstractions.Categories;
 using EPM.Application.Commands.Categories;
 using EPM.Application.DTOs.Categories;
 using EPM.Application.Events.Categories;
@@ -10,12 +11,14 @@ using EPM.Application.Specifications.Category;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
 using Microsoft.Extensions.Logging;
+using Template.Application.Abstractions;
 using Template.Application.Common.Services;
 
 namespace EPM.Infrastructure.Services.Categories;
 
 public class CategoryService
-    : TreeEntityServiceBase<EpmDbContext, Category, CategoryDto, Guid, CreateCategoryCommand, UpdateCategoryCommand>
+    : TreeEntityServiceBase<EpmDbContext, Category, CategoryDto, Guid, CreateCategoryCommand, UpdateCategoryCommand>,
+      ICategoryService        
 {
     public CategoryService(
         IRepository<EpmDbContext, Category, Guid> repository,
@@ -67,7 +70,6 @@ public class CategoryService
     protected override TreeSelectionListDto MapToTreeSelection(Category entity)
         => new(entity.Id.ToString(), entity.Title ?? string.Empty, entity.ParentId?.ToString());
 
-    protected override Core.Domain.Specifications.ISpecification<Category> CreateSearchSpec(
-        string? search, int? take, int? skip, string? sortBy, string? sortDirection)
-        => new CategorySearchSpec(search, take, skip);
+    protected override Core.Domain.Specifications.ISpecification<Category> CreateSearchSpec(IFlatListQuery query)
+    => new CategorySearchSpec(query.Search, query.Take, query.Skip);
 }

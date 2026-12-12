@@ -1,6 +1,6 @@
 ﻿using Core.Shared.Results;
 using EPM.Application.Abstractions;
- 
+using EPM.Application.Abstractions.Categories;
 using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using Microsoft.Extensions.Logging;
@@ -30,7 +30,7 @@ public class CreateCategoryCommandHandler
     : CreateCommandHandler<CreateCategoryCommand, Category, Guid, UpdateCategoryCommand>
 {
     public CreateCategoryCommandHandler(
-        IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand> service,
+       ICategoryService service,
         ILogger<CreateCategoryCommandHandler> logger) : base(service, logger) { }
 
     public override async Task<Result<Guid>> Handle(CreateCategoryCommand cmd, CancellationToken ct)

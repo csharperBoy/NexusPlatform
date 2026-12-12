@@ -3,85 +3,98 @@ using Microsoft.AspNetCore.Mvc;
 using Core.Presentation.Controllers;
 using Core.Shared.DTOs;
 using Core.Shared.Results;
+using Template.Presentation.Filters;
 
 namespace Template.Presentation.Controllers.Base;
 
-/// <summary>
-/// پایه‌ی کنترلر برای موجودیت‌های Flat.
-/// کنترلر concrete فقط endpointها را با [AuthorizeResource] صریح تعریف می‌کند
-/// و بدنه را به SendXxx helperها delegate می‌کند.
-/// </summary>
-public abstract class FlatEntityController : BaseController
+public abstract class FlatEntityController<
+    TKey,
+    TListQuery, TListDto,
+    TSelectionQuery, TSelectionDto,
+    TCreateCmd, TUpdateCmd, TDeleteCmd,
+    TBatchCreateCmd, TBatchUpdateCmd, TBatchDeleteCmd>
+    : BaseController
+    where TKey : IEquatable<TKey>
+    where TListQuery : class, IRequest<Result<PagedResult<TListDto>>>, new()
+    where TListDto : class
+    where TSelectionQuery : class, IRequest<Result<IList<TSelectionDto>>>, new()
+    where TSelectionDto : class
+    where TCreateCmd : IRequest<Result<TKey>>
+    where TUpdateCmd : IRequest<Result<bool>>
+    where TDeleteCmd : IRequest<Result<bool>>
+    where TBatchCreateCmd : IRequest<BatchResult<TKey>>
+    where TBatchUpdateCmd : IRequest<BatchResult<bool>>
+    where TBatchDeleteCmd : IRequest<BatchResult<bool>>
 {
-    /// <summary>نام منابع برای Authorization (پیش‌فرض: نام کنترلر).</summary>
-    protected virtual string ResourceName
-        => GetType().Name.Replace("Controller", "").ToLowerInvariant();
-
-    [NonAction]
-    protected async Task<IActionResult> SendList<TQuery, TDto>(TQuery query)
-        where TQuery : IRequest<Result<PagedResult<TDto>>>
-        where TDto : class
+    [HttpGet("GetList")]
+    [AuthorizeResourceByKey("View")]
+    public virtual async Task<IActionResult> GetList([FromQuery] TListQuery? request = null)
     {
-        var result = await Mediator.Send(query);
+        var result = await Mediator.Send(request ?? new TListQuery());
         return HandleResult(result);
     }
 
-    [NonAction]
-    protected async Task<IActionResult> SendSelection<TQuery, TDto>(TQuery query)
-        where TQuery : IRequest<Result<IList<SelectionListDto>>>
-        where TDto : class
+    [HttpGet("GetSelectionList")]
+    [AuthorizeResourceByKey("View")]
+    public virtual async Task<IActionResult> GetSelectionList([FromQuery] TSelectionQuery? request = null)
     {
-        var result = await Mediator.Send(query);
+        var result = await Mediator.Send(request ?? new TSelectionQuery());
         return HandleResult(result);
     }
 
-    [NonAction]
-    protected async Task<IActionResult> SendCreate<TCmd, TKey>(TCmd command)
-        where TCmd : IRequest<Result<TKey>>
-        where TKey : IEquatable<TKey>
+    [HttpPost("Create")]
+    [AuthorizeResourceByKey("Create")]
+    public virtual async Task<IActionResult> Create([FromBody] TCreateCmd command)
     {
         var result = await Mediator.Send(command);
         return HandleResult(result);
     }
 
-    [NonAction]
-    protected async Task<IActionResult> SendUpdate<TCmd>(TCmd command)
-        where TCmd : IRequest<Result<bool>>
-    {
-        var result = await Mediator.Send(command);
-        return HandleResult(result);
-    }
-
-    [NonAction]
-    protected async Task<IActionResult> SendDelete<TCmd>(TCmd command)
-        where TCmd : IRequest<Result<bool>>
-    {
-        var result = await Mediator.Send(command);
-        return HandleResult(result);
-    }
-
-    [NonAction]
-    protected async Task<IActionResult> SendBatchCreate<TCmd, TKey>(TCmd command)
-        where TCmd : IRequest<BatchResult<TKey>>
-        where TKey : IEquatable<TKey>
+    [HttpPost("Batch")]
+    [AuthorizeResourceByKey("Create")]
+    public virtual async Task<IActionResult> BatchCreate([FromBody] TBatchCreateCmd command)
     {
         var result = await Mediator.Send(command);
         return HandleBatchResult(result);
     }
 
-    [NonAction]
-    protected async Task<IActionResult> SendBatchUpdate<TCmd>(TCmd command)
-        where TCmd : IRequest<BatchResult<bool>>
+    [HttpPut("{id:guid}")]
+    [AuthorizeResourceByKey("Edit")]
+    public virtual async Task<IActionResult> Update([FromRoute] TKey id, [FromBody] TUpdateCmd command)
+    {
+        var withId = WithId(command, id);
+        var result = await Mediator.Send(withId);
+        return HandleResult(result);
+    }
+
+    [HttpPut("Batch")]
+    [AuthorizeResourceByKey("Edit")]
+    public virtual async Task<IActionResult> BatchUpdate([FromBody] TBatchUpdateCmd command)
     {
         var result = await Mediator.Send(command);
         return HandleBatchResult(result);
     }
 
-    [NonAction]
-    protected async Task<IActionResult> SendBatchDelete<TCmd>(TCmd command)
-        where TCmd : IRequest<BatchResult<bool>>
+    [HttpPost("delete/{id:guid}")]
+    [AuthorizeResourceByKey("Delete")]
+    public virtual async Task<IActionResult> Delete([FromRoute] TKey id, [FromBody] TDeleteCmd command)
+    {
+        var withId = WithDeleteId(command, id);
+        var result = await Mediator.Send(withId);
+        return HandleResult(result);
+    }
+
+    [HttpPost("delete/Batch")]
+    [AuthorizeResourceByKey("Delete")]
+    public virtual async Task<IActionResult> BatchDelete([FromBody] TBatchDeleteCmd command)
     {
         var result = await Mediator.Send(command);
         return HandleBatchResult(result);
     }
+
+    /// <summary>Concrete باید override کند — یک خط: <c>cmd with { Id = id }</c></summary>
+    protected abstract TUpdateCmd WithId(TUpdateCmd command, TKey id);
+
+    /// <summary>Concrete باید override کند — یک خط: <c>cmd with { Id = id }</c></summary>
+    protected abstract TDeleteCmd WithDeleteId(TDeleteCmd command, TKey id);
 }

@@ -13,8 +13,4 @@
     <ProjectReference Include="..\Template.Application\Template.Application.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Abstractions\Categories\" />
-  </ItemGroup>
-
 </Project>

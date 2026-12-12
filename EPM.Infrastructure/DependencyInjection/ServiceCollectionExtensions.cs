@@ -2,11 +2,9 @@
 using Core.Application.Abstractions.Events;
 using Core.Infrastructure.Repositories;
 using EPM.Application.Abstractions;
+using EPM.Application.Abstractions.Categories;
+using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Application.Abstractions.Indicators;
-using EPM.Application.Commands.Categories;
-using EPM.Application.Commands.Indicators;
-using EPM.Application.DTOs.Categories;
-using EPM.Application.DTOs.Indicators;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
 using EPM.Infrastructure.Services.Categories;
@@ -75,29 +73,15 @@ public static class ServiceCollectionExtensions
 
         // --- Category ---
         services.AddScoped<CategoryService>();
-        services.AddScoped<IFlatCommandService<Category, Guid, CreateCategoryCommand, UpdateCategoryCommand>>(
-            sp => sp.GetRequiredService<CategoryService>());
-        services.AddScoped<ITreeQueryService<Category, CategoryDto, Guid>>(
-            sp => sp.GetRequiredService<CategoryService>());
-        services.AddScoped<IFlatQueryService<Category, CategoryDto, Guid>>(
-            sp => sp.GetRequiredService<CategoryService>());
+        services.AddScoped<ICategoryService>(sp => sp.GetRequiredService<CategoryService>());
 
         // --- Indicator ---
         services.AddScoped<IndicatorService>();
-        services.AddScoped<IFlatCommandService<Indicator, Guid, CreateIndicatorCommand, UpdateIndicatorCommand>>(
-            sp => sp.GetRequiredService<IndicatorService>());
-        services.AddScoped<IFlatQueryService<Indicator, IndicatorDto, Guid>>(
-            sp => sp.GetRequiredService<IndicatorService>());
-        services.AddScoped<IIndicatorQueryService>(
-            sp => sp.GetRequiredService<IndicatorService>());
+        services.AddScoped<IIndicatorService>(sp => sp.GetRequiredService<IndicatorService>());
 
         // --- IndicatorCategory (Association) ---
         services.AddScoped<IndicatorCategoryService>();
-        services.AddScoped<IAssociationSyncService<Indicator, Category, Guid>>(
-            sp => sp.GetRequiredService<IndicatorCategoryService>());
-        services.AddScoped<IAssociationQueryService<Indicator, Category, Guid>>(
-            sp => sp.GetRequiredService<IndicatorCategoryService>());
-
+        services.AddScoped<IIndicatorCategoryService>(sp => sp.GetRequiredService<IndicatorCategoryService>());
         /* ═══════════ Background services ═══════════ */
         services.AddHostedService<ModuleInitializer>();
 

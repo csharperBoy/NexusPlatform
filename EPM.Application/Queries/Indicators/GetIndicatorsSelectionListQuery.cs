@@ -1,24 +1,25 @@
 ﻿using Core.Shared.DTOs;
 using Core.Shared.Results;
-using EPM.Application.DTOs.Indicators;
-using EPM.Domain.Entities;
+using EPM.Application.Abstractions.Indicators;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using Template.Application.Abstractions;
 using Template.Application.Common.Handlers;
 
 namespace EPM.Application.Queries.Indicators;
 
 public record GetIndicatorsSelectionListQuery(string? searchText = null)
-    : IRequest<Result<IList<SelectionListDto>>>;
+    : IRequest<Result<IList<SelectionListDto>>>
+{
+    public GetIndicatorsSelectionListQuery() : this((string?)null) { }
+}
 
 public class GetIndicatorsSelectionListQueryHandler
     : GetSelectionListQueryHandler<GetIndicatorsSelectionListQuery, SelectionListDto>
 {
-    private readonly IFlatQueryService<Indicator, IndicatorDto, Guid> _service;
+    private readonly IIndicatorService _service;
 
     public GetIndicatorsSelectionListQueryHandler(
-        IFlatQueryService<Indicator, IndicatorDto, Guid> service,
+        IIndicatorService service,
         ILogger<GetIndicatorsSelectionListQueryHandler> logger) : base(logger)
     {
         _service = service;

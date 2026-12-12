@@ -1,6 +1,7 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Abstractions.Caching.PublicService;
 using Core.Shared.DTOs;
+using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -9,8 +10,10 @@ using Template.Application.Common.Services;
 
 namespace EPM.Infrastructure.Services.IndicatorCategories;
 
+
 public class IndicatorCategoryService
-    : AssociationServiceBase<EpmDbContext, IndicatorCategory, Indicator, Category, Guid>
+    : AssociationServiceBase<EpmDbContext, IndicatorCategory, Indicator, Category, Guid>,
+      IIndicatorCategoryService    
 {
     private readonly IRepository<EpmDbContext, MapItem, Guid> _mapItems;
 

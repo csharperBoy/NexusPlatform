@@ -1,4 +1,5 @@
-﻿ 
+﻿
+using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
@@ -18,6 +19,6 @@ public class SyncIndicatorCategoriesCommandHandler
     : SyncCommandHandler<SyncIndicatorCategoriesCommand, Indicator, Category, Guid>
 {
     public SyncIndicatorCategoriesCommandHandler(
-        IAssociationSyncService<Indicator, Category, Guid> service,
+        IIndicatorCategoryService service,
         ILogger<SyncIndicatorCategoriesCommandHandler> logger) : base(service, logger) { }
 }

@@ -1,40 +1,34 @@
-﻿using Core.Presentation.Filters;
-using EPM.Application.Commands.IndicatorCategories;
+﻿using EPM.Application.Commands.IndicatorCategories;
 using EPM.Application.Queries.IndicatorCategories;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Template.Application.Common.DTOs;
+using Template.Presentation.Attributes;
 using Template.Presentation.Controllers.Base;
 
 namespace EPM.Presentation.Controllers;
 
 [ApiController]
 [Route("api/Epm/[controller]")]
-public class IndicatorCategoryController : AssociationController
+[ResourceKey("epm.indicatorcategory")]
+public class IndicatorCategoryController : AssociationController<
+    Guid,
+    GetCategoriesByIndicatorQuery,
+    GetIndicatorsByCategoryQuery,
+    SyncIndicatorCategoriesCommand,
+    AssociationSyncResult<Guid>>
 {
-    /// <summary>
-    /// دسته‌بندی‌های یک شاخص (Right side = Category).
-    /// </summary>
-    [HttpGet("GetRights/{leftId:guid}")]
-    [AuthorizeResource("epm.indicatorcategory", "View")]
-    public Task<IActionResult> GetCategories(Guid leftId)
-        => SendRights(new GetCategoriesByIndicatorQuery(leftId));
+    protected override GetCategoriesByIndicatorQuery MakeRightsQuery(Guid leftId) => new(leftId);
+    protected override GetIndicatorsByCategoryQuery MakeLeftsQuery(Guid rightId) => new(rightId);
 
-    /// <summary>
-    /// شاخص‌های یک دسته‌بندی (Left side = Indicator).
-    /// </summary>
-    [HttpGet("GetLefts/{rightId:guid}")]
-    [AuthorizeResource("epm.indicatorcategory", "View")]
-    public Task<IActionResult> GetIndicators(Guid rightId)
-        => SendLefts(new GetIndicatorsByCategoryQuery(rightId));
-
-    /// <summary>
-    /// سینک کامل دسته‌بندی‌های یک شاخص (full replace با diff داخلی).
-    /// </summary>
-    [HttpPost("Sync/{leftId:guid}")]
-    [AuthorizeResource("epm.indicatorcategory", "Edit")]
-    public Task<IActionResult> Sync(Guid leftId, [FromBody] List<SyncItem<Guid>> items)
+    protected override SyncIndicatorCategoriesCommand MakeSyncCommand(Guid leftId, object? body)
     {
-        var cmd = new SyncIndicatorCategoriesCommand(leftId, items ?? new List<SyncItem<Guid>>());
-        return SendSync<SyncIndicatorCategoriesCommand, Guid>(cmd);
+        var items = body switch
+        {
+            null => new List<SyncItem<Guid>>(),
+            List<SyncItem<Guid>> list => list,
+            _ => throw new BadHttpRequestException("Sync body must be an array of { id, description? }")
+        };
+        return new SyncIndicatorCategoriesCommand(leftId, items);
     }
 }

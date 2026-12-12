@@ -1,6 +1,7 @@
 ﻿using Core.Shared.Results;
+using EPM.Application.Abstractions;
+using EPM.Application.Abstractions.Categories;
 using EPM.Application.DTOs.Categories;
-using EPM.Domain.Entities;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
@@ -8,17 +9,24 @@ using Template.Application.Common.Handlers;
 
 namespace EPM.Application.Queries.Categories;
 
-public record GetCategoryListQuery(
-    string? searchText = null, int? take = null, int? skip = null
-) : IRequest<Result<PagedResult<CategoryDto>>>;
+public record GetCategoryListQuery(string? searchText = null, int? take = null, int? skip = null)
+    : IRequest<Result<PagedResult<CategoryDto>>>, IFlatListQuery
+{
+    public GetCategoryListQuery() : this(null, null, null) { }
 
-// فقط بخش handler تغییر می‌کند
+    string? IFlatListQuery.Search => searchText;
+    int? IFlatListQuery.Take => take;
+    int? IFlatListQuery.Skip => skip;
+    string? IFlatListQuery.SortBy => null;
+    string? IFlatListQuery.SortDirection => null;
+}
+
 public class GetCategoryListQueryHandler : GetListQueryHandler<GetCategoryListQuery, CategoryDto>
 {
-    private readonly ITreeQueryService<Category, CategoryDto, Guid> _service;
+    private readonly ICategoryService _service;
 
     public GetCategoryListQueryHandler(
-        ITreeQueryService<Category, CategoryDto, Guid> service,
+        ICategoryService service,
         ILogger<GetCategoryListQueryHandler> logger) : base(logger)
     {
         _service = service;
@@ -26,5 +34,5 @@ public class GetCategoryListQueryHandler : GetListQueryHandler<GetCategoryListQu
 
     protected override Task<PagedResult<CategoryDto>> ExecuteAsync(
         GetCategoryListQuery request, CancellationToken ct)
-        => _service.GetListAsync(request.searchText, request.take, request.skip, null, null, ct);
+        => _service.GetListAsync(request, ct);
 }

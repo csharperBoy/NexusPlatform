@@ -32,7 +32,8 @@ public abstract class TreeEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
     public virtual async Task<IReadOnlyList<TreeSelectionListDto>> GetTreeSelectionListAsync(
         string? search, CancellationToken ct = default)
     {
-        var spec = CreateSearchSpec(search, null, null, null, null);
+        var query = new SimpleFlatListQuery { Search = search };
+        var spec = CreateSearchSpec(query);
         var payload = new { search };
         return await ExecuteTreeSelectionQueryAsync(payload, spec, MapToTreeSelection, ct);
     }

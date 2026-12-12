@@ -10,9 +10,6 @@ public interface IFlatQueryService<TEntity, TDto, TKey>
     where TDto : class
     where TKey : IEquatable<TKey>
 {
-    Task<PagedResult<TDto>> GetListAsync(string? search, int? take, int? skip,
-        string? sortBy, string? sortDirection, CancellationToken ct = default);
-
-    Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search,
-        CancellationToken ct = default);
+    Task<PagedResult<TDto>> GetListAsync(IFlatListQuery query, CancellationToken ct = default);
+    Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(string? search, CancellationToken ct = default);
 }

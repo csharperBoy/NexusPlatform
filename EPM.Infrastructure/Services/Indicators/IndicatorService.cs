@@ -7,18 +7,21 @@ using EPM.Application.Commands.Indicators;
 using EPM.Application.DTOs.Indicators;
 using EPM.Application.Events.Indicators;
 using EPM.Application.Helper;
+using EPM.Application.Queries.Indicators;
 using EPM.Application.Specifications.Indicator;
 using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using EPM.Infrastructure.Data;
 using Microsoft.Extensions.Logging;
+using Template.Application.Abstractions;
 using Template.Application.Common.Services;
 
 namespace EPM.Infrastructure.Services.Indicators;
 
+
 public class IndicatorService
     : FlatEntityServiceBase<EpmDbContext, Indicator, IndicatorDto, Guid, CreateIndicatorCommand, UpdateIndicatorCommand>,
-      IIndicatorQueryService
+      IIndicatorService            
 {
     public IndicatorService(
         IRepository<EpmDbContext, Indicator, Guid> repository,
@@ -77,20 +80,13 @@ public class IndicatorService
     protected override SelectionListDto MapToSelection(Indicator entity)
         => new(entity.Id.ToString(), entity.Title ?? string.Empty);
 
-    protected override Core.Domain.Specifications.ISpecification<Indicator> CreateSearchSpec(
-        string? search, int? take, int? skip, string? sortBy, string? sortDirection)
-        => new IndicatorSearchSpec(search, null, null, take, skip, sortBy, sortDirection);
-
-    public async Task<PagedResult<IndicatorDto>> GetListWithFiltersAsync(
-        string? search, IndicatorType? type, DateTime? effectiveFrom,
-        int? take, int? skip, string? sortBy, string? sortDirection,
-        CancellationToken ct = default)
+    protected override Core.Domain.Specifications.ISpecification<Indicator> CreateSearchSpec(IFlatListQuery query)
     {
-        if (take < 0) throw new ArgumentOutOfRangeException(nameof(take));
-        if (skip < 0) throw new ArgumentOutOfRangeException(nameof(skip));
+        if (query is EPM.Application.Queries.Indicators.GetIndicatorsListQuery ind)
+            return new IndicatorSearchSpec(
+                ind.SearchText, ind.Type, ind.EffectiveFrom,
+                ind.Take, ind.Skip, ind.SortBy, ind.SortDirection);
 
-        var spec = new IndicatorSearchSpec(search, type, effectiveFrom, take, skip, sortBy, sortDirection);
-        var payload = new { search, type, effectiveFrom, take, skip, sortBy, sortDirection };
-        return await ExecutePagedQueryAsync(payload, spec, ct);
+        return new IndicatorSearchSpec(query.Search, null, null, query.Take, query.Skip, query.SortBy, query.SortDirection);
     }
 }

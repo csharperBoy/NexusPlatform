@@ -42,15 +42,14 @@ public abstract class FlatEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
         Logger = logger;
     }
 
-    // ===== Abstract (concrete سرویس پیاده می‌کند) =====
+    // ===== Abstract =====
     protected abstract string CacheKeyPrefix { get; }
     protected abstract TEntity CreateEntity(TCreateCmd cmd);
     protected abstract bool ApplyChanges(TEntity entity, TUpdateCmd cmd);
     protected abstract void RaiseChangeEvent(TEntity entity);
     protected abstract TDto MapToDto(TEntity entity);
     protected abstract SelectionListDto MapToSelection(TEntity entity);
-    protected abstract ISpecification<TEntity> CreateSearchSpec(
-        string? search, int? take, int? skip, string? sortBy, string? sortDirection);
+    protected abstract ISpecification<TEntity> CreateSearchSpec(IFlatListQuery query);
 
     // ===== Commands =====
     public virtual async Task<TKey> CreateAsync(TCreateCmd cmd, CancellationToken ct = default)
@@ -97,24 +96,24 @@ public abstract class FlatEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
 
     // ===== Queries =====
     public virtual async Task<PagedResult<TDto>> GetListAsync(
-        string? search, int? take, int? skip, string? sortBy, string? sortDirection,
-        CancellationToken ct = default)
+        IFlatListQuery query, CancellationToken ct = default)
     {
-        ValidatePaging(take, skip);
-        var spec = CreateSearchSpec(search, take, skip, sortBy, sortDirection);
-        var payload = new { search, take, skip, sortBy, sortDirection };
+        ValidatePaging(query.Take, query.Skip);
+        var spec = CreateSearchSpec(query);
+        var payload = new { query.Search, query.Take, query.Skip, query.SortBy, query.SortDirection };
         return await ExecutePagedQueryAsync(payload, spec, ct);
     }
 
     public virtual async Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(
         string? search, CancellationToken ct = default)
     {
-        var spec = CreateSearchSpec(search, null, null, null, null);
+        var query = new SimpleFlatListQuery { Search = search };
+        var spec = CreateSearchSpec(query);
         var payload = new { search };
         return await ExecuteSelectionQueryAsync(payload, spec, ct);
     }
 
-    // ===== Protected helpers (برای overrideهای specialized) =====
+    // ===== Protected helpers =====
     protected async Task<PagedResult<TDto>> ExecutePagedQueryAsync(
         object cacheKeyPayload, ISpecification<TEntity> spec, CancellationToken ct)
     {
@@ -122,11 +121,7 @@ public abstract class FlatEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
         var cacheKey = $"{CacheKeyPrefix}:list:{payload}";
 
         var cached = await Cache.GetAsync<PagedResult<TDto>>(cacheKey);
-        if (cached is not null)
-        {
-            Logger.LogDebug("Cache hit: {Key}", cacheKey);
-            return cached;
-        }
+        if (cached is not null) return cached;
 
         var (entities, total) = await Specs.FindBySpecAsync(spec);
         var items = entities.Select(MapToDto).ToList();
@@ -171,7 +166,7 @@ public abstract class FlatEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
 
     private static void ValidatePaging(int? take, int? skip)
     {
-        if (take < 0) throw new ArgumentOutOfRangeException(nameof(take), "Take must be zero or greater.");
-        if (skip < 0) throw new ArgumentOutOfRangeException(nameof(skip), "Skip must be zero or greater.");
+        if (take < 0) throw new ArgumentOutOfRangeException(nameof(take));
+        if (skip < 0) throw new ArgumentOutOfRangeException(nameof(skip));
     }
 }
