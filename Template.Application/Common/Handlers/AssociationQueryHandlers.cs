@@ -26,16 +26,8 @@ public abstract class GetRightsByLeftQueryHandler<TQuery, TLeft, TRight, TLeftKe
     public virtual async Task<Result<IList<SelectionListDto>>> Handle(
         TQuery request, CancellationToken ct)
     {
-        try
-        {
-            var list = await _service.GetRightsAsync(request.LeftId, ct);
-            return Result<IList<SelectionListDto>>.Ok(list.ToList());
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to get rights for {LeftId}", request.LeftId);
-            return Result<IList<SelectionListDto>>.Fail(ex.Message);
-        }
+        var list = await _service.GetRightsAsync(request.LeftId, ct);
+        return Result<IList<SelectionListDto>>.Ok(list.ToList());
     }
 }
 
@@ -58,15 +50,7 @@ public abstract class GetLeftsByRightQueryHandler<TQuery, TLeft, TRight, TLeftKe
     public virtual async Task<Result<IList<SelectionListDto>>> Handle(
         TQuery request, CancellationToken ct)
     {
-        try
-        {
-            var list = await _service.GetLeftsAsync(request.RightId, ct);
-            return Result<IList<SelectionListDto>>.Ok(list.ToList());
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to get lefts for {RightId}", request.RightId);
-            return Result<IList<SelectionListDto>>.Fail(ex.Message);
-        }
+        var list = await _service.GetLeftsAsync(request.RightId, ct);
+        return Result<IList<SelectionListDto>>.Ok(list.ToList());
     }
 }

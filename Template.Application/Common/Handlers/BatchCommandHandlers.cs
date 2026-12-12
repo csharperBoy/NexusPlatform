@@ -38,6 +38,10 @@ public abstract class BatchCreateCommandHandler<TBatchCmd, TCreateCmd, TEntity, 
 
     protected virtual string DescribeCommand(TCreateCmd cmd) => typeof(TCreateCmd).Name;
 
+    protected virtual Task<List<TCreateCmd>> PrepareCommandsAsync(
+    List<TCreateCmd> commands, CancellationToken ct)
+    => Task.FromResult(commands);
+
     public virtual async Task<BatchResult<TKey>> Handle(TBatchCmd request, CancellationToken ct)
     {
         var successMessages = new List<string>();
@@ -48,7 +52,9 @@ public abstract class BatchCreateCommandHandler<TBatchCmd, TCreateCmd, TEntity, 
 
         try
         {
-            foreach (var original in request.Commands)
+            var sortedCommands = await PrepareCommandsAsync(request.Commands, ct);
+
+            foreach (var original in sortedCommands)
             {
                 var tempKey = GetClientTempId(original);
                 var cmd = await BeforeCreateAsync(original, tempToReal, ct);

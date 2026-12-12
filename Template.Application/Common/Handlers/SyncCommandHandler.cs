@@ -17,8 +17,7 @@ public abstract class SyncCommandHandler<TCommand, TLeft, TRight, TLeftKey, TRig
     protected readonly ILogger Logger;
 
     protected SyncCommandHandler(
-        IAssociationSyncService<TLeft, TRight, TLeftKey, TRightKey> service,
-        ILogger logger)
+        IAssociationSyncService<TLeft, TRight, TLeftKey, TRightKey> service, ILogger logger)
     {
         _service = service;
         Logger = logger;
@@ -27,18 +26,8 @@ public abstract class SyncCommandHandler<TCommand, TLeft, TRight, TLeftKey, TRig
     public virtual async Task<Result<AssociationSyncResult<TRightKey>>> Handle(
         TCommand request, CancellationToken ct)
     {
-        try
-        {
-            Logger.LogInformation("Syncing {Left}-{Right} for {LeftId}",
-                typeof(TLeft).Name, typeof(TRight).Name, request.LeftId);
-            var result = await _service.SyncAsync(request.LeftId, request.Items, ct);
-            await _service.SaveAsync(ct);
-            return Result<AssociationSyncResult<TRightKey>>.Ok(result);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Sync failed for {LeftId}", request.LeftId);
-            return Result<AssociationSyncResult<TRightKey>>.Fail(ex.Message);
-        }
+        var result = await _service.SyncAsync(request.LeftId, request.Items, ct);
+        await _service.SaveAsync(ct);
+        return Result<AssociationSyncResult<TRightKey>>.Ok(result);
     }
 }

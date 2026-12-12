@@ -50,7 +50,7 @@ public sealed class AuthorizeResourceByKeyFilter : IAsyncAuthorizationFilter
         var controllerType = ResolveControllerType(context.ActionDescriptor);
         var resourceKey = ResolveResourceKey(controllerType);
 
-        await _provider.SetUserData(CancellationToken.None);
+        await _provider.SetUserData(context.HttpContext.RequestAborted);
         var userId = _userDataContext.UserId;
 
         if (userId == null || userId == Guid.Empty)

@@ -19,8 +19,7 @@ public abstract class CreateCommandHandler<TCmd, TEntity, TKey, TUpdateCmd>
     protected readonly ILogger Logger;
 
     protected CreateCommandHandler(
-        IFlatCommandService<TEntity, TKey, TCmd, TUpdateCmd> service,
-        ILogger logger)
+        IFlatCommandService<TEntity, TKey, TCmd, TUpdateCmd> service, ILogger logger)
     {
         Service = service;
         Logger = logger;
@@ -28,19 +27,9 @@ public abstract class CreateCommandHandler<TCmd, TEntity, TKey, TUpdateCmd>
 
     public virtual async Task<Result<TKey>> Handle(TCmd request, CancellationToken ct)
     {
-        try
-        {
-            Logger.LogInformation("Creating {Entity}", typeof(TEntity).Name);
-            var id = await Service.CreateAsync(request, ct);
-            await Service.SaveAsync(ct);
-            Logger.LogInformation("{Entity} created: {Id}", typeof(TEntity).Name, id);
-            return Result<TKey>.Ok(id);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to create {Entity}", typeof(TEntity).Name);
-            return Result<TKey>.Fail(ex.Message);
-        }
+        var id = await Service.CreateAsync(request, ct);
+        await Service.SaveAsync(ct);
+        return Result<TKey>.Ok(id);
     }
 }
 
@@ -55,8 +44,7 @@ public abstract class UpdateCommandHandler<TCmd, TEntity, TKey, TCreateCmd>
     protected readonly ILogger Logger;
 
     protected UpdateCommandHandler(
-        IFlatCommandService<TEntity, TKey, TCreateCmd, TCmd> service,
-        ILogger logger)
+        IFlatCommandService<TEntity, TKey, TCreateCmd, TCmd> service, ILogger logger)
     {
         Service = service;
         Logger = logger;
@@ -64,18 +52,9 @@ public abstract class UpdateCommandHandler<TCmd, TEntity, TKey, TCreateCmd>
 
     public virtual async Task<Result<bool>> Handle(TCmd request, CancellationToken ct)
     {
-        try
-        {
-            Logger.LogInformation("Updating {Entity}: {Id}", typeof(TEntity).Name, request.Id);
-            var hasChange = await Service.UpdateAsync(request, ct);
-            await Service.SaveAsync(ct);
-            return Result<bool>.Ok(hasChange);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to update {Entity}: {Id}", typeof(TEntity).Name, request.Id);
-            return Result<bool>.Fail(ex.Message);
-        }
+        var hasChange = await Service.UpdateAsync(request, ct);
+        await Service.SaveAsync(ct);
+        return Result<bool>.Ok(hasChange);
     }
 }
 
@@ -91,8 +70,7 @@ public abstract class DeleteCommandHandler<TCmd, TEntity, TKey, TCreateCmd, TUpd
     protected readonly ILogger Logger;
 
     protected DeleteCommandHandler(
-        IFlatCommandService<TEntity, TKey, TCreateCmd, TUpdateCmd> service,
-        ILogger logger)
+        IFlatCommandService<TEntity, TKey, TCreateCmd, TUpdateCmd> service, ILogger logger)
     {
         Service = service;
         Logger = logger;
@@ -100,17 +78,8 @@ public abstract class DeleteCommandHandler<TCmd, TEntity, TKey, TCreateCmd, TUpd
 
     public virtual async Task<Result<bool>> Handle(TCmd request, CancellationToken ct)
     {
-        try
-        {
-            Logger.LogInformation("Deleting {Entity}: {Id}", typeof(TEntity).Name, request.Id);
-            await Service.DeleteAsync(request.Id, ct);
-            await Service.SaveAsync(ct);
-            return Result<bool>.Ok(true);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to delete {Entity}: {Id}", typeof(TEntity).Name, request.Id);
-            return Result<bool>.Fail(ex.Message);
-        }
+        await Service.DeleteAsync(request.Id, ct);
+        await Service.SaveAsync(ct);
+        return Result<bool>.Ok(true);
     }
 }

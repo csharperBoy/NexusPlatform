@@ -77,9 +77,14 @@ public class IndicatorValueService
     protected override ISpecification<IndicatorValue> CreateListSpec(Guid masterId, int? take, int? skip)
         => new IndicatorValueListSpec(masterId, take, skip);
 
-    // ─── Duplicate check ───
-    // DB has unique index on (FkIndicatorId, DateTime, Type, LkpShift).
-    // Soft-deleted records also occupy the key, so we intentionally count ALL records.
+    /// <summary>
+    /// چک یکتایی بر اساس <c>UNQ_IndicatorValue (FkIndicatorId, DateTime, Type, LkpShift)</c>.
+    ///
+    /// نکته‌ی مهم: این index در DB <c>HasFilter</c> ندارد، پس رکوردهای soft-deleted
+    /// (IsRemove=true) هم کلید یکتا را اشغال می‌کنند. به همین دلیل عمداً <c>IsRemove</c>
+    /// را در شرط نمی‌گذاریم — هم‌راستا با رفتار DB. اگر روزی index به filtered تغییر کرد
+    /// (مثلاً <c>HasFilter("[IsRemove] = 0")</c>)، این متد هم باید <c>x.IsRemove == false</c> بگیرد.
+    /// </summary>
     protected override async Task ValidateCreateAsync(IndicatorValue entity, CancellationToken ct)
     {
         var exists = await Repository.CountAsync(x =>
@@ -94,6 +99,9 @@ public class IndicatorValueService
                 $"DateTime={entity.DateTime:O}, Type={entity.Type}, Shift={entity.LkpShift}).");
     }
 
+    /// <summary>
+    /// مشابه <see cref="ValidateCreateAsync"/>، ولی رکورد جاری را از بررسی خارج می‌کند.
+    /// </summary>
     protected override async Task ValidateUpdateAsync(IndicatorValue entity, CancellationToken ct)
     {
         var exists = await Repository.CountAsync(x =>

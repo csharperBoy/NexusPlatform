@@ -26,17 +26,7 @@ public abstract class GetMasterDetailsQueryHandler<TQuery, TDetail, TDetailDto, 
     }
 
     public virtual async Task<Result<PagedResult<TDetailDto>>> Handle(TQuery request, CancellationToken ct)
-    {
-        try
-        {
-            return Result<PagedResult<TDetailDto>>.Ok(await ExecuteAsync(request, ct));
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to get {Detail} list for {Master}", typeof(TDetail).Name, typeof(TQuery).Name);
-            return Result<PagedResult<TDetailDto>>.Fail(ex.Message);
-        }
-    }
+        => Result<PagedResult<TDetailDto>>.Ok(await ExecuteAsync(request, ct));
 
     protected abstract Task<PagedResult<TDetailDto>> ExecuteAsync(TQuery request, CancellationToken ct);
 }

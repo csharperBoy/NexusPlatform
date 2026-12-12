@@ -31,17 +31,9 @@ public abstract class MasterDetailCreateCommandHandler<TCmd, TDetail, TMasterKey
 
     public virtual async Task<Result<TDetailKey>> Handle(TCmd request, CancellationToken ct)
     {
-        try
-        {
-            var id = await Service.CreateAsync(request, ct);
-            await Service.SaveAsync(ct);
-            return Result<TDetailKey>.Ok(id);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to create {Detail} for {Master}", typeof(TDetail).Name, request.MasterId);
-            return Result<TDetailKey>.Fail(ex.Message);
-        }
+        var id = await Service.CreateAsync(request, ct);
+        await Service.SaveAsync(ct);
+        return Result<TDetailKey>.Ok(id);
     }
 }
 
@@ -67,17 +59,9 @@ public abstract class MasterDetailUpdateCommandHandler<TCmd, TDetail, TMasterKey
 
     public virtual async Task<Result<bool>> Handle(TCmd request, CancellationToken ct)
     {
-        try
-        {
-            var changed = await Service.UpdateAsync(request, ct);
-            await Service.SaveAsync(ct);
-            return Result<bool>.Ok(changed);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to update {Detail}: {Id}", typeof(TDetail).Name, request.Id);
-            return Result<bool>.Fail(ex.Message);
-        }
+        var changed = await Service.UpdateAsync(request, ct);
+        await Service.SaveAsync(ct);
+        return Result<bool>.Ok(changed);
     }
 }
 
@@ -103,16 +87,8 @@ public abstract class MasterDetailDeleteCommandHandler<TCmd, TDetail, TMasterKey
 
     public virtual async Task<Result<bool>> Handle(TCmd request, CancellationToken ct)
     {
-        try
-        {
-            await Service.DeleteAsync(request, ct);
-            await Service.SaveAsync(ct);
-            return Result<bool>.Ok(true);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to delete {Detail}: {Id}", typeof(TDetail).Name, request.Id);
-            return Result<bool>.Fail(ex.Message);
-        }
+        await Service.DeleteAsync(request, ct);
+        await Service.SaveAsync(ct);
+        return Result<bool>.Ok(true);
     }
 }

@@ -24,6 +24,7 @@ namespace Core.Domain.Enums
         StreamBus=13,
         Scheduler= 14,
         Trader= 15,
-        Epm=16
+        Epm=16,
+        Template = 17
     }
 }

@@ -15,14 +15,7 @@ public abstract class GetListQueryHandler<TQuery, TDto>
     protected GetListQueryHandler(ILogger logger) => Logger = logger;
 
     public virtual async Task<Result<PagedResult<TDto>>> Handle(TQuery request, CancellationToken ct)
-    {
-        try { return Result<PagedResult<TDto>>.Ok(await ExecuteAsync(request, ct)); }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to get list for {Query}", typeof(TQuery).Name);
-            return Result<PagedResult<TDto>>.Fail(ex.Message);
-        }
-    }
+        => Result<PagedResult<TDto>>.Ok(await ExecuteAsync(request, ct));
 
     protected abstract Task<PagedResult<TDto>> ExecuteAsync(TQuery request, CancellationToken ct);
 }
@@ -38,16 +31,8 @@ public abstract class GetSelectionListQueryHandler<TQuery, TSelectionDto>
 
     public virtual async Task<Result<IList<TSelectionDto>>> Handle(TQuery request, CancellationToken ct)
     {
-        try
-        {
-            var list = await ExecuteAsync(request, ct);
-            return Result<IList<TSelectionDto>>.Ok(list.ToList());
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to get selection list for {Query}", typeof(TQuery).Name);
-            return Result<IList<TSelectionDto>>.Fail(ex.Message);
-        }
+        var list = await ExecuteAsync(request, ct);
+        return Result<IList<TSelectionDto>>.Ok(list.ToList());
     }
 
     protected abstract Task<IReadOnlyList<TSelectionDto>> ExecuteAsync(TQuery request, CancellationToken ct);
