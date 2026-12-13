@@ -96,12 +96,37 @@ public abstract class FlatEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
 
     // ===== Queries =====
     public virtual async Task<PagedResult<TDto>> GetListAsync(
-        IFlatListQuery query, CancellationToken ct = default)
+       IFlatListQuery query, CancellationToken ct = default)
     {
         ValidatePaging(query.Take, query.Skip);
         var spec = CreateSearchSpec(query);
-        var payload = new { query.Search, query.Take, query.Skip, query.SortBy, query.SortDirection };
+        var payload = BuildCachePayload(query);
         return await ExecutePagedQueryAsync(payload, spec, ct);
+    }
+
+    /// <summary>
+    /// ساخت payload برای cache key. پیش‌فرض فقط فیلدهای پایه‌ی <see cref="IFlatListQuery"/> را شامل می‌شود.
+    /// هر concrete service که فیلتر اختصاصی دارد (مثل Indicator با Type/EffectiveFrom) باید override کند
+    /// و از <c>base.BuildCachePayload(query)</c> برای نگه‌داشتن فیلدهای پایه استفاده کند.
+    /// </summary>
+    /// <remarks>
+    /// چرا payload صریح و نه serialize کردن query؟
+    /// اگر query را با runtime type serialize کنیم:
+    ///   • هر [JsonIgnore] آینده روی یک فیلتر، بی‌صدا از cache key حذف می‌شود → collision
+    ///   • هر computed property جدید، بی‌صدا به cache key اضافه می‌شود → cache miss اضافی
+    ///   • ترتیب propertyها ممکن است در نسخه‌های .NET تغییر کند → cache miss انبوه
+    /// payload صریح یعنی هر فیلتر جدید آگاهانه اضافه می‌شود.
+    /// </remarks>
+    protected virtual object BuildCachePayload(IFlatListQuery query)
+    {
+        return new
+        {
+            query.Search,
+            query.Take,
+            query.Skip,
+            query.SortBy,
+            query.SortDirection
+        };
     }
 
     public virtual async Task<IReadOnlyList<SelectionListDto>> GetSelectionListAsync(

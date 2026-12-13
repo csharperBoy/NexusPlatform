@@ -89,4 +89,24 @@ public class IndicatorService
 
         return new IndicatorSearchSpec(query.Search, null, null, query.Take, query.Skip, query.SortBy, query.SortDirection);
     }
+
+    protected override object BuildCachePayload(IFlatListQuery query)
+    {
+        if (query is EPM.Application.Queries.Indicators.GetIndicatorsListQuery ind)
+        {
+            return new
+            {
+                ind.SearchText,
+                ind.Type,
+                ind.EffectiveFrom,
+                ind.Take,
+                ind.Skip,
+                ind.SortBy,
+                ind.SortDirection
+            };
+        }
+
+        // fallback برای queryهای دیگر (مثل SimpleFlatListQuery که GetSelectionListAsync می‌سازد)
+        return base.BuildCachePayload(query);
+    }
 }

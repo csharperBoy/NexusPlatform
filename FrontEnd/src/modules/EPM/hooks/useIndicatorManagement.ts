@@ -12,7 +12,7 @@ export function useIndicatorManagement() {
       // initialPagination: { pageIndex: 0, pageSize: 20, totalCount: 0, mode: 'client' as const },
       initialPagination: {
         pageIndex: 0,
-        pageSize: 3,
+        pageSize: 20,
         totalCount: 0,
         mode: 'server' as const,
       },
