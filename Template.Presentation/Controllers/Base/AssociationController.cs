@@ -1,8 +1,6 @@
-﻿using MediatR;
+﻿using Core.Presentation.Controllers;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Core.Presentation.Controllers;
-using Core.Shared.DTOs;
-using Core.Shared.Results;
 using Template.Application.Common.Commands;
 using Template.Application.Common.DTOs;
 using Template.Application.Common.Queries;
@@ -12,12 +10,13 @@ namespace Template.Presentation.Controllers.Base;
 
 public abstract class AssociationController<
     TLeftKey, TRightKey,
-    TRightsQuery, TLeftsQuery, TSyncCmd>
+    TRightsQuery, TLeftsQuery, TRightsBatchQuery, TSyncCmd>
     : BaseController
     where TLeftKey : IEquatable<TLeftKey>
     where TRightKey : IEquatable<TRightKey>
     where TRightsQuery : GetRightsByLeftQuery<TLeftKey>, new()
     where TLeftsQuery : GetLeftsByRightQuery<TRightKey>, new()
+    where TRightsBatchQuery : GetRightsBatchQuery<TLeftKey, TRightKey>, new()
     where TSyncCmd : SyncCommand<TLeftKey, TRightKey>, new()
 {
     [HttpGet("GetRights/{leftId}")]
@@ -34,6 +33,16 @@ public abstract class AssociationController<
     public virtual async Task<IActionResult> GetLefts([FromRoute] TRightKey rightId)
     {
         var query = new TLeftsQuery { RightId = rightId };
+        var result = await Mediator.Send(query);
+        return HandleResult(result);
+    }
+
+    [HttpPost("GetRightsBatch")]
+    [AuthorizeResourceByKey("View")]
+    public virtual async Task<IActionResult> GetRightsBatch(
+        [FromBody] IReadOnlyList<TLeftKey>? leftIds)
+    {
+        var query = new TRightsBatchQuery { LeftIds = leftIds ?? Array.Empty<TLeftKey>() };
         var result = await Mediator.Send(query);
         return HandleResult(result);
     }

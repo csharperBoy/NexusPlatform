@@ -23,6 +23,14 @@ namespace Authorization.Presentation.Controllers.Admin
     //[Authorize(Policy = "RequireAdminRole")]
     public class PermissionsController : BaseController
     {
+        [HttpGet("getresourcepermissions")]
+        [Authorize] // فقط authenticated
+        public async Task<IActionResult> GetResourcePermissions(GetResourcePermissions command)
+        {
+
+            var result = await Mediator.Send(command);
+            return HandleResult(result);
+        }
         #region crud api
         [HttpGet("GetPermissions")]
         [AuthorizeResource("authorization.permission", "View")]

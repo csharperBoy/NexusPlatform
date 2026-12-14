@@ -77,4 +77,26 @@ public class IndicatorCategoryService
             .Include(x => x.FkIndicator).ToListAsync(ct);
         return list.Select(a => new SelectionListDto(a.FkIndicatorId.ToString(), a.FkIndicator.Title ?? string.Empty)).ToList();
     }
+
+    public override async Task<Dictionary<Guid, IReadOnlyList<SelectionListDto>>> GetRightsBatchAsync(
+    IReadOnlyList<Guid> leftIds, CancellationToken ct = default)
+    {
+        if (leftIds == null || leftIds.Count == 0) return new();
+
+        var q = await Repository.AsQueryable();
+        var rows = await q
+            .Where(x => leftIds.Contains(x.FkIndicatorId) && !x.IsRemove)
+            .Include(x => x.FkCategory)
+            .ToListAsync(ct);
+
+        return rows
+            .GroupBy(x => x.FkIndicatorId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<SelectionListDto>)g
+                    .Select(a => new SelectionListDto(
+                        a.FkCategoryId.ToString(),
+                        a.FkCategory.Title ?? string.Empty))
+                    .ToList());
+    }
 }

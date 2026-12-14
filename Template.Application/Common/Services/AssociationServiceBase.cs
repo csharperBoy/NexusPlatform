@@ -124,4 +124,17 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
         await Cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
         return result;
     }
+
+    public virtual async Task<Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>> GetRightsBatchAsync(
+    IReadOnlyList<TLeftKey> leftIds, CancellationToken ct = default)
+    {
+        if (leftIds == null || leftIds.Count == 0) return new();
+
+        var result = new Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>();
+        foreach (var leftId in leftIds)
+        {
+            result[leftId] = await GetRightsAsync(leftId, ct);
+        }
+        return result;
+    }
 }

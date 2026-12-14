@@ -53,4 +53,29 @@ public abstract class GetLeftsByRightQueryHandler<TQuery, TLeft, TRight, TLeftKe
         var list = await _service.GetLeftsAsync(request.RightId, ct);
         return Result<IList<SelectionListDto>>.Ok(list.ToList());
     }
+
+    public abstract class GetRightsBatchQueryHandler<TQuery, TLeft, TRight, TLeftKey, TRightKey>
+    : IRequestHandler<TQuery, Result<Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>>>
+    where TQuery : GetRightsBatchQuery<TLeftKey, TRightKey>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
+    {
+        private readonly IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey> _service;
+        protected readonly ILogger Logger;
+
+        protected GetRightsBatchQueryHandler(
+            IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey> service,
+            ILogger logger)
+        {
+            _service = service;
+            Logger = logger;
+        }
+
+        public virtual async Task<Result<Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>>> Handle(
+            TQuery request, CancellationToken ct)
+        {
+            var result = await _service.GetRightsBatchAsync(request.LeftIds, ct);
+            return Result<Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>>.Ok(result);
+        }
+    }
 }
