@@ -16,5 +16,4 @@ public class IndicatorValueController : MasterDetailController<
     CreateIndicatorValueCommand, UpdateIndicatorValueCommand, DeleteIndicatorValueCommand,
     BatchCreateIndicatorValuesCommand, BatchUpdateIndicatorValuesCommand, BatchDeleteIndicatorValuesCommand>
 {
-    // خالی! کاملاً.
 }

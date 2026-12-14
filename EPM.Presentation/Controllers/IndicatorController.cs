@@ -17,5 +17,4 @@ public class IndicatorController : FlatEntityController<
     CreateIndicatorCommand, UpdateIndicatorCommand, DeleteIndicatorCommand,
     BatchCreateIndicatorCommand, BatchUpdateIndicatorCommand, BatchDeleteIndicatorCommand>
 {
-    // خالی!
 }

@@ -17,5 +17,4 @@ public class CategoryController : TreeEntityController<
     CreateCategoryCommand, UpdateCategoryCommand, DeleteCategoryCommand,
     BatchCreateCategoryCommand, BatchUpdateCategoryCommand, BatchDeleteCategoryCommand>
 {
-    // خالی! هر endpoint خاص Category در آینده اینجا اضافه می‌شود.
 }

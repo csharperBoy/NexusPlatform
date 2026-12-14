@@ -7,6 +7,7 @@ using EPM.Application.Abstractions.Categories;
 using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Application.Abstractions.Indicators;
 using EPM.Application.Abstractions.IndicatorValues;
+using EPM.Application.Commands.IndicatorValues;
 using EPM.Application.DTOs.Categories;
 using EPM.Application.DTOs.Indicators;
 using EPM.Domain.Entities;
@@ -77,15 +78,17 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEpmUnitOfWork<EpmDbContext>, EpmUnitOfWork>();
         services.AddScoped<IUnitOfWork<EpmDbContext >, EfUnitOfWork<EpmDbContext>>();
 
-        /* ═══════════ Application Services (concrete + interfaces) ═══════════ */
+        /* ═══════════ Application Services ═══════════ */
 
-        // --- Category ---
+        // --- Category (Flat/Tree) ---
         services.AddScoped<CategoryService>();
         services.AddScoped<ICategoryService>(sp => sp.GetRequiredService<CategoryService>());
         services.AddScoped<IFlatQueryService<Category, CategoryDto, Guid>>(
             sp => sp.GetRequiredService<CategoryService>());
+        services.AddScoped<ITreeQueryService<Category, CategoryDto, Guid>>(
+            sp => sp.GetRequiredService<CategoryService>());
 
-        // --- Indicator ---
+        // --- Indicator (Flat) ---
         services.AddScoped<IndicatorService>();
         services.AddScoped<IIndicatorService>(sp => sp.GetRequiredService<IndicatorService>());
         services.AddScoped<IFlatQueryService<Indicator, IndicatorDto, Guid>>(
@@ -93,22 +96,38 @@ public static class ServiceCollectionExtensions
 
         // --- IndicatorCategory (Association) ---
         services.AddScoped<IndicatorCategoryService>();
-        services.AddScoped<IIndicatorCategoryService>(sp => sp.GetRequiredService<IndicatorCategoryService>());
+        services.AddScoped<IIndicatorCategoryService>(
+            sp => sp.GetRequiredService<IndicatorCategoryService>());
+        services.AddScoped<IAssociationSyncService<Indicator, Category, Guid, Guid>>(
+            sp => sp.GetRequiredService<IndicatorCategoryService>());
+        services.AddScoped<IAssociationQueryService<Indicator, Category, Guid, Guid>>(
+            sp => sp.GetRequiredService<IndicatorCategoryService>());
 
         // --- IndicatorValue (Master-Detail) ---
         services.AddScoped<IndicatorValueService>();
-        services.AddScoped<IIndicatorValueService>(sp => sp.GetRequiredService<IndicatorValueService>());
+        services.AddScoped<IIndicatorValueService>(
+            sp => sp.GetRequiredService<IndicatorValueService>());
+        services.AddScoped<IMasterDetailCommandService<IndicatorValue, Guid, Guid,
+            CreateIndicatorValueCommand, UpdateIndicatorValueCommand, DeleteIndicatorValueCommand>>(
+            sp => sp.GetRequiredService<IndicatorValueService>());
+        services.AddScoped<IMasterDetailQueryService<IndicatorValue, IndicatorValueDto, Guid>>(
+            sp => sp.GetRequiredService<IndicatorValueService>());
 
-        // ─── Generic GetByIdQuery handlers (per DTO) ───
+        /* ═══════════ Generic GetByIdQuery handlers ═══════════ */
+        // ⚠️ MediatR open generic handlerها را auto-register نمی‌کند.
+        // پس هر (TEntity, TDto) که GetById دارد باید دستی ثبت شود.
+        // فقط Flat/Tree entities — نه Master-Detail (چون MasterDetailController.GetById ندارد).
+
         services.AddScoped<
             IRequestHandler<GetByIdQuery<CategoryDto, Guid>, Result<CategoryDto?>>,
             GetByIdQueryHandler<Category, CategoryDto, Guid>>();
+
         services.AddScoped<
             IRequestHandler<GetByIdQuery<IndicatorDto, Guid>, Result<IndicatorDto?>>,
             GetByIdQueryHandler<Indicator, IndicatorDto, Guid>>();
-        services.AddScoped<
-            IRequestHandler<GetByIdQuery<IndicatorValueDto, Guid>, Result<IndicatorValueDto?>>,
-            GetByIdQueryHandler<IndicatorValue, IndicatorValueDto, Guid>>();
+
+        // ❌ IndicatorValue عمداً ثبت نشد — GetById ندارد.
+
         /* ═══════════ Background services ═══════════ */
         services.AddHostedService<ModuleInitializer>();
 
