@@ -7,7 +7,6 @@ using Template.Application.Common.Commands;
 using Template.Application.Common.DTOs;
 using Template.Application.Common.Queries;
 using Template.Presentation.Filters;
-using Microsoft.AspNetCore.Http;
 
 namespace Template.Presentation.Controllers.Base;
 
@@ -42,17 +41,14 @@ public abstract class AssociationController<
     [HttpPost("Sync/{leftId}")]
     [AuthorizeResourceByKey("Edit")]
     public virtual async Task<IActionResult> Sync(
-        [FromRoute] TLeftKey leftId, [FromBody] object? body)
+        [FromRoute] TLeftKey leftId,
+        [FromBody] IReadOnlyList<SyncItem<TRightKey>>? items)
     {
-        IReadOnlyList<SyncItem<TRightKey>> items = body switch
+        var command = new TSyncCmd
         {
-            null => new List<SyncItem<TRightKey>>(),
-            List<SyncItem<TRightKey>> list => list,
-            _ => throw new BadHttpRequestException(
-                "Sync body must be an array of { id, description? }")
+            LeftId = leftId,
+            Items = items ?? Array.Empty<SyncItem<TRightKey>>()
         };
-
-        var command = new TSyncCmd { LeftId = leftId, Items = items };
         var result = await Mediator.Send(command);
         return HandleResult(result);
     }

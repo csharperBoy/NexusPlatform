@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { SelectionListDto } from '../../api/entities';
+import type { AssociationApi } from '../../api';
 
 export type ColumnType =
   | 'text'
@@ -21,26 +22,20 @@ export type ColumnType =
 export type ValueType = 'string' | 'number' | 'boolean';
 
 export interface RelationColumnConfig {
-  /** کلید selectionList برای options (و برای resolve عنوان آیتم‌های staged) */
+  /** selectionList key برای picker */
   selectionKey: string;
 
-  /** نام فیلد DTO که آرایه‌ی [{ id, title, code, ... }] را نگه می‌دارد */
+  /** Association API برای خواندن/سینک */
+  associationApi: AssociationApi;
+
+  /** اختیاری — اگر backend فیلد display داشت */
   displayField?: string;
 
-  /** حداکثر tag در سلول (پیش‌فرض: 3) */
+  /** اختیاری — اگر backend آرایه‌ی ids داشت */
+  idsField?: string;
+
+  /** حداکثر tag (پیش‌فرض 3) */
   displayLimit?: number;
-
-  /** کلید عنوان اصلی (پیش‌فرض: 'title') */
-  titleKey?: string;
-
-  /** کلید زیرعنوان در modal (پیش‌فرض: 'code') */
-  subtitleKey?: string;
-
-  /** ستون‌های جدول manager — فقط کلید و label */
-  managerColumns?: Array<{ key: string; label: string }>;
-
-  /** 'modal' (پیش‌فرض) یا 'page' — رزرو برای آینده */
-  managerPresentation?: 'modal' | 'page';
 }
 
 export interface ColumnDef<T> {

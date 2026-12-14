@@ -141,8 +141,16 @@ export function createCrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown
     },
 
     getResourcePermissions: async (opts): Promise<ResourcePermissions> => {
-      const res = await getApi().get(`${base}/GetResourcePermissions`, baseConfig(opts));
-      return res.data as ResourcePermissions;
+      try {
+        const res = await getApi().get(`${base}/GetResourcePermissions`, baseConfig(opts));
+        return res.data as ResourcePermissions;
+      } catch (err: any) {
+        // اگر endpoint در بک‌اند پیاده نشده، fallback به همه مجاز
+        if (err?.response?.status === 404) {
+          return { canCreate: true, canRead: true, canUpdate: true, canDelete: true };
+        }
+        throw err;
+      }
     },
   };
 }

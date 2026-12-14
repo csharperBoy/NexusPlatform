@@ -534,7 +534,7 @@ const tableToolbar = (
       )
     )}
 
-          {relationModal && (
+      {relationModal && (
         <CrudRelationManagerModal<TDto>
           open
           parentItem={relationModal.item}
@@ -551,9 +551,6 @@ const tableToolbar = (
             permissionMode,
             resourcePermissions,
           )}
-          onChange={(newIds) =>
-            setField(relationModal.item.id, String(relationModal.col.key), newIds)
-          }
           onClose={() => setRelationModal(null)}
         />
       )}

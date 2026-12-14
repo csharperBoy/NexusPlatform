@@ -88,37 +88,43 @@ export function ReadonlyCell<T extends BaseEntity>({
       </span>
     );
   }
-  if (col.type === 'relation') {
+    if (col.type === 'relation') {
     const cfg = col.relationConfig;
-    const ids = Array.isArray(raw) ? (raw as string[]) : [];
-    const displayField = cfg?.displayField;
-    const displayData = displayField
-      ? ((item as any)[displayField] as Array<{ id: string; title: string }>) ?? []
+    if (!cfg) return <span className="text-gray-400">—</span>;
+
+    const idsRaw = cfg.idsField
+      ? (item as any)[cfg.idsField]
+      : (item as Record<string, unknown>)[String(col.key)];
+    const ids = Array.isArray(idsRaw) ? (idsRaw as unknown[]).map(String) : [];
+
+    const displayData = cfg.displayField
+      ? ((item as any)[cfg.displayField] as Array<{ id: string; title: string }>) ?? []
       : [];
-    const selectionList = cfg?.selectionKey
-      ? selectionLists[cfg.selectionKey] ?? []
-      : [];
+    const selectionList = selectionLists[cfg.selectionKey] ?? [];
 
     const items = ids.map((id) => {
-      const fromDisplay = displayData.find((d) => d.id === id);
-      if (fromDisplay) return fromDisplay;
+      const fromDisplay = displayData.find((d) => String(d.id) === id);
+      if (fromDisplay) return { id, title: fromDisplay.title };
       const fromSelection = selectionList.find((o) => o.value === id);
-      return fromSelection
-        ? { id, title: fromSelection.display || fromSelection.label }
-        : { id, title: String(id) };
+      if (fromSelection) return { id, title: fromSelection.display || fromSelection.label };
+      return { id, title: String(id) };
     });
 
-    const limit = cfg?.displayLimit ?? 3;
+    const limit = cfg.displayLimit ?? 3;
     const shown = items.slice(0, limit);
     const hidden = items.length - shown.length;
-    const titleKey = cfg?.titleKey ?? 'title';
 
+    // ─── حالت خالی (IndicatorDto.categoryIds ندارد) ───
     if (items.length === 0) {
       return (
         <button
           type="button"
-          onClick={() => onOpenRelationManager?.(col, item)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenRelationManager?.(col, item);
+          }}
           className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-blue-600"
+          title="مدیریت ارتباطات"
         >
           <span>—</span>
           <span className="opacity-60">⋯</span>
@@ -132,7 +138,7 @@ export function ReadonlyCell<T extends BaseEntity>({
           <span
             key={it.id}
             className="inline-flex items-center px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded text-xs font-medium"
-            title={(it as any)[titleKey] ?? ''}
+            title={it.title}
           >
             {it.title}
           </span>
@@ -145,7 +151,6 @@ export function ReadonlyCell<T extends BaseEntity>({
               onOpenRelationManager?.(col, item);
             }}
             className="text-xs text-blue-600 hover:text-blue-800 font-medium"
-            title="نمایش همه"
           >
             +{hidden}
           </button>

@@ -18,7 +18,6 @@ export { CrudProvider } from './store/CrudProvider';
 export { useCrudStore } from './store/useCrudStore';
 export { createFlatStore, type FlatStoreConfig } from './store/createFlatStore';
 export { createTreeStore, type TreeStoreConfig } from './store/createTreeStore';
-export { createScopedCrudApi, type ScopedCrudApiConfig } from './api';
 
 // Hooks
 export * from './hooks';

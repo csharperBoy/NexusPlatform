@@ -1,5 +1,6 @@
 export * from './entities';
 export * from './apiOptions';
 export * from './types';
-export * from './createCrudApi';
-export * from './createScopedCrudApi';
+export { createCrudApi, type CrudApiConfig } from './createCrudApi';
+export { createAssociationApi, type AssociationApi, type AssociationApiConfig, type SyncItem, type AssociationSyncResult } from './createAssociationApi';
+export { createMasterDetailCrudApi, type MasterDetailCrudApiConfig } from './createMasterDetailCrudApi';
