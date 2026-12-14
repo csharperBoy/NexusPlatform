@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Core.Presentation.Controllers;
 using Core.Shared.Results;
+using Template.Application.Abstractions;
+using Template.Application.Common.Commands;
 using Template.Presentation.Filters;
 
 namespace Template.Presentation.Controllers.Base;
@@ -14,21 +16,21 @@ public abstract class MasterDetailController<
     : BaseController
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TListQuery : class, IRequest<Result<PagedResult<TDto>>>, new()
+    where TListQuery : class, IRequest<Result<PagedResult<TDto>>>, IHasMasterId<TMasterKey>, new()
     where TDto : class
-    where TCreateCmd : IRequest<Result<TDetailKey>>
-    where TUpdateCmd : IRequest<Result<bool>>
-    where TDeleteCmd : IRequest<Result<bool>>
-    where TBatchCreateCmd : IRequest<BatchResult<TDetailKey>>
-    where TBatchUpdateCmd : IRequest<BatchResult<bool>>
-    where TBatchDeleteCmd : IRequest<BatchResult<bool>>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
+    where TBatchCreateCmd : MasterDetailBatchCreateCommand<TMasterKey, TDetailKey, TCreateCmd>
+    where TBatchUpdateCmd : MasterDetailBatchUpdateCommand<TMasterKey, TDetailKey, TUpdateCmd>
+    where TBatchDeleteCmd : MasterDetailBatchDeleteCommand<TMasterKey, TDetailKey, TDeleteCmd>
 {
     [HttpGet("GetList/{masterId}")]
     [AuthorizeResourceByKey("View")]
     public virtual async Task<IActionResult> GetList(
         [FromRoute] TMasterKey masterId, [FromQuery] TListQuery? request = null)
     {
-        var query = WithMasterId(request ?? new TListQuery(), masterId);
+        var query = (TListQuery)(request ?? new TListQuery()).WithMasterId(masterId);
         var result = await Mediator.Send(query);
         return HandleResult(result);
     }
@@ -38,7 +40,7 @@ public abstract class MasterDetailController<
     public virtual async Task<IActionResult> Create(
         [FromRoute] TMasterKey masterId, [FromBody] TCreateCmd command)
     {
-        var cmd = WithMasterIdCreate(command, masterId);
+        var cmd = (TCreateCmd)command.WithMasterId(masterId);
         var result = await Mediator.Send(cmd);
         return HandleResult(result);
     }
@@ -48,7 +50,7 @@ public abstract class MasterDetailController<
     public virtual async Task<IActionResult> BatchCreate(
         [FromRoute] TMasterKey masterId, [FromBody] TBatchCreateCmd command)
     {
-        var cmd = WithMasterIdBatchCreate(command, masterId);
+        var cmd = (TBatchCreateCmd)command.WithMasterId(masterId);
         var result = await Mediator.Send(cmd);
         return HandleBatchResult(result);
     }
@@ -58,7 +60,7 @@ public abstract class MasterDetailController<
     public virtual async Task<IActionResult> Update(
         [FromRoute] TMasterKey masterId, [FromRoute] TDetailKey id, [FromBody] TUpdateCmd command)
     {
-        var cmd = WithMasterAndIdUpdate(command, masterId, id);
+        var cmd = (TUpdateCmd)command.WithMasterAndId(masterId, id);
         var result = await Mediator.Send(cmd);
         return HandleResult(result);
     }
@@ -68,7 +70,7 @@ public abstract class MasterDetailController<
     public virtual async Task<IActionResult> BatchUpdate(
         [FromRoute] TMasterKey masterId, [FromBody] TBatchUpdateCmd command)
     {
-        var cmd = WithMasterIdBatchUpdate(command, masterId);
+        var cmd = (TBatchUpdateCmd)command.WithMasterId(masterId);
         var result = await Mediator.Send(cmd);
         return HandleBatchResult(result);
     }
@@ -78,7 +80,7 @@ public abstract class MasterDetailController<
     public virtual async Task<IActionResult> Delete(
         [FromRoute] TMasterKey masterId, [FromRoute] TDetailKey id, [FromBody] TDeleteCmd command)
     {
-        var cmd = WithMasterAndIdDelete(command, masterId, id);
+        var cmd = (TDeleteCmd)command.WithMasterAndId(masterId, id);
         var result = await Mediator.Send(cmd);
         return HandleResult(result);
     }
@@ -88,17 +90,8 @@ public abstract class MasterDetailController<
     public virtual async Task<IActionResult> BatchDelete(
         [FromRoute] TMasterKey masterId, [FromBody] TBatchDeleteCmd command)
     {
-        var cmd = WithMasterIdBatchDelete(command, masterId);
+        var cmd = (TBatchDeleteCmd)command.WithMasterId(masterId);
         var result = await Mediator.Send(cmd);
         return HandleBatchResult(result);
     }
-
-    // ===== Abstract builders =====
-    protected abstract TListQuery WithMasterId(TListQuery query, TMasterKey masterId);
-    protected abstract TCreateCmd WithMasterIdCreate(TCreateCmd cmd, TMasterKey masterId);
-    protected abstract TBatchCreateCmd WithMasterIdBatchCreate(TBatchCreateCmd cmd, TMasterKey masterId);
-    protected abstract TUpdateCmd WithMasterAndIdUpdate(TUpdateCmd cmd, TMasterKey masterId, TDetailKey id);
-    protected abstract TBatchUpdateCmd WithMasterIdBatchUpdate(TBatchUpdateCmd cmd, TMasterKey masterId);
-    protected abstract TDeleteCmd WithMasterAndIdDelete(TDeleteCmd cmd, TMasterKey masterId, TDetailKey id);
-    protected abstract TBatchDeleteCmd WithMasterIdBatchDelete(TBatchDeleteCmd cmd, TMasterKey masterId);
 }

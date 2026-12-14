@@ -4,10 +4,16 @@ using Core.Shared.Results;
 
 namespace Template.Application.Common.Queries;
 
-public abstract record GetRightsByLeftQuery<TKey>(TKey LeftId)
+public abstract record GetRightsByLeftQuery<TLeftKey>
     : IRequest<Result<IList<SelectionListDto>>>
-    where TKey : IEquatable<TKey>;
+    where TLeftKey : IEquatable<TLeftKey>
+{
+    public abstract TLeftKey LeftId { get; init; }
+}
 
-public abstract record GetLeftsByRightQuery<TKey>(TKey RightId)
+public abstract record GetLeftsByRightQuery<TRightKey>
     : IRequest<Result<IList<SelectionListDto>>>
-    where TKey : IEquatable<TKey>;
+    where TRightKey : IEquatable<TRightKey>
+{
+    public abstract TRightKey RightId { get; init; }
+}

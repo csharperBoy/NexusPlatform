@@ -24,7 +24,10 @@ public record UpdateIndicatorCommand(
     Optional<DateTime?> EffectiveFrom,
     Optional<DateTime?> EffectiveTo,
     Optional<bool> IsCurrent
-) : UpdateCommand<Guid>;
+) : UpdateCommand<Guid>
+{
+    public override UpdateCommand<Guid> WithId(Guid id) => this with { Id = id };
+}
 
 public class UpdateIndicatorCommandHandler
     : UpdateCommandHandler<UpdateIndicatorCommand, Indicator, Guid, CreateIndicatorCommand>

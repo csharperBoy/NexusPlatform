@@ -1,8 +1,6 @@
 ﻿using EPM.Application.Commands.IndicatorCategories;
 using EPM.Application.Queries.IndicatorCategories;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Template.Application.Common.DTOs;
 using Template.Presentation.Attributes;
 using Template.Presentation.Controllers.Base;
 
@@ -15,20 +13,6 @@ public class IndicatorCategoryController : AssociationController<
     Guid, Guid,
     GetCategoriesByIndicatorQuery,
     GetIndicatorsByCategoryQuery,
-    SyncIndicatorCategoriesCommand,
-    AssociationSyncResult<Guid>>
+    SyncIndicatorCategoriesCommand>
 {
-    protected override GetCategoriesByIndicatorQuery MakeRightsQuery(Guid leftId) => new(leftId);
-    protected override GetIndicatorsByCategoryQuery MakeLeftsQuery(Guid rightId) => new(rightId);
-
-    protected override SyncIndicatorCategoriesCommand MakeSyncCommand(Guid leftId, object? body)
-    {
-        var items = body switch
-        {
-            null => new List<SyncItem<Guid>>(),
-            List<SyncItem<Guid>> list => list,
-            _ => throw new BadHttpRequestException("Sync body must be an array of { id, description? }")
-        };
-        return new SyncIndicatorCategoriesCommand(leftId, items);
-    }
 }

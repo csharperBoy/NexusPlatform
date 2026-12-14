@@ -1,21 +1,27 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Abstractions.Events;
 using Core.Infrastructure.Repositories;
+using Core.Shared.Results;
 using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Categories;
 using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Application.Abstractions.Indicators;
 using EPM.Application.Abstractions.IndicatorValues;
+using EPM.Application.DTOs.Categories;
+using EPM.Application.DTOs.Indicators;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
 using EPM.Infrastructure.Services.Categories;
 using EPM.Infrastructure.Services.IndicatorCategories;
 using EPM.Infrastructure.Services.Indicators;
 using EPM.Infrastructure.Services.IndicatorValues;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Template.Application.Abstractions;
+using Template.Application.Common.Handlers;
+using Template.Application.Common.Queries;
 
 namespace EPM.Infrastructure.DependencyInjection;
 
@@ -76,10 +82,14 @@ public static class ServiceCollectionExtensions
         // --- Category ---
         services.AddScoped<CategoryService>();
         services.AddScoped<ICategoryService>(sp => sp.GetRequiredService<CategoryService>());
+        services.AddScoped<IFlatQueryService<Category, CategoryDto, Guid>>(
+            sp => sp.GetRequiredService<CategoryService>());
 
         // --- Indicator ---
         services.AddScoped<IndicatorService>();
         services.AddScoped<IIndicatorService>(sp => sp.GetRequiredService<IndicatorService>());
+        services.AddScoped<IFlatQueryService<Indicator, IndicatorDto, Guid>>(
+            sp => sp.GetRequiredService<IndicatorService>());
 
         // --- IndicatorCategory (Association) ---
         services.AddScoped<IndicatorCategoryService>();
@@ -88,6 +98,17 @@ public static class ServiceCollectionExtensions
         // --- IndicatorValue (Master-Detail) ---
         services.AddScoped<IndicatorValueService>();
         services.AddScoped<IIndicatorValueService>(sp => sp.GetRequiredService<IndicatorValueService>());
+
+        // ─── Generic GetByIdQuery handlers (per DTO) ───
+        services.AddScoped<
+            IRequestHandler<GetByIdQuery<CategoryDto, Guid>, Result<CategoryDto?>>,
+            GetByIdQueryHandler<Category, CategoryDto, Guid>>();
+        services.AddScoped<
+            IRequestHandler<GetByIdQuery<IndicatorDto, Guid>, Result<IndicatorDto?>>,
+            GetByIdQueryHandler<Indicator, IndicatorDto, Guid>>();
+        services.AddScoped<
+            IRequestHandler<GetByIdQuery<IndicatorValueDto, Guid>, Result<IndicatorValueDto?>>,
+            GetByIdQueryHandler<IndicatorValue, IndicatorValueDto, Guid>>();
         /* ═══════════ Background services ═══════════ */
         services.AddHostedService<ModuleInitializer>();
 

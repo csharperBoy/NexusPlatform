@@ -16,31 +16,5 @@ public class IndicatorValueController : MasterDetailController<
     CreateIndicatorValueCommand, UpdateIndicatorValueCommand, DeleteIndicatorValueCommand,
     BatchCreateIndicatorValuesCommand, BatchUpdateIndicatorValuesCommand, BatchDeleteIndicatorValuesCommand>
 {
-    protected override GetIndicatorValuesListQuery WithMasterId(
-        GetIndicatorValuesListQuery query, Guid masterId)
-        => query with { MasterId = masterId };
-
-    protected override CreateIndicatorValueCommand WithMasterIdCreate(
-        CreateIndicatorValueCommand cmd, Guid masterId)
-        => cmd with { MasterId = masterId };
-
-    protected override BatchCreateIndicatorValuesCommand WithMasterIdBatchCreate(
-        BatchCreateIndicatorValuesCommand cmd, Guid masterId)
-        => cmd with { MasterId = masterId };
-
-    protected override UpdateIndicatorValueCommand WithMasterAndIdUpdate(
-        UpdateIndicatorValueCommand cmd, Guid masterId, Guid id)
-        => cmd with { MasterId = masterId, Id = id };
-
-    protected override BatchUpdateIndicatorValuesCommand WithMasterIdBatchUpdate(
-        BatchUpdateIndicatorValuesCommand cmd, Guid masterId)
-        => cmd with { MasterId = masterId };
-
-    protected override DeleteIndicatorValueCommand WithMasterAndIdDelete(
-        DeleteIndicatorValueCommand cmd, Guid masterId, Guid id)
-        => cmd with { MasterId = masterId, Id = id };
-
-    protected override BatchDeleteIndicatorValuesCommand WithMasterIdBatchDelete(
-        BatchDeleteIndicatorValuesCommand cmd, Guid masterId)
-        => cmd with { MasterId = masterId };
+    // خالی! کاملاً.
 }

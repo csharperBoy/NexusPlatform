@@ -11,10 +11,18 @@ public abstract record UpdateCommand<TKey> : IRequest<Result<bool>>, IUpdateComm
     where TKey : IEquatable<TKey>
 {
     public abstract TKey Id { get; init; }
+
+    /// <summary>
+    /// نسخه‌ای از خود با Id جدید. concrete باید پیاده کند:
+    /// <c>public override UpdateCommand&lt;TKey&gt; WithId(TKey id) =&gt; this with { Id = id };</c>
+    /// </summary>
+    public abstract UpdateCommand<TKey> WithId(TKey id);
 }
 
 public abstract record DeleteCommand<TKey> : IRequest<Result<bool>>, IDeleteCommand<TKey>
     where TKey : IEquatable<TKey>
 {
     public abstract TKey Id { get; init; }
+
+    public abstract DeleteCommand<TKey> WithId(TKey id);
 }

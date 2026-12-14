@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Core.Presentation.Controllers;
 using Core.Shared.DTOs;
 using Core.Shared.Results;
+using Template.Application.Common.Commands;
+using Template.Application.Common.Queries;
 using Template.Presentation.Filters;
 
 namespace Template.Presentation.Controllers.Base;
@@ -20,8 +22,8 @@ public abstract class FlatEntityController<
     where TSelectionQuery : class, IRequest<Result<IList<TSelectionDto>>>, new()
     where TSelectionDto : class
     where TCreateCmd : IRequest<Result<TKey>>
-    where TUpdateCmd : IRequest<Result<bool>>
-    where TDeleteCmd : IRequest<Result<bool>>
+    where TUpdateCmd : UpdateCommand<TKey>
+    where TDeleteCmd : DeleteCommand<TKey>
     where TBatchCreateCmd : IRequest<BatchResult<TKey>>
     where TBatchUpdateCmd : IRequest<BatchResult<bool>>
     where TBatchDeleteCmd : IRequest<BatchResult<bool>>
@@ -46,7 +48,7 @@ public abstract class FlatEntityController<
     [AuthorizeResourceByKey("View")]
     public virtual async Task<IActionResult> GetById([FromRoute] TKey id)
     {
-        var query = MakeGetByIdQuery(id);
+        var query = new GetByIdQuery<TListDto, TKey>(id);
         var result = await Mediator.Send(query);
         return HandleGetSingle(result);
     }
@@ -71,7 +73,7 @@ public abstract class FlatEntityController<
     [AuthorizeResourceByKey("Edit")]
     public virtual async Task<IActionResult> Update([FromRoute] TKey id, [FromBody] TUpdateCmd command)
     {
-        var withId = WithId(command, id);
+        var withId = (TUpdateCmd)command.WithId(id);
         var result = await Mediator.Send(withId);
         return HandleResult(result);
     }
@@ -88,7 +90,7 @@ public abstract class FlatEntityController<
     [AuthorizeResourceByKey("Delete")]
     public virtual async Task<IActionResult> Delete([FromRoute] TKey id, [FromBody] TDeleteCmd command)
     {
-        var withId = WithDeleteId(command, id);
+        var withId = (TDeleteCmd)command.WithId(id);
         var result = await Mediator.Send(withId);
         return HandleResult(result);
     }
@@ -100,10 +102,6 @@ public abstract class FlatEntityController<
         var result = await Mediator.Send(command);
         return HandleBatchResult(result);
     }
-
-    protected abstract IRequest<Result<TListDto?>> MakeGetByIdQuery(TKey id);
-    protected abstract TUpdateCmd WithId(TUpdateCmd command, TKey id);
-    protected abstract TDeleteCmd WithDeleteId(TDeleteCmd command, TKey id);
 
     protected IActionResult HandleGetSingle(Result<TListDto?> result)
     {

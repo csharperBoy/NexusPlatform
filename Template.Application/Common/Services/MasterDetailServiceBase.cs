@@ -22,9 +22,9 @@ public abstract class MasterDetailServiceBase<TDbContext, TDetail, TMaster, TDet
     where TDetailDto : class
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TCreateCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TUpdateCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TDeleteCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
 {
     protected readonly IRepository<TDbContext, TDetail, TDetailKey> Repository;
     protected readonly IUnitOfWork<TDbContext> UnitOfWork;

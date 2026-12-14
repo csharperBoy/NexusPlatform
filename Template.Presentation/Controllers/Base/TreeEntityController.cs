@@ -1,9 +1,9 @@
-﻿namespace Template.Presentation.Controllers.Base;
+﻿using MediatR;
+using Core.Shared.Results;
+using Template.Application.Common.Commands;
 
-/// <summary>
-/// برای موجودیت‌های درختی. فعلاً فقط برای وضوح معنایی؛ در آینده می‌تواند
-/// endpointهای اضافه (مثل GetTree) اضافه کند.
-/// </summary>
+namespace Template.Presentation.Controllers.Base;
+
 public abstract class TreeEntityController<
     TKey,
     TListQuery, TListDto,
@@ -17,15 +17,15 @@ public abstract class TreeEntityController<
         TCreateCmd, TUpdateCmd, TDeleteCmd,
         TBatchCreateCmd, TBatchUpdateCmd, TBatchDeleteCmd>
     where TKey : IEquatable<TKey>
-    where TListQuery : class, MediatR.IRequest<Core.Shared.Results.Result<Core.Shared.Results.PagedResult<TListDto>>>, new()
+    where TListQuery : class, IRequest<Result<PagedResult<TListDto>>>, new()
     where TListDto : class
-    where TSelectionQuery : class, MediatR.IRequest<Core.Shared.Results.Result<IList<TSelectionDto>>>, new()
+    where TSelectionQuery : class, IRequest<Result<IList<TSelectionDto>>>, new()
     where TSelectionDto : class
-    where TCreateCmd : MediatR.IRequest<Core.Shared.Results.Result<TKey>>
-    where TUpdateCmd : MediatR.IRequest<Core.Shared.Results.Result<bool>>
-    where TDeleteCmd : MediatR.IRequest<Core.Shared.Results.Result<bool>>
-    where TBatchCreateCmd : MediatR.IRequest<Core.Shared.Results.BatchResult<TKey>>
-    where TBatchUpdateCmd : MediatR.IRequest<Core.Shared.Results.BatchResult<bool>>
-    where TBatchDeleteCmd : MediatR.IRequest<Core.Shared.Results.BatchResult<bool>>
+    where TCreateCmd : IRequest<Result<TKey>>
+    where TUpdateCmd : UpdateCommand<TKey>
+    where TDeleteCmd : DeleteCommand<TKey>
+    where TBatchCreateCmd : IRequest<BatchResult<TKey>>
+    where TBatchUpdateCmd : IRequest<BatchResult<bool>>
+    where TBatchDeleteCmd : IRequest<BatchResult<bool>>
 {
 }

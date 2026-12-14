@@ -3,7 +3,6 @@ using EPM.Application.Abstractions.IndicatorValues;
 using EPM.Domain.Entities;
 using EPM.Domain.Enums;
 using Microsoft.Extensions.Logging;
-using Template.Application.Abstractions;
 using Template.Application.Common.Commands;
 using Template.Application.Common.Handlers;
 
@@ -11,14 +10,17 @@ namespace EPM.Application.Commands.IndicatorValues;
 
 // ─── Create ───
 public record CreateIndicatorValueCommand(
-    Guid MasterId,
     IndicatorValueType Type,
     string LkpShift,
     DateTime DateTime,
     decimal Value,
     decimal ValueCumulative,
     string? Description = null
-) : CreateCommand<Guid>, IHasMasterId<Guid>;
+) : CreateMasterCommand<Guid, Guid>
+{
+    public override Guid MasterId { get; init; }
+    public override CreateMasterCommand<Guid, Guid> WithMasterId(Guid id) => this with { MasterId = id };
+}
 
 public class CreateIndicatorValueCommandHandler
     : MasterDetailCreateCommandHandler<
@@ -32,15 +34,21 @@ public class CreateIndicatorValueCommandHandler
 
 // ─── Update ───
 public record UpdateIndicatorValueCommand(
-    Guid MasterId,
-    Guid Id,
     Optional<IndicatorValueType> Type,
     Optional<string> LkpShift,
     Optional<DateTime> DateTime,
     Optional<decimal> Value,
     Optional<decimal> ValueCumulative,
     Optional<string?> Description
-) : UpdateCommand<Guid>, IHasMasterId<Guid>;
+) : UpdateMasterCommand<Guid, Guid>
+{
+    public override Guid Id { get; init; }
+    public override Guid MasterId { get; init; }
+
+    public override UpdateCommand<Guid> WithId(Guid id) => this with { Id = id };
+    public override UpdateMasterCommand<Guid, Guid> WithMasterAndId(Guid masterId, Guid id)
+        => this with { MasterId = masterId, Id = id };
+}
 
 public class UpdateIndicatorValueCommandHandler
     : MasterDetailUpdateCommandHandler<
@@ -53,8 +61,15 @@ public class UpdateIndicatorValueCommandHandler
 }
 
 // ─── Delete ───
-public record DeleteIndicatorValueCommand(Guid MasterId, Guid Id)
-    : DeleteCommand<Guid>, IHasMasterId<Guid>;
+public record DeleteIndicatorValueCommand : DeleteMasterCommand<Guid, Guid>
+{
+    public override Guid Id { get; init; }
+    public override Guid MasterId { get; init; }
+
+    public override DeleteCommand<Guid> WithId(Guid id) => this with { Id = id };
+    public override DeleteMasterCommand<Guid, Guid> WithMasterAndId(Guid masterId, Guid id)
+        => this with { MasterId = masterId, Id = id };
+}
 
 public class DeleteIndicatorValueCommandHandler
     : MasterDetailDeleteCommandHandler<

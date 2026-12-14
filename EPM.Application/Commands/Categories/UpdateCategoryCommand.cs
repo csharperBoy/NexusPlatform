@@ -17,8 +17,10 @@ public record UpdateCategoryCommand(
     Optional<Guid?> ParentId,
     Optional<int?> OrderNum,
     Optional<string?> Description
-) : UpdateCommand<Guid>;
-
+) : UpdateCommand<Guid>
+{
+    public override UpdateCommand<Guid> WithId(Guid id) => this with { Id = id };
+}
 public class UpdateCategoryCommandHandler
     : UpdateCommandHandler<UpdateCategoryCommand, Category, Guid, CreateCategoryCommand>
 {

@@ -1,5 +1,4 @@
-﻿
-using EPM.Application.Abstractions.Categories;
+﻿using EPM.Application.Abstractions.Categories;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using System.Text.Json.Serialization;
@@ -16,7 +15,10 @@ public record DeleteCategoryCommand(
     Guid Id,
     string? Title = null,
     DeleteMode Mode = DeleteMode.Restrict
-) : DeleteCommand<Guid>;
+) : DeleteCommand<Guid>
+{
+    public override DeleteCommand<Guid> WithId(Guid id) => this with { Id = id };
+}
 
 public class DeleteCategoryCommandHandler
     : DeleteCommandHandler<DeleteCategoryCommand, Category, Guid, CreateCategoryCommand, UpdateCategoryCommand>

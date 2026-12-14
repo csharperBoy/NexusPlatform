@@ -2,7 +2,6 @@
 using Core.Domain.Common.EntityProperties;
 using Core.Shared.Results;
 using MediatR;
-using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
 using Template.Application.Common.Commands;
 using Template.Domain.Abstractions;
@@ -12,23 +11,18 @@ namespace Template.Application.Common.Handlers;
 public abstract class MasterDetailBatchCreateCommandHandler<TBatch, TCreateCmd, TDetail, TMasterKey, TDetailKey, TUpdateCmd, TDeleteCmd>
     : IRequestHandler<TBatch, BatchResult<TDetailKey>>
     where TBatch : MasterDetailBatchCreateCommand<TMasterKey, TDetailKey, TCreateCmd>
-    where TCreateCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
     where TDetail : BaseEntity, IDetailEntity<TMasterKey>
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TUpdateCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TDeleteCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
 {
     protected readonly IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> Service;
-    protected readonly ILogger Logger;
 
     protected MasterDetailBatchCreateCommandHandler(
-        IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> service,
-        ILogger logger)
-    {
-        Service = service;
-        Logger = logger;
-    }
+        IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> service)
+        => Service = service;
 
     public virtual async Task<BatchResult<TDetailKey>> Handle(TBatch request, CancellationToken ct)
     {
@@ -37,70 +31,56 @@ public abstract class MasterDetailBatchCreateCommandHandler<TBatch, TCreateCmd, 
         var itemResults = new Dictionary<string, TDetailKey>();
         var itemErrors = new Dictionary<string, string>();
 
-        try
+        foreach (var cmd in request.Commands)
         {
-            foreach (var original in request.Commands)
+            var cmdWithMaster = (TCreateCmd)cmd.WithMasterId(request.MasterId);
+            var key = DescribeCommand(cmdWithMaster);
+            try
             {
-                var cmd = WithMasterId(original, request.MasterId);
-                var key = DescribeCommand(cmd);
-                try
-                {
-                    var newId = await Service.CreateAsync(cmd, ct);
-                    itemResults[key] = newId;
-                    successMessages.Add($"✅ {key} با موفقیت ثبت شد.");
-                }
-                catch (Exception ex)
-                {
-                    errors.Add($"❌ ثبت {key} ناموفق بود: {ex.Message}");
-                    itemErrors[key] = ex.Message;
-                }
+                var newId = await Service.CreateAsync(cmdWithMaster, ct);
+                itemResults[key] = newId;
+                successMessages.Add($"✅ {key} ثبت شد.");
             }
-
-            await Service.SaveAsync(ct);
-
-            var status = errors.Count == 0 ? BatchStatus.AllSucceeded
-                       : itemResults.Count == 0 ? BatchStatus.AllFailed
-                       : BatchStatus.PartialSuccess;
-
-            return new BatchResult<TDetailKey>(
-                Succeeded: errors.Count == 0 || itemResults.Count > 0,
-                SuccessMessages: successMessages,
-                Errors: errors,
-                Status: status,
-                ItemResults: itemResults,
-                ItemErrors: itemErrors);
+            catch (Exception ex)
+            {
+                errors.Add($"❌ ثبت {key} ناموفق: {ex.Message}");
+                itemErrors[key] = ex.Message;
+            }
         }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Critical failure during master-detail batch create");
-            return BatchResult<TDetailKey>.Fail(ex.Message);
-        }
+
+        await Service.SaveAsync(ct);
+
+        var status = errors.Count == 0 ? BatchStatus.AllSucceeded
+                   : itemResults.Count == 0 ? BatchStatus.AllFailed
+                   : BatchStatus.PartialSuccess;
+
+        return new BatchResult<TDetailKey>(
+            Succeeded: errors.Count == 0 || itemResults.Count > 0,
+            SuccessMessages: successMessages,
+            Errors: errors,
+            Status: status,
+            ItemResults: itemResults,
+            ItemErrors: itemErrors);
     }
 
-    protected abstract TCreateCmd WithMasterId(TCreateCmd cmd, TMasterKey masterId);
-    protected abstract string DescribeCommand(TCreateCmd cmd);
+    protected virtual string DescribeCommand(TCreateCmd cmd) => typeof(TCreateCmd).Name;
 }
 
 public abstract class MasterDetailBatchUpdateCommandHandler<TBatch, TUpdateCmd, TDetail, TMasterKey, TDetailKey, TCreateCmd, TDeleteCmd>
     : IRequestHandler<TBatch, BatchResult<bool>>
     where TBatch : MasterDetailBatchUpdateCommand<TMasterKey, TDetailKey, TUpdateCmd>
-    where TUpdateCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
     where TDetail : BaseEntity, IDetailEntity<TMasterKey>
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TCreateCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TDeleteCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
 {
     protected readonly IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> Service;
-    protected readonly ILogger Logger;
 
     protected MasterDetailBatchUpdateCommandHandler(
-        IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> service,
-        ILogger logger)
-    {
-        Service = service;
-        Logger = logger;
-    }
+        IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> service)
+        => Service = service;
 
     public virtual async Task<BatchResult<bool>> Handle(TBatch request, CancellationToken ct)
     {
@@ -109,71 +89,57 @@ public abstract class MasterDetailBatchUpdateCommandHandler<TBatch, TUpdateCmd, 
         var itemResults = new Dictionary<string, bool>();
         var itemErrors = new Dictionary<string, string>();
 
-        try
+        foreach (var cmd in request.Commands)
         {
-            foreach (var original in request.Commands)
+            var cmdWithMaster = (TUpdateCmd)cmd.WithMasterAndId(request.MasterId, cmd.Id);
+            var key = DescribeCommand(cmdWithMaster);
+            try
             {
-                var cmd = WithMasterId(original, request.MasterId);
-                var key = cmd.Id.ToString()!;
-                try
-                {
-                    var changed = await Service.UpdateAsync(cmd, ct);
-                    itemResults[key] = true;
-                    if (changed) successMessages.Add($"✏️ {DescribeCommand(cmd)} بروزرسانی شد.");
-                }
-                catch (Exception ex)
-                {
-                    itemResults[key] = false;
-                    itemErrors[key] = ex.Message;
-                    errors.Add($"❌ بروزرسانی {key} ناموفق: {ex.Message}");
-                }
+                var changed = await Service.UpdateAsync(cmdWithMaster, ct);
+                itemResults[key] = true;
+                if (changed) successMessages.Add($"✏️ {key} بروزرسانی شد.");
             }
-
-            await Service.SaveAsync(ct);
-
-            var status = errors.Count == 0 ? BatchStatus.AllSucceeded
-                       : itemResults.Values.All(v => !v) ? BatchStatus.AllFailed
-                       : BatchStatus.PartialSuccess;
-
-            return new BatchResult<bool>(
-                Succeeded: status != BatchStatus.AllFailed,
-                SuccessMessages: successMessages,
-                Errors: errors,
-                Status: status,
-                ItemResults: itemResults,
-                ItemErrors: itemErrors);
+            catch (Exception ex)
+            {
+                itemResults[key] = false;
+                itemErrors[key] = ex.Message;
+                errors.Add($"❌ بروزرسانی {key} ناموفق: {ex.Message}");
+            }
         }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Critical failure during master-detail batch update");
-            return BatchResult<bool>.Fail(ex.Message);
-        }
+
+        await Service.SaveAsync(ct);
+
+        var status = errors.Count == 0 ? BatchStatus.AllSucceeded
+                   : itemResults.Values.All(v => !v) ? BatchStatus.AllFailed
+                   : BatchStatus.PartialSuccess;
+
+        return new BatchResult<bool>(
+            Succeeded: status != BatchStatus.AllFailed,
+            SuccessMessages: successMessages,
+            Errors: errors,
+            Status: status,
+            ItemResults: itemResults,
+            ItemErrors: itemErrors);
     }
 
-    protected abstract TUpdateCmd WithMasterId(TUpdateCmd cmd, TMasterKey masterId);
-    protected abstract string DescribeCommand(TUpdateCmd cmd);
+    protected virtual string DescribeCommand(TUpdateCmd cmd) => cmd.Id.ToString()!;
 }
 
 public abstract class MasterDetailBatchDeleteCommandHandler<TBatch, TDeleteCmd, TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd>
     : IRequestHandler<TBatch, BatchResult<bool>>
     where TBatch : MasterDetailBatchDeleteCommand<TMasterKey, TDetailKey, TDeleteCmd>
-    where TDeleteCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
     where TDetail : BaseEntity, IDetailEntity<TMasterKey>
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TCreateCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TUpdateCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
 {
     protected readonly IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> Service;
-    protected readonly ILogger Logger;
 
     protected MasterDetailBatchDeleteCommandHandler(
-        IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> service,
-        ILogger logger)
-    {
-        Service = service;
-        Logger = logger;
-    }
+        IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TDeleteCmd> service)
+        => Service = service;
 
     public virtual async Task<BatchResult<bool>> Handle(TBatch request, CancellationToken ct)
     {
@@ -182,46 +148,36 @@ public abstract class MasterDetailBatchDeleteCommandHandler<TBatch, TDeleteCmd, 
         var itemResults = new Dictionary<string, bool>();
         var itemErrors = new Dictionary<string, string>();
 
-        try
+        foreach (var cmd in request.Commands)
         {
-            foreach (var original in request.Commands)
+            var cmdWithMaster = (TDeleteCmd)cmd.WithMasterAndId(request.MasterId, cmd.Id);
+            var key = cmd.Id.ToString()!;
+            try
             {
-                var cmd = WithMasterId(original, request.MasterId);
-                var key = cmd.Id.ToString()!;
-                try
-                {
-                    await Service.DeleteAsync(cmd, ct);
-                    itemResults[key] = true;
-                    successMessages.Add($"🗑️ {key} حذف شد.");
-                }
-                catch (Exception ex)
-                {
-                    itemResults[key] = false;
-                    itemErrors[key] = ex.Message;
-                    errors.Add($"❌ حذف {key} ناموفق: {ex.Message}");
-                }
+                await Service.DeleteAsync(cmdWithMaster, ct);
+                itemResults[key] = true;
+                successMessages.Add($"🗑️ {key} حذف شد.");
             }
-
-            await Service.SaveAsync(ct);
-
-            var status = errors.Count == 0 ? BatchStatus.AllSucceeded
-                       : itemResults.Values.All(v => !v) ? BatchStatus.AllFailed
-                       : BatchStatus.PartialSuccess;
-
-            return new BatchResult<bool>(
-                Succeeded: status != BatchStatus.AllFailed,
-                SuccessMessages: successMessages,
-                Errors: errors,
-                Status: status,
-                ItemResults: itemResults,
-                ItemErrors: itemErrors);
+            catch (Exception ex)
+            {
+                itemResults[key] = false;
+                itemErrors[key] = ex.Message;
+                errors.Add($"❌ حذف {key} ناموفق: {ex.Message}");
+            }
         }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Critical failure during master-detail batch delete");
-            return BatchResult<bool>.Fail(ex.Message);
-        }
+
+        await Service.SaveAsync(ct);
+
+        var status = errors.Count == 0 ? BatchStatus.AllSucceeded
+                   : itemResults.Values.All(v => !v) ? BatchStatus.AllFailed
+                   : BatchStatus.PartialSuccess;
+
+        return new BatchResult<bool>(
+            Succeeded: status != BatchStatus.AllFailed,
+            SuccessMessages: successMessages,
+            Errors: errors,
+            Status: status,
+            ItemResults: itemResults,
+            ItemErrors: itemErrors);
     }
-
-    protected abstract TDeleteCmd WithMasterId(TDeleteCmd cmd, TMasterKey masterId);
 }

@@ -9,9 +9,9 @@ public interface IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TC
     where TDetail : BaseEntity, IDetailEntity<TMasterKey>
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TCreateCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TUpdateCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TDeleteCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
 {
     Task<TDetailKey> CreateAsync(TCreateCmd cmd, CancellationToken ct = default);
     Task<bool> UpdateAsync(TUpdateCmd cmd, CancellationToken ct = default);

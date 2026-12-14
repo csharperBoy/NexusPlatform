@@ -11,12 +11,12 @@ namespace Template.Application.Common.Handlers;
 
 public abstract class MasterDetailCreateCommandHandler<TCmd, TDetail, TMasterKey, TDetailKey, TUpdateCmd, TDeleteCmd>
     : IRequestHandler<TCmd, Result<TDetailKey>>
-    where TCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCmd : CreateMasterCommand<TMasterKey, TDetailKey>
     where TDetail : BaseEntity, IDetailEntity<TMasterKey>
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TUpdateCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TDeleteCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
 {
     protected readonly IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCmd, TUpdateCmd, TDeleteCmd> Service;
     protected readonly ILogger Logger;
@@ -39,12 +39,12 @@ public abstract class MasterDetailCreateCommandHandler<TCmd, TDetail, TMasterKey
 
 public abstract class MasterDetailUpdateCommandHandler<TCmd, TDetail, TMasterKey, TDetailKey, TCreateCmd, TDeleteCmd>
     : IRequestHandler<TCmd, Result<bool>>
-    where TCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
     where TDetail : BaseEntity, IDetailEntity<TMasterKey>
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TCreateCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TDeleteCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
+    where TDeleteCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
 {
     protected readonly IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TCmd, TDeleteCmd> Service;
     protected readonly ILogger Logger;
@@ -67,12 +67,12 @@ public abstract class MasterDetailUpdateCommandHandler<TCmd, TDetail, TMasterKey
 
 public abstract class MasterDetailDeleteCommandHandler<TCmd, TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd>
     : IRequestHandler<TCmd, Result<bool>>
-    where TCmd : DeleteCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCmd : DeleteMasterCommand<TMasterKey, TDetailKey>
     where TDetail : BaseEntity, IDetailEntity<TMasterKey>
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
-    where TCreateCmd : CreateCommand<TDetailKey>, IHasMasterId<TMasterKey>
-    where TUpdateCmd : UpdateCommand<TDetailKey>, IHasMasterId<TMasterKey>
+    where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
+    where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
 {
     protected readonly IMasterDetailCommandService<TDetail, TMasterKey, TDetailKey, TCreateCmd, TUpdateCmd, TCmd> Service;
     protected readonly ILogger Logger;
