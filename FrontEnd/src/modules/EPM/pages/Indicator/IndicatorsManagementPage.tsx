@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
+import { IndicatorCategoryApi } from '../../api/indicatorCategoryApi';
 import {
   GenericCrudPage,
-  GenericTreeCrudPageFeatures,
   type ColumnDef,
   type GenericCrudPageFeatures,
   type SelectionListDto,
@@ -10,7 +10,6 @@ import type {
   IndicatorDto,
   CreateIndicatorCommand,
   UpdateIndicatorCommand,
-  CategoryDto,
 } from "../../models";
 import {
   IndicatorType,
@@ -55,57 +54,7 @@ const desirabilityOptions: SelectionListDto[] = enumToSelectionList(
   IndicatorDesirabilityLabels,
 );
 
-// ─── Columns ─────────────────────────────────────────
-const categoryColumns: ColumnDef<CategoryDto>[] = [
-  {
-    key: "title",
-    label: "عنوان",
-    type: "text",
-    required: true,
-    minWidth: 240,
-    excelHeaders: ["عنوان", "title", "نام"],
-  },
-  {
-    key: "code",
-    label: "کد",
-    type: "text",
-    required: true,
-    minWidth: 120,
-    excelHeaders: ["کد", "code"],
-  },
-  {
-    key: "description",
-    label: "توضیحات",
-    type: "text",
-    required: false,
-    minWidth: 200,
-    excelHeaders: ["توضیحات", "description"],
-  },
-];
-const categoryPageFeatures:GenericTreeCrudPageFeatures<CategoryDto> = {
-  enableAddAsRoot: false,
-  enableInlineAddChild: false,
-  enableEdit: false,
-  enableDelete: true,
-  enableDragDrop: false,
-  enableSearch: true,
-  enableColumnFilter: true,
-  enableStatusColumn: true,
-  enableExpandCollapseAll: true,
-  addMode: "inline",  
-  editMode: "inline",
-  paginationMode: "client",
-  cellEditMode: "locked",
-  serverFilterMode: "manual",
-  stickyAction: "left",
-  stickyActionWidth: 100,
-  enableExcelImport: false,
-  enableExcelExport: false,
-  enableExcelTemplate: false,
-   enableView: true,
-  viewPresentation: 'modal',
-  rowDoubleClickAction: 'view',
-};
+// ─── Columns ─────────────────────────────────────────+
 const columns: ColumnDef<IndicatorDto>[] = [
   { key: 'title', label: 'عنوان', type: 'text', required: true, minWidth: 220, sortable: true },
   { key: 'code', label: 'کد', type: 'text', required: true, minWidth: 120, sortable: true },
@@ -120,19 +69,18 @@ const columns: ColumnDef<IndicatorDto>[] = [
     sortable: false,
   },
   {
-  key: 'categoryIds',
-  label: 'دسته‌بندی‌ها',
-  type: 'relation',
-  required: false,
-  minWidth: 220,
-  relationConfig: {
-    selectionKey: 'categories',
-    displayField: 'categories',
-    displayLimit: 3,
-    relationColumns: categoryColumns,
-    relationPageFeature: categoryPageFeatures,
+    key: 'categoryIds',
+    label: 'دسته‌بندی‌ها',
+    type: 'relation',
+    required: false,
+    minWidth: 220,
+    sortable: false,
+    relationConfig: {
+      selectionKey: 'categories',
+      associationApi: IndicatorCategoryApi,
+      displayLimit: 3,
+    },
   },
-},
   {
     key: 'manuality',
     label: 'ماهیت',
@@ -245,6 +193,11 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
       label: 'نوع',
       type: 'select',
       staticOptions: typeOptions,
+    },
+    {
+      key: 'effectiveFrom',
+      label: 'از تاریخ',
+      type: 'date',
     },
   ],
 };

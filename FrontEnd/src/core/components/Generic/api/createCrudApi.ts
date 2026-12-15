@@ -12,6 +12,13 @@ export interface CrudApiConfig {
   moduleName: string;
   resourcePath: string;
   apiPrefix?: string;
+  /** resource key برای permission endpoint (مثلاً 'epm.indicator') */
+  resourceKey?: string;
+  /**
+   * permission fetcher سراسری — اگر داده شود، به‌جای endpoint GetResourcePermissions
+   * از این استفاده می‌شود. برای مجوز متمرکز در Authorization.
+   */
+  permissionsFetcher?: (resourceKey: string) => Promise<ResourcePermissions>;
 }
 
 const generateTempId = (): string =>
@@ -45,7 +52,7 @@ function normalizeListResponse<T>(data: any): CrudListResult<T> {
 export function createCrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown>(
   config: CrudApiConfig,
 ): CrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq> {
-  const { moduleName, resourcePath, apiPrefix = '' } = config;
+  const { moduleName, resourcePath, apiPrefix = '', resourceKey, permissionsFetcher } = config;
   const base = `${apiPrefix}/${resourcePath}`;
   const getApi = () => getAPI(moduleName);
   const baseConfig = (opts?: CrudApiOptions) => ({
@@ -141,16 +148,26 @@ export function createCrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown
     },
 
     getResourcePermissions: async (opts): Promise<ResourcePermissions> => {
-      try {
-        const res = await getApi().get(`${base}/GetResourcePermissions`, baseConfig(opts));
-        return res.data as ResourcePermissions;
-      } catch (err: any) {
-        // اگر endpoint در بک‌اند پیاده نشده، fallback به همه مجاز
-        if (err?.response?.status === 404) {
-          return { canCreate: true, canRead: true, canUpdate: true, canDelete: true };
+        // ─── ۱. fetcher سراسری (Authorization) ───
+        if (permissionsFetcher && resourceKey) {
+          try {
+            return await permissionsFetcher(resourceKey);
+          } catch (e: any) {
+            if (e?.response?.status !== 404) throw e;
+            // 404 → fallback
+          }
         }
-        throw err;
-      }
-    },
+
+        // ─── ۲. endpoint قدیمی resource-specific (اگر هنوز وجود دارد) ───
+        try {
+          const res = await getApi().get(`${base}/GetResourcePermissions`, baseConfig(opts));
+          return res.data as ResourcePermissions;
+        } catch (e: any) {
+          if (e?.response?.status !== 404) throw e;
+        }
+
+        // ─── ۳. fallback: همه مجاز ───
+        return { canCreate: true, canRead: true, canUpdate: true, canDelete: true };
+      },
   };
 }

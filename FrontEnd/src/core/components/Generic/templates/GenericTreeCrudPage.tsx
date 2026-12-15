@@ -7,6 +7,8 @@
  * ────────────────────────────────────────────────────────────
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCrudRelationData } from '../hooks';
+
 import { CrudPageShell } from '../ui/organisms/CrudPageShell';
 import { CrudTableToolbar } from '../ui/organisms/CrudTableToolbar';
 import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
@@ -271,7 +273,7 @@ useUnsavedChangesGuard({
   enabled: guardUnsavedChanges,
 });
 
-  const rows = useTreeRows<TDto>(sortChildren);
+    const rows = useTreeRows<TDto>(sortChildren);
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
   const canCreate = canCreateResource(permissionMode, resourcePermissions);
 
@@ -284,6 +286,24 @@ useUnsavedChangesGuard({
     }
     return rows;
   }, [rows, pagination, paginationMode]);
+
+  // ─── relation data ───
+  const flatNodes = useMemo(
+    () => displayedRows.map((r) => r.node),
+    [displayedRows],
+  );
+  const { enrichedItems, refresh: refreshRelationData } = useCrudRelationData(
+    flatNodes,
+    tableColumns,
+  );
+
+  const enrichedRows = useMemo(() => {
+    const map = new Map(enrichedItems.map((it) => [it.id, it]));
+    return displayedRows.map((r) => ({
+      ...r,
+      node: map.get(r.node.id) ?? r.node,
+    }));
+  }, [displayedRows, enrichedItems]);
 
   const {
   isImporting, isExporting, excelError, excelSuccessMessage,
@@ -613,7 +633,7 @@ const tableToolbar = (
   const table = (
     <CrudTableShell<TDto>
       columns={tableColumns}
-      rows={displayedRows.map((r) => r.node)}
+      rows={enrichedRows.map((r) => r.node)}
       getRowKey={(item) => item.id}
       isLoading={isLoading}
       emptyMessage="رکوردی یافت نشد."
@@ -629,12 +649,11 @@ const tableToolbar = (
       onEndReached={paginationMode === 'infinite' ? loadMore : undefined}
       hasMore={paginationMode === 'infinite' ? hasMore : undefined}
       loadingMode={paginationMode === 'infinite' ? 'append' : 'replace'}
-      
-  sortState={sortState}
-  onSortClick={enableSort ? toggleSort : undefined}
-  sortEnabled={enableSort}
+      sortState={sortState}
+      onSortClick={enableSort ? toggleSort : undefined}
+      sortEnabled={enableSort}
       renderRow={(item, stickyLayout) => {
-        const row = displayedRows.find((r) => r.node.id === item.id);
+        const row = enrichedRows.find((r) => r.node.id === item.id);
         if (!row) return <tr key={item.id} />;
         return (
           <TreeRow<TDto>
@@ -721,10 +740,9 @@ const tableToolbar = (
             permissionMode,
             resourcePermissions,
           )}
-          onChange={(newIds) =>
-            setField(relationModal.item.id, String(relationModal.col.key), newIds)
-          }
+          
           onClose={() => setRelationModal(null)}
+          onSynced={refreshRelationData}
         />
       )}
       <CrudBulkDeleteModal

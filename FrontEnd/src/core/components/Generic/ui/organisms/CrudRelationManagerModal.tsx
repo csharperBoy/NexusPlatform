@@ -17,6 +17,8 @@ interface CrudRelationManagerModalProps<T extends BaseEntity> {
   selectionLists: Record<string, SelectionListDto[]>;
   editable: boolean;
   onClose: () => void;
+  /** بعد از sync موفق */
+  onSynced?: () => void;
 }
 
 export function CrudRelationManagerModal<T extends BaseEntity>({
@@ -27,6 +29,7 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
   selectionLists,
   editable,
   onClose,
+  onSynced,
 }: CrudRelationManagerModalProps<T>) {
   const cfg = col.relationConfig!;
   const selectionList = selectionLists[cfg.selectionKey] ?? [];
@@ -90,7 +93,7 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
     setPendingIds((prev) => prev.filter((x) => x !== id));
   };
 
-  const handleSave = async () => {
+    const handleSave = async () => {
     setSaving(true);
     setError(null);
     try {
@@ -98,6 +101,7 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
         parentItem.id,
         pendingIds.map((id) => ({ id, description: null })),
       );
+      onSynced?.();
       onClose();
     } catch (e: any) {
       setError(e?.message ?? 'خطا در ذخیره');

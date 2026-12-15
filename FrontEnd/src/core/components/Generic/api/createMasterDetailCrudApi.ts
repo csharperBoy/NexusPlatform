@@ -14,13 +14,18 @@ import type {
   ResourcePermissions,
 } from './types';
 
+
 export interface MasterDetailCrudApiConfig {
   moduleName: string;
   resourcePath: string;
   apiPrefix?: string;
-  /** masterId در URL قرار می‌گیرد — پس ثابت است برای هر instance */
   masterId: string;
+  resourceKey?: string;
+  permissionsFetcher?: (resourceKey: string) => Promise<ResourcePermissions>;
 }
+
+
+
 
 const generateTempId = (): string =>
   `temp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -53,7 +58,7 @@ function normalizeListResponse<T>(data: any): CrudListResult<T> {
 export function createMasterDetailCrudApi<TDto, TCreateCmd, TUpdateCmd>(
   config: MasterDetailCrudApiConfig,
 ): CrudApi<TDto, TCreateCmd, TUpdateCmd> {
-  const { moduleName, resourcePath, apiPrefix = '', masterId } = config;
+  const { moduleName, resourcePath, apiPrefix = '', masterId , resourceKey , permissionsFetcher } = config;
   const base = `${apiPrefix}/${resourcePath}`;
   const getApi = () => getAPI(moduleName);
   const baseConfig = (opts?: CrudApiOptions) => ({
@@ -134,6 +139,23 @@ export function createMasterDetailCrudApi<TDto, TCreateCmd, TUpdateCmd>(
         return { succeeded: true, status: 'AllSucceeded', successMessages: [], errors: [], itemResults: {}, itemErrors: {}, offlineQueued: true };
       }
       return normalizeBatchResponse<string, boolean>(res.data);
+    },
+    // در خروجی:
+    getResourcePermissions: async (opts): Promise<ResourcePermissions> => {
+    if (permissionsFetcher && resourceKey) {
+        try {
+        return await permissionsFetcher(resourceKey);
+        } catch (e: any) {
+        if (e?.response?.status !== 404) throw e;
+        }
+    }
+    try {
+        const res = await getApi().get(`${base}/GetResourcePermissions`, baseConfig(opts));
+        return res.data as ResourcePermissions;
+    } catch (e: any) {
+        if (e?.response?.status !== 404) throw e;
+    }
+    return { canCreate: true, canRead: true, canUpdate: true, canDelete: true };
     },
   };
 }

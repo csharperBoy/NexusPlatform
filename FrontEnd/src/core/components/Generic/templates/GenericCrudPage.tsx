@@ -7,7 +7,7 @@
  * ────────────────────────────────────────────────────────────
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
+import { useCrudRelationData } from '../hooks';
 import { CrudTableShell,CrudDeleteModal ,CrudFormModal ,CrudFormPageShell,CrudPagination, FlatRow , CrudBulkDeleteModal , CrudNavigationBlocker , CrudPageShell , CrudTableToolbar , CrudSearchBar , CrudServerFilterBar, CrudExcelToolbar, CrudRelationManagerModal } from '../ui';
 
 import { canEditField } from '../domain';
@@ -269,9 +269,13 @@ const excelToolbar = (enableExcelImport || enableExcelExport || enableExcelTempl
   const { resourcePermissions } = useCrudPermissions<any, any>();
   const { filteredItems, pagedItems } = useFilteredItems<TDto>();
 
+
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
   const canCreate = canCreateResource(permissionMode, resourcePermissions);
-
+  const { enrichedItems, refresh: refreshRelationData } = useCrudRelationData(
+  pagedItems,
+  tableColumns,
+);
   // ─── effect: refetch on page/filter change (server mode) ───
   const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
   const pageSizeForEffect = paginationMode === 'server' ? (pagination?.pageSize ?? 0) : 0;
@@ -454,8 +458,8 @@ const tableToolbar = (
 );
   const table = (
     <CrudTableShell<TDto>
-      columns={tableColumns}
-      rows={pagedItems}
+      columns={tableColumns}      
+      rows={enrichedItems} 
       getRowKey={(item) => item.id}
       isLoading={isLoading}
       emptyMessage="رکوردی یافت نشد."
@@ -535,25 +539,26 @@ const tableToolbar = (
     )}
 
       {relationModal && (
-        <CrudRelationManagerModal<TDto>
-          open
-          parentItem={relationModal.item}
-          parentTitle={String(
-            (relationModal.item as any).title ??
-              (relationModal.item as any).name ??
-              relationModal.item.id,
-          )}
-          col={relationModal.col}
-          selectionLists={selectionLists}
-          editable={canEditField(
-            relationModal.item,
-            relationModal.col,
-            permissionMode,
-            resourcePermissions,
-          )}
-          onClose={() => setRelationModal(null)}
-        />
-      )}
+  <CrudRelationManagerModal<TDto>
+    open
+    parentItem={relationModal.item}
+    parentTitle={String(
+      (relationModal.item as any).title ??
+        (relationModal.item as any).name ??
+        relationModal.item.id,
+    )}
+    col={relationModal.col}
+    selectionLists={selectionLists}
+    editable={canEditField(
+      relationModal.item,
+      relationModal.col,
+      permissionMode,
+      resourcePermissions,
+    )}
+    onClose={() => setRelationModal(null)}
+    onSynced={refreshRelationData}
+  />
+)}
  <CrudBulkDeleteModal
       open={bulkDeleteOpen}
       count={selectedIds.size}

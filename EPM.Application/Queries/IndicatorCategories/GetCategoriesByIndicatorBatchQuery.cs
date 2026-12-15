@@ -1,8 +1,8 @@
 ﻿using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using Template.Application.Common.Handlers;
 using Template.Application.Common.Queries;
-using static Template.Application.Common.Handlers.GetLeftsByRightQueryHandler<TQuery, TLeft, TRight, TLeftKey, TRightKey>;
 
 namespace EPM.Application.Queries.IndicatorCategories;
 

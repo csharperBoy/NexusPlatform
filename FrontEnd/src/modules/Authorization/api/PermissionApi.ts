@@ -2,11 +2,22 @@
 import getAPI from "@/core/api/axiosClient";
 import type { PermissionDto } from "../models/PermissionDto";
 import type { CreatePermissionCommand , UpdatePermissionCommand } from "../models/PermissionCommands";
-import { GetPermissionsQuery } from "../models/PermissionQuery";
+import { GetPermissionsQuery, GetResourcePermissions } from "../models/PermissionQuery";
+import { ResourcePermissions } from "@/core/components/Generic";
 
 const API_MODULE = "authorization"; // دقت کنید که با حروف کوچک در env تعریف شده باشد
 
 export const permissionApi = {
+  GetResourcePermissions: async (req: GetResourcePermissions ): Promise<ResourcePermissions> => {
+      const api = getAPI(API_MODULE);
+      
+      console.info(req);
+      const response = await api.get<ResourcePermissions>(
+        "/api/authorization/admin/Permissions/getresourcepermissions",
+        { params: req, withCredentials: true }
+      );
+      return response.data;
+    },
     // دریافت کاربران (GET)
     getPermissions: async (req?: GetPermissionsQuery | null): Promise<PermissionDto[]> => {
       const api = getAPI(API_MODULE);

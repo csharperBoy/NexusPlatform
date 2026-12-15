@@ -1,14 +1,11 @@
 import { createCrudApi } from '@/core/components/Generic';
-import type {
-  IndicatorDto,
-  CreateIndicatorCommand,
-  UpdateIndicatorCommand,
-} from '../models';
+import { authPermissionsFetcher } from '@/core/api/authPermissions';
+import type { IndicatorDto, CreateIndicatorCommand, UpdateIndicatorCommand } from '../models';
 
-const baseApi = createCrudApi<IndicatorDto, CreateIndicatorCommand, UpdateIndicatorCommand>({
+export const IndicatorApi = createCrudApi<IndicatorDto, CreateIndicatorCommand, UpdateIndicatorCommand>({
   moduleName: 'epm',
   resourcePath: 'Indicator',
   apiPrefix: '/api/epm',
+  resourceKey: 'epm.indicator',
+  permissionsFetcher: authPermissionsFetcher,
 });
-
-export const IndicatorApi = { ...baseApi };
