@@ -3,6 +3,29 @@ import type { BaseEntity } from '../api/entities';
 import type { FormSlice, FormPresentation } from './types';
 import type { CrudBaseState } from './storeType';
 
+async function syncRelations<T>(
+  relationCols: any[],
+  relationValues: Record<string, string[]>,
+  entityId: string,
+): Promise<void> {
+  if (relationCols.length === 0) return;
+  await Promise.all(
+    relationCols.map(async (col) => {
+      const key = String(col.key);
+      const ids = relationValues[key];
+      if (!Array.isArray(ids)) return;
+      try {
+        await col.relationConfig.associationApi.sync(
+          entityId,
+          ids.map((id: string) => ({ id, description: null })),
+        );
+      } catch (e) {
+        console.error(`[formSlice] sync ${key} failed:`, e);
+      }
+    }),
+  );
+}
+
 export const createFormSlice = <
   TDto extends BaseEntity,
   TCreateCmd,
@@ -62,19 +85,37 @@ export const createFormSlice = <
   setFormPresentation: (presentation: FormPresentation) =>
     set({ formPresentation: presentation }),
 
-  submitForm: async (data) => {
+    submitForm: async (data) => {
     const state = get();
     if (state.formMode === 'closed' || state.formMode === 'view') return;
 
     set({ isFormSaving: true, formError: null });
 
     try {
-      // ═══════════ ADD — مستقیم به سرور ═══════════
+      // ─── جدا کردن relation fields ───
+      const relationCols = state.columns.filter(
+        (c) => c.type === 'relation' && c.relationConfig?.associationApi,
+      );
+      const relationKeys = new Set(relationCols.map((c) => String(c.key)));
+      const relationValues: Record<string, string[]> = {};
+      const normalData: Record<string, unknown> = {};
+
+      for (const [k, v] of Object.entries(data)) {
+        if (relationKeys.has(k)) {
+          relationValues[k] = Array.isArray(v) ? v.map(String) : [];
+        } else {
+          normalData[k] = v;
+        }
+      }
+
+      let entityId: string;
+
+      // ═══════════ ADD ═══════════
       if (state.formMode === 'add') {
         const defaults = state.getCreateDefaults?.() ?? {};
         const draft = {
           ...defaults,
-          ...data,
+          ...normalData,
           ...(state.formParentId != null ? { parentId: state.formParentId } : {}),
         } as unknown as TDto;
 
@@ -83,14 +124,15 @@ export const createFormSlice = <
           : (draft as unknown as TCreateCmd);
 
         const res = await state.api.create(cmd, state.apiOptions);
+        entityId = res.id;
         const newItem = { ...draft, id: res.id } as TDto;
+
+        // ─── sync relations ───
+        await syncRelations(relationCols, relationValues, entityId);
 
         set((s) => ({
           items: [newItem, ...s.items],
-          initialItems: res.offlineQueued
-            ? s.initialItems
-            : [newItem, ...s.initialItems],
-          // فقط اگر offline queue شد، در newItemIds می‌ماند (چون هنوز در سرور نیست)
+          initialItems: res.offlineQueued ? s.initialItems : [newItem, ...s.initialItems],
           newItemIds: res.offlineQueued
             ? new Set(s.newItemIds).add(res.id)
             : s.newItemIds,
@@ -104,52 +146,48 @@ export const createFormSlice = <
             ? 'ارتباط قطع است. رکورد در صف ذخیره شد.'
             : 'رکورد جدید ثبت شد.',
         }));
+      } else {
+        // ═══════════ EDIT ═══════════
+        const target = state.formTarget;
+        if (!target) throw new Error('edit target missing');
+        entityId = target.id;
 
-        const msg = get().successMessage;
-        if (msg) {
-          setTimeout(() => {
-            if (get().successMessage === msg) set({ successMessage: null });
-          }, 4000);
+        const updated = { ...target, ...normalData } as TDto;
+
+        if (state.newItemIds.has(target.id)) {
+          await syncRelations(relationCols, relationValues, entityId);
+          set((s) => ({
+            items: s.items.map((it) => (it.id === target.id ? updated : it)),
+            formMode: 'closed',
+            formTarget: null,
+            isFormSaving: false,
+          }));
+          return;
         }
-        return;
-      }
 
-      // ═══════════ EDIT — مستقیم به سرور ═══════════
-      const target = state.formTarget;
-      if (!target) throw new Error('edit target missing');
+        const cmd = state.mapToUpdate
+          ? state.mapToUpdate(updated)
+          : (updated as unknown as TUpdateCmd);
 
-      const updated = { ...target, ...data } as TDto;
+        await state.api.update(target.id, cmd, state.apiOptions);
 
-      // آیتم‌های جدید (پیش‌نویس inline) هنوز در سرور نیستند — فقط local
-      if (state.newItemIds.has(target.id)) {
+        // ─── sync relations ───
+        await syncRelations(relationCols, relationValues, entityId);
+
         set((s) => ({
           items: s.items.map((it) => (it.id === target.id ? updated : it)),
+          initialItems: s.initialItems.map((it) =>
+            it.id === target.id ? updated : it,
+          ),
           formMode: 'closed',
           formTarget: null,
           isFormSaving: false,
+          successMessage: 'تغییرات ذخیره شد.',
         }));
-        return;
       }
 
-      const cmd = state.mapToUpdate
-        ? state.mapToUpdate(updated)
-        : (updated as unknown as TUpdateCmd);
-
-      await state.api.update(target.id, cmd, state.apiOptions);
-
-      set((s) => ({
-        items: s.items.map((it) => (it.id === target.id ? updated : it)),
-        initialItems: s.initialItems.map((it) => (it.id === target.id ? updated : it)),
-        formMode: 'closed',
-        formTarget: null,
-        isFormSaving: false,
-        successMessage: 'تغییرات ذخیره شد.',
-      }));
-
       setTimeout(() => {
-        if (get().successMessage === 'تغییرات ذخیره شد.') {
-          set({ successMessage: null });
-        }
+        if (get().successMessage) set({ successMessage: null });
       }, 4000);
     } catch (err: any) {
       set({

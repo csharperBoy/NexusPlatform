@@ -29,6 +29,7 @@ export { useCrudSorting } from './useCrudSorting';
 export { useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 export { useCrudExcel } from './useCrudExcel';
 export { useCrudRelationData } from './useCrudRelationData';
+export { useRelationFormValues } from './useRelationFormValues';
 export function useCrudData<TDto extends BaseEntity, C = unknown, U = unknown, S = unknown>() {
   return useCrudStore<
     any,

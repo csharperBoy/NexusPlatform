@@ -13,8 +13,10 @@ export function resolveColumnOptions<T>(
   selectionLists: Record<string, SelectionListDto[]> | undefined,
 ): SelectionListDto[] {
   if (col.staticOptions) return col.staticOptions;
-  if (col.selectionKey && selectionLists?.[col.selectionKey]) {
-    return selectionLists[col.selectionKey];
+  // relation column → selectionKey درون relationConfig
+  const key = col.selectionKey ?? col.relationConfig?.selectionKey;
+  if (key && selectionLists?.[key]) {
+    return selectionLists[key];
   }
   return [];
 }
@@ -42,13 +44,11 @@ export function findOptionId(
 ): string | null {
   const t = normalizePersianText(raw);
   if (!t) return null;
-
-  const found = options.find((o) => {
-    if (normalizePersianText(o.value) === t) return true;
-    if (o.display && normalizePersianText(o.display) === t) return true;
-    if (o.label && normalizePersianText(o.label) === t) return true;
-    return false;
-  });
-
+  const found = options.find(
+      (o) =>
+      normalizePersianText(o.value) === t ||
+          (o.display && normalizePersianText(o.display) === t) ||
+          (o.label && normalizePersianText(o.label) === t),
+  );
   return found ? found.value : null;
 }

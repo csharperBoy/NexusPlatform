@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrudRelationData } from '../hooks';
 import { CrudTableShell,CrudDeleteModal ,CrudFormModal ,CrudFormPageShell,CrudPagination, FlatRow , CrudBulkDeleteModal , CrudNavigationBlocker , CrudPageShell , CrudTableToolbar , CrudSearchBar , CrudServerFilterBar, CrudExcelToolbar, CrudRelationManagerModal } from '../ui';
-
+import { useRelationFormValues } from '../hooks';
 import { canEditField } from '../domain';
 import {
   CrudProvider,
@@ -244,7 +244,8 @@ const [relationModal, setRelationModal] = useState<{
     isFormSaving, formError,
     openAddForm, openEditForm, openViewForm, closeForm, submitForm,
   } = useCrudForm<TDto, any, any>();
-
+  // ─── form initial values برای relation columns ───
+  const relationFormData = useRelationFormValues(formMode, formTarget, columns);
   const {
   isImporting, isExporting, excelError, excelSuccessMessage,
   importFromExcel, exportToExcel, downloadExcelTemplate,
@@ -362,12 +363,17 @@ const handleEdit = useCallback(
   // ─── form context ───
   const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
     if ((formMode === 'edit' || formMode === 'view') && formTarget) {
-      return formTarget as unknown as Record<string, unknown>;
+      return {
+        ...(formTarget as unknown as Record<string, unknown>),
+        ...(relationFormData ?? {}),
+      };
     }
-    if (formMode === 'add' && formParentId != null) return { parentId: formParentId };
+    if (formMode === 'add' && formParentId != null) {
+      return { parentId: formParentId };
+    }
     return undefined;
-  }, [formMode, formTarget, formParentId]);
-
+  }, [formMode, formTarget, formParentId, relationFormData]);
+  
     const fieldPermissions = useMemo(
     () =>
       (formMode === 'edit' || formMode === 'view') && formTarget

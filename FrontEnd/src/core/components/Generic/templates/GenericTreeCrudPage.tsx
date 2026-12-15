@@ -8,7 +8,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrudRelationData } from '../hooks';
-
+import { useRelationFormValues } from '../hooks';
 import { CrudPageShell } from '../ui/organisms/CrudPageShell';
 import { CrudTableToolbar } from '../ui/organisms/CrudTableToolbar';
 import { CrudSearchBar } from '../ui/molecules/CrudSearchBar';
@@ -234,6 +234,8 @@ const [relationModal, setRelationModal] = useState<{
     isFormSaving, formError,
     openAddForm, openEditForm, openViewForm, closeForm, submitForm,
   } = useCrudForm<TDto, any, any>();
+  const relationFormData = useRelationFormValues(formMode, formTarget, columns);
+
   const { hasChanges, newCount, modifiedCount } = useCrudChanges<any, any>();
   const { pagination, setPagination } = useCrudPagination<any, any>();
   const { resourcePermissions } = useCrudPermissions<any, any>();
@@ -457,13 +459,19 @@ const handleEdit = useCallback(
   );
 
   // ─── form context ───
-  const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
-    if ((formMode === 'edit' || formMode === 'view') && formTarget) {
-      return formTarget as unknown as Record<string, unknown>;
-    }
-    if (formMode === 'add' && formParentId != null) return { parentId: formParentId };
-    return undefined;
-  }, [formMode, formTarget, formParentId]);
+  
+const formInitialValues = useMemo<Record<string, unknown> | undefined>(() => {
+  if ((formMode === 'edit' || formMode === 'view') && formTarget) {
+    return {
+      ...(formTarget as unknown as Record<string, unknown>),
+      ...(relationFormData ?? {}),
+    };
+  }
+  if (formMode === 'add' && formParentId != null) {
+    return { parentId: formParentId };
+  }
+  return undefined;
+}, [formMode, formTarget, formParentId, relationFormData]);
 
   const fieldPermissions = useMemo(
     () =>
