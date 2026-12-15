@@ -1,9 +1,3 @@
-/**
- * ────────────────────────────────────────────────────────────
- * FEATURES · association-api, relation-manager
- * LAYER    · api
- * ────────────────────────────────────────────────────────────
- */
 import getAPI from '@/core/api/axiosClient';
 import type { CrudApiOptions } from './apiOptions';
 import { DEFAULT_CRUD_API_OPTIONS } from './apiOptions';
@@ -27,6 +21,11 @@ export interface AssociationApi {
     leftIds: string[],
     opts?: CrudApiOptions,
   ) => Promise<Record<string, SelectionListDto[]>>;
+  /** DTO کامل — type argument را در محل صدا زدن تعیین کن */
+  getRightsFull: <TDto = unknown>(
+    leftId: string,
+    opts?: CrudApiOptions,
+  ) => Promise<TDto[]>;
   sync: (leftId: string, items: SyncItem[], opts?: CrudApiOptions) => Promise<AssociationSyncResult>;
 }
 
@@ -60,6 +59,11 @@ export function createAssociationApi(config: AssociationApiConfig): AssociationA
       if (!leftIds || leftIds.length === 0) return {};
       const res = await getApi().post(`${base}/GetRightsBatch`, leftIds, baseConfig(opts));
       return (res.data ?? {}) as Record<string, SelectionListDto[]>;
+    },
+
+    getRightsFull: async <TDto = unknown>(leftId: string, opts?: CrudApiOptions) => {
+      const res = await getApi().get(`${base}/GetRightsFull/${leftId}`, baseConfig(opts));
+      return (Array.isArray(res.data) ? res.data : []) as TDto[];
     },
 
     sync: async (leftId, items, opts) => {

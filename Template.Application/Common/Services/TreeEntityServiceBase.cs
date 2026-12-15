@@ -1,8 +1,6 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Abstractions.Caching.PublicService;
-using Core.Domain.Common;
 using Core.Domain.Common.EntityProperties;
-using Core.Shared.DTOs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Template.Application.Abstractions;
@@ -27,14 +25,4 @@ public abstract class TreeEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
         ILogger logger)
         : base(repository, unitOfWork, specs, cache, logger) { }
 
-    protected abstract TreeSelectionListDto MapToTreeSelection(TEntity entity);
-
-    public virtual async Task<IReadOnlyList<TreeSelectionListDto>> GetTreeSelectionListAsync(
-        string? search, CancellationToken ct = default)
-    {
-        var query = new SimpleFlatListQuery { Search = search };
-        var spec = CreateSearchSpec(query);
-        var payload = new { search };
-        return await ExecuteTreeSelectionQueryAsync(payload, spec, MapToTreeSelection, ct);
-    }
 }

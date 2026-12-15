@@ -9,11 +9,18 @@ public interface IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey>
     Task<IReadOnlyList<SelectionListDto>> GetRightsAsync(TLeftKey leftId, CancellationToken ct = default);
     Task<IReadOnlyList<SelectionListDto>> GetLeftsAsync(TRightKey rightId, CancellationToken ct = default);
 
-    /// <summary>
-    /// واکشی حقوق (rights) برای چند leftId در یک request.
-    /// کلید map = leftId، مقدار = لیست آیتم‌های متصل (SelectionListDto).
-    /// leftId بدون اتصال → کلید در map نیست یا آرایه‌ی خالی.
-    /// </summary>
     Task<Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>> GetRightsBatchAsync(
         IReadOnlyList<TLeftKey> leftIds, CancellationToken ct = default);
+
+}
+
+/// <summary>
+/// قرارداد واکشی حقوق کامل (DTO کامل هر right entity) برای modal با همه ستون‌ها.
+/// </summary>
+public interface IAssociationFullQueryService<TLeft, TRight, TLeftKey, TRightKey, TRightDto>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
+    where TRightDto : class
+{
+    Task<IReadOnlyList<TRightDto>> GetRightsFullAsync(TLeftKey leftId, CancellationToken ct = default);
 }

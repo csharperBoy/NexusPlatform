@@ -9,14 +9,16 @@ using Template.Presentation.Filters;
 namespace Template.Presentation.Controllers.Base;
 
 public abstract class AssociationController<
-    TLeftKey, TRightKey,
-    TRightsQuery, TLeftsQuery, TRightsBatchQuery, TSyncCmd>
+    TLeftKey, TRightKey, TRightDto,
+    TRightsQuery, TLeftsQuery, TRightsBatchQuery, TRightsFullQuery, TSyncCmd>
     : BaseController
     where TLeftKey : IEquatable<TLeftKey>
     where TRightKey : IEquatable<TRightKey>
+    where TRightDto : class
     where TRightsQuery : GetRightsByLeftQuery<TLeftKey>, new()
     where TLeftsQuery : GetLeftsByRightQuery<TRightKey>, new()
     where TRightsBatchQuery : GetRightsBatchQuery<TLeftKey, TRightKey>, new()
+    where TRightsFullQuery : GetRightsFullQuery<TLeftKey, TRightDto>, new()
     where TSyncCmd : SyncCommand<TLeftKey, TRightKey>, new()
 {
     [HttpGet("GetRights/{leftId}")]
@@ -24,6 +26,15 @@ public abstract class AssociationController<
     public virtual async Task<IActionResult> GetRights([FromRoute] TLeftKey leftId)
     {
         var query = new TRightsQuery { LeftId = leftId };
+        var result = await Mediator.Send(query);
+        return HandleResult(result);
+    }
+
+    [HttpGet("GetRightsFull/{leftId}")]
+    [AuthorizeResourceByKey("View")]
+    public virtual async Task<IActionResult> GetRightsFull([FromRoute] TLeftKey leftId)
+    {
+        var query = new TRightsFullQuery { LeftId = leftId };
         var result = await Mediator.Send(query);
         return HandleResult(result);
     }

@@ -21,21 +21,14 @@ export type ColumnType =
  */
 export type ValueType = 'string' | 'number' | 'boolean';
 
+
 export interface RelationColumnConfig {
-  /** selectionList key برای picker */
   selectionKey: string;
-
-  /** Association API برای خواندن/سینک */
-  associationApi: AssociationApi;
-
-  /** اختیاری — اگر backend فیلد display داشت */
+  associationApi: AssociationApi;   // ← بدون generic
   displayField?: string;
-
-  /** اختیاری — اگر backend آرایه‌ی ids داشت */
   idsField?: string;
-
-  /** حداکثر tag (پیش‌فرض 3) */
   displayLimit?: number;
+  managerColumns?: Array<{ key: string; label: string }>;
 }
 
 export interface ColumnDef<T> {

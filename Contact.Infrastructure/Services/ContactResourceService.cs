@@ -137,11 +137,11 @@ namespace Contact.Infrastructure.Services
 
         }
 
-        public async Task<Result<IList<TreeSelectionListDto>>> GetContactResourcesSelectionListAsync(GetContactResourcesSelectionListQuery request)
+        public async Task<Result<IList<SelectionListDto>>> GetContactResourcesSelectionListAsync(GetContactResourcesSelectionListQuery request)
         {
             var list = await   _contactResourceRepository.GetAllAsync();
-            var result =  list.Select(a => new TreeSelectionListDto(a.Id.ToString(), a.Value));
-            return Result<IList<TreeSelectionListDto>>.Ok(result.ToList());
+            var result =  list.Select(a => new SelectionListDto(a.Id.ToString(), a.Value));
+            return Result<IList<SelectionListDto>>.Ok(result.ToList());
         }
 
         public async Task<Result<IList<ContactResourceInfoDto>>> GetContactResourceListAsync(GetContactResourceListQuery request)

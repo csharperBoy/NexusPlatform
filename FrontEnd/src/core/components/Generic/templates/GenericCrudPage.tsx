@@ -636,7 +636,7 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       table={
         <CrudTableShell<TDto>
           columns={tableColumns}
-          rows={pagedItems}
+          rows={enrichedItems}
           getRowKey={(item) => item.id}
           isLoading={isLoading}
           emptyMessage="رکوردی یافت نشد."

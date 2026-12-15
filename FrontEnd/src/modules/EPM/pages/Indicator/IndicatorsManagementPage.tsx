@@ -79,6 +79,11 @@ const columns: ColumnDef<IndicatorDto>[] = [
       selectionKey: 'categories',
       associationApi: IndicatorCategoryApi,
       displayLimit: 3,
+      managerColumns: [
+        { key: 'title', label: 'عنوان' },
+        { key: 'code', label: 'کد' },
+        { key: 'description', label: 'توضیحات' },
+      ],
     },
   },
   {

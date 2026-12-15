@@ -172,22 +172,7 @@ public abstract class FlatEntityServiceBase<TDbContext, TEntity, TDto, TKey, TCr
         return items;
     }
 
-    protected async Task<IReadOnlyList<TreeSelectionListDto>> ExecuteTreeSelectionQueryAsync(
-        object cacheKeyPayload, ISpecification<TEntity> spec,
-        Func<TEntity, TreeSelectionListDto> mapper, CancellationToken ct)
-    {
-        var payload = JsonSerializer.Serialize(cacheKeyPayload);
-        var cacheKey = $"{CacheKeyPrefix}:tree:{payload}";
-
-        var cached = await Cache.GetAsync<IReadOnlyList<TreeSelectionListDto>>(cacheKey);
-        if (cached is not null) return cached;
-
-        var entities = await Specs.ListBySpecAsync(spec);
-        var items = entities.Select(mapper).ToList();
-
-        await Cache.SetAsync(cacheKey, items, TimeSpan.FromMinutes(30));
-        return items;
-    }
+    
 
     private static void ValidatePaging(int? take, int? skip)
     {

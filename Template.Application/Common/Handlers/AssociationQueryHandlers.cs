@@ -29,7 +29,32 @@ public abstract class GetRightsByLeftQueryHandler<TQuery, TLeft, TRight, TLeftKe
         var list = await _service.GetRightsAsync(request.LeftId, ct);
         return Result<IList<SelectionListDto>>.Ok(list.ToList());
     }
-}   // ← این } قبلاً نبود!
+}
+public abstract class GetRightsFullQueryHandler<TQuery, TLeft, TRight, TLeftKey, TRightKey, TRightDto>
+    : IRequestHandler<TQuery, Result<IReadOnlyList<TRightDto>>>
+    where TQuery : GetRightsFullQuery<TLeftKey, TRightDto>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightKey : IEquatable<TRightKey>
+    where TRightDto : class
+{
+    private readonly IAssociationFullQueryService<TLeft, TRight, TLeftKey, TRightKey, TRightDto> _service;
+    protected readonly ILogger Logger;
+
+    protected GetRightsFullQueryHandler(
+        IAssociationFullQueryService<TLeft, TRight, TLeftKey, TRightKey, TRightDto> service,
+        ILogger logger)
+    {
+        _service = service;
+        Logger = logger;
+    }
+
+    public virtual async Task<Result<IReadOnlyList<TRightDto>>> Handle(
+        TQuery request, CancellationToken ct)
+    {
+        var result = await _service.GetRightsFullAsync(request.LeftId, ct);
+        return Result<IReadOnlyList<TRightDto>>.Ok(result);
+    }
+}
 
 public abstract class GetLeftsByRightQueryHandler<TQuery, TLeft, TRight, TLeftKey, TRightKey>
     : IRequestHandler<TQuery, Result<IList<SelectionListDto>>>
@@ -53,7 +78,7 @@ public abstract class GetLeftsByRightQueryHandler<TQuery, TLeft, TRight, TLeftKe
         var list = await _service.GetLeftsAsync(request.RightId, ct);
         return Result<IList<SelectionListDto>>.Ok(list.ToList());
     }
-}   // ← این } کلاس GetLeftsByRightQueryHandler را می‌بندد
+}
 
 public abstract class GetRightsBatchQueryHandler<TQuery, TLeft, TRight, TLeftKey, TRightKey>
     : IRequestHandler<TQuery, Result<Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>>>

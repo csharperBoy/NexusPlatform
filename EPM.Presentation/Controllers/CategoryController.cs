@@ -13,7 +13,7 @@ namespace EPM.Presentation.Controllers;
 public class CategoryController : TreeEntityController<
     Guid,
     GetCategoryListQuery, CategoryDto,
-    GetCategoriesSelectionListQuery, Core.Shared.DTOs.TreeSelectionListDto,
+    GetCategoriesSelectionListQuery, Core.Shared.DTOs.SelectionListDto,
     CreateCategoryCommand, UpdateCategoryCommand, DeleteCategoryCommand,
     BatchCreateCategoryCommand, BatchUpdateCategoryCommand, BatchDeleteCategoryCommand>
 {

@@ -12,7 +12,7 @@ namespace Contact.Application.Interfaces
 {
     public interface IContactResourceQueryService
     {
-        Task<Result<IList<TreeSelectionListDto>>> GetContactResourcesSelectionListAsync(GetContactResourcesSelectionListQuery request);
+        Task<Result<IList<SelectionListDto>>> GetContactResourcesSelectionListAsync(GetContactResourcesSelectionListQuery request);
         Task<Result<IList<ContactResourceInfoDto>>> GetContactResourceListAsync(GetContactResourceListQuery request);
     }
 }

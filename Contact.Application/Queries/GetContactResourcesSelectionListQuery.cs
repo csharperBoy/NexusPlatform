@@ -12,9 +12,9 @@ using System.Threading.Tasks;
 namespace Contact.Application.Queries
 {
     
-    public record GetContactResourcesSelectionListQuery() : IRequest<Result<IList<TreeSelectionListDto>>>;
+    public record GetContactResourcesSelectionListQuery() : IRequest<Result<IList<SelectionListDto>>>;
 
-    public class GetContactResourcesSelectionListQueryHandler : IRequestHandler<GetContactResourcesSelectionListQuery, Result<IList<TreeSelectionListDto>>>
+    public class GetContactResourcesSelectionListQueryHandler : IRequestHandler<GetContactResourcesSelectionListQuery, Result<IList<SelectionListDto>>>
     {
         private readonly IContactResourceQueryService _service;
         public GetContactResourcesSelectionListQueryHandler(IContactResourceQueryService service)
@@ -22,7 +22,7 @@ namespace Contact.Application.Queries
             _service = service;
         }
 
-        public async Task<Result<IList<TreeSelectionListDto>>> Handle(GetContactResourcesSelectionListQuery request, CancellationToken ct)
+        public async Task<Result<IList<SelectionListDto>>> Handle(GetContactResourcesSelectionListQuery request, CancellationToken ct)
         {
             return await _service.GetContactResourcesSelectionListAsync(request);
         }

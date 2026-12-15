@@ -1,7 +1,9 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Abstractions.Caching.PublicService;
 using Core.Shared.DTOs;
+using Core.Shared.Results;
 using EPM.Application.Abstractions.IndicatorCategories;
+using EPM.Application.DTOs.Categories;
 using EPM.Domain.Entities;
 using EPM.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +13,7 @@ using Template.Application.Common.Services;
 namespace EPM.Infrastructure.Services.IndicatorCategories;
 
 public class IndicatorCategoryService
-    : AssociationServiceBase<EpmDbContext, IndicatorCategory, Indicator, Category, Guid, Guid>,
+    : AssociationServiceBase<EpmDbContext, IndicatorCategory, Indicator, Category, Guid, Guid, CategoryDto>,
       IIndicatorCategoryService
 {
     private readonly IRepository<EpmDbContext, MapItem, Guid> _mapItems;
@@ -67,7 +69,9 @@ public class IndicatorCategoryService
         var q = await Repository.AsQueryable();
         var list = await q.Where(x => x.FkIndicatorId == leftId && !x.IsRemove)
             .Include(x => x.FkCategory).ToListAsync(ct);
-        return list.Select(a => new SelectionListDto(a.FkCategoryId.ToString(), a.FkCategory.Title ?? string.Empty)).ToList();
+        return list
+            .Select(a => new SelectionListDto(a.FkCategoryId.ToString(), a.FkCategory.Title ?? string.Empty))
+            .ToList();
     }
 
     protected override async Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(Guid rightId, CancellationToken ct)
@@ -75,11 +79,38 @@ public class IndicatorCategoryService
         var q = await Repository.AsQueryable();
         var list = await q.Where(x => x.FkCategoryId == rightId && !x.IsRemove)
             .Include(x => x.FkIndicator).ToListAsync(ct);
-        return list.Select(a => new SelectionListDto(a.FkIndicatorId.ToString(), a.FkIndicator.Title ?? string.Empty)).ToList();
+        return list
+            .Select(a => new SelectionListDto(a.FkIndicatorId.ToString(), a.FkIndicator.Title ?? string.Empty))
+            .ToList();
+    }
+
+    protected override CategoryDto MapRightToDto(Category entity) => new()
+    {
+        Id = entity.Id,
+        Type = entity.Type,
+        ParentId = entity.ParentId,
+        Code = entity.Code,
+        Title = entity.Title,
+        OrderNum = entity.OrderNum,
+        Description = entity.Description,
+        Permissions = new RecordPermissions(true, true, null),
+    };
+
+    public override async Task<IReadOnlyList<CategoryDto>> GetRightsFullAsync(
+        Guid leftId, CancellationToken ct = default)
+    {
+        var q = await Repository.AsQueryable();
+        var list = await q
+            .Where(x => x.FkIndicatorId == leftId && !x.IsRemove)
+            .Include(x => x.FkCategory)
+            .Select(x => x.FkCategory)
+            .ToListAsync(ct);
+
+        return list.Select(MapRightToDto).ToList();
     }
 
     public override async Task<Dictionary<Guid, IReadOnlyList<SelectionListDto>>> GetRightsBatchAsync(
-    IReadOnlyList<Guid> leftIds, CancellationToken ct = default)
+        IReadOnlyList<Guid> leftIds, CancellationToken ct = default)
     {
         if (leftIds == null || leftIds.Count == 0) return new();
 

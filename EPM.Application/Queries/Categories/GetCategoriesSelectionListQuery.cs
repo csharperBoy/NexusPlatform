@@ -8,13 +8,13 @@ using Template.Application.Common.Handlers;
 namespace EPM.Application.Queries.Categories;
 
 public record GetCategoriesSelectionListQuery(string? searchText = null)
-    : IRequest<Result<IList<TreeSelectionListDto>>>
+    : IRequest<Result<IList<SelectionListDto>>>
 {
     public GetCategoriesSelectionListQuery() : this((string?)null) { }
 }
 
 public class GetCategoriesSelectionListQueryHandler
-    : GetSelectionListQueryHandler<GetCategoriesSelectionListQuery, TreeSelectionListDto>
+    : GetSelectionListQueryHandler<GetCategoriesSelectionListQuery, SelectionListDto>
 {
     private readonly ICategoryService _service;
 
@@ -25,7 +25,7 @@ public class GetCategoriesSelectionListQueryHandler
         _service = service;
     }
 
-    protected override Task<IReadOnlyList<TreeSelectionListDto>> ExecuteAsync(
+    protected override Task<IReadOnlyList<SelectionListDto>> ExecuteAsync(
         GetCategoriesSelectionListQuery request, CancellationToken ct)
-        => _service.GetTreeSelectionListAsync(request.searchText, ct);
+        => _service.GetSelectionListAsync(request.searchText, ct);
 }

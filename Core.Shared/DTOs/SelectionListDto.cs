@@ -6,21 +6,14 @@ using System.Threading.Tasks;
 
 namespace Core.Shared.DTOs
 {
-    public class SelectionListDto
-    {
-        public SelectionListDto(string value, string display)
-        {
-            Value = value;
-            Display = display;
-        }
-        public SelectionListDto(string value,string lable, string display)
-        {
-            Value = value;
-            Label = lable;
-            Display = display;
-        }
-        public string Value { get;private set; }
-        public string Label { get;private set; }
-        public string Display { get;private set; }
-    }
+    /// <summary>
+    /// لیست انتخابی یکدست برای flat و tree.
+    /// - flat: ParentValue = null
+    /// - tree: ParentValue = id والد (یا null برای ریشه‌ها)
+    /// </summary>
+    public record SelectionListDto(
+        string Value,
+        string Label,
+        string? Display = null,
+        string? ParentValue = null);
 }

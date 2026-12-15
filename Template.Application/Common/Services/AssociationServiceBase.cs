@@ -1,19 +1,21 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Core.Application.Abstractions.Caching.PublicService;
-using Core.Domain.Common;
 using Core.Domain.Common.EntityProperties;
 using Core.Shared.DTOs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using Template.Application.Abstractions;
 using Template.Application.Common.DTOs;
 using Template.Domain.Abstractions;
 
 namespace Template.Application.Common.Services;
 
-public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TRight, TLeftKey, TRightKey>
+public abstract class AssociationServiceBase<
+    TDbContext, TAssociation, TLeft, TRight, TLeftKey, TRightKey, TRightDto>
     : IAssociationSyncService<TLeft, TRight, TLeftKey, TRightKey>,
-      IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey>
+      IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey>,
+      IAssociationFullQueryService<TLeft, TRight, TLeftKey, TRightKey, TRightDto>
     where TDbContext : DbContext
     where TAssociation : BaseEntity, IAuditableEntity, ISoftRemovable,
                          IAssociationEntity<TLeft, TRight, TLeftKey, TRightKey>
@@ -21,6 +23,7 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
     where TRight : class
     where TLeftKey : IEquatable<TLeftKey>
     where TRightKey : IEquatable<TRightKey>
+    where TRightDto : class
 {
     protected readonly IRepository<TDbContext, TAssociation, Guid> Repository;
     protected readonly IUnitOfWork<TDbContext> UnitOfWork;
@@ -50,6 +53,11 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
     protected abstract string CacheKeyPrefix { get; }
     protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectRightsAsync(TLeftKey leftId, CancellationToken ct);
     protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(TRightKey rightId, CancellationToken ct);
+
+    /// <summary>
+    /// Map کردن right entity به DTO کامل. concrete باید پیاده کند.
+    /// </summary>
+    protected abstract TRightDto MapRightToDto(TRight entity);
 
     public virtual async Task<AssociationSyncResult<TRightKey>> SyncAsync(
         TLeftKey leftId, IReadOnlyList<SyncItem<TRightKey>> items, CancellationToken ct = default)
@@ -126,7 +134,7 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
     }
 
     public virtual async Task<Dictionary<TLeftKey, IReadOnlyList<SelectionListDto>>> GetRightsBatchAsync(
-    IReadOnlyList<TLeftKey> leftIds, CancellationToken ct = default)
+        IReadOnlyList<TLeftKey> leftIds, CancellationToken ct = default)
     {
         if (leftIds == null || leftIds.Count == 0) return new();
 
@@ -136,5 +144,15 @@ public abstract class AssociationServiceBase<TDbContext, TAssociation, TLeft, TR
             result[leftId] = await GetRightsAsync(leftId, ct);
         }
         return result;
+    }
+
+    /// <summary>
+    /// default: غیرفعال. concrete service باید override کند تا DTO کامل بدهد.
+    /// </summary>
+    public virtual Task<IReadOnlyList<TRightDto>> GetRightsFullAsync(
+        TLeftKey leftId, CancellationToken ct = default)
+    {
+        throw new NotImplementedException(
+            $"{GetType().Name} must override GetRightsFullAsync to return full DTOs.");
     }
 }

@@ -65,10 +65,12 @@ public class CategoryService
     };
 
     protected override SelectionListDto MapToSelection(Category entity)
-        => new(entity.Id.ToString(), entity.Title ?? string.Empty);
+        => new(
+            entity.Id.ToString(),
+            entity.Title ?? string.Empty,
+            null,
+            entity.ParentId?.ToString());
 
-    protected override TreeSelectionListDto MapToTreeSelection(Category entity)
-        => new(entity.Id.ToString(), entity.Title ?? string.Empty, entity.ParentId?.ToString());
 
     protected override Core.Domain.Specifications.ISpecification<Category> CreateSearchSpec(IFlatListQuery query)
     => new CategorySearchSpec(query.Search, query.Take, query.Skip);

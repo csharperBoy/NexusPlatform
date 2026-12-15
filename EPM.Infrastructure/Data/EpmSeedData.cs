@@ -91,6 +91,7 @@ namespace EPM.Infrastructure.Data
                             DisplayOrder = 3006,
                             Icon = "play",
                         },
+                        
                         new()
                         {
                             Key = "epm.lookup",
@@ -110,7 +111,17 @@ namespace EPM.Infrastructure.Data
                             Description = "mapitem",
                             DisplayOrder = 30008,
                             Icon = "zap",
-                        }
+                        },
+                        new()
+                        {
+                            Key = "epm.indicatorcategory",
+                            Name = "indicator category ",
+                            Type = ResourceType.Data,
+                            Category = ResourceCategory.System,
+                            Description = "indicator category",
+                            DisplayOrder = 3009,
+                            Icon = "play",
+                        },
                     }
                 }
             };
@@ -134,14 +145,15 @@ namespace EPM.Infrastructure.Data
 
             return new List<PermissionDto>
             {
-                FullAccess("epm.user", roleId, "Full access to Epm Account"),
-                FullAccess("epm.category", roleId, "Full access to Epm Symbol (legacy)"),
-                FullAccess("epm.indicator", roleId, "Full access to SchedulePlan"),
-                FullAccess("epm.indicatorvalue", roleId, "Full access to ScheduledOrder"),
-                FullAccess("epm.lookup", roleId, "Full access to Server Clock"),
-                FullAccess("epm.mapitem", roleId, "Full access to Execution Log"),
-                FullAccess("epm.claimonsystem", roleId, "Full access to Instrument"),
-                FullAccess("epm.claimonindicator", roleId, "Full access to Order Preset"),
+                FullAccess("epm.user", roleId, "Full access to user"),
+                FullAccess("epm.category", roleId, "Full access to category"),
+                FullAccess("epm.indicator", roleId, "Full access to indicator"),
+                FullAccess("epm.indicatorvalue", roleId, "Full access to indicatorvalue"),
+                FullAccess("epm.indicatorcategory", roleId, "Full access to indicatorcategory"),
+                FullAccess("epm.lookup", roleId, "Full access to lookup"),
+                FullAccess("epm.mapitem", roleId, "Full access to mapitem"),
+                FullAccess("epm.claimonsystem", roleId, "Full access claimonsystem"),
+                FullAccess("epm.claimonindicator", roleId, "Full access to claimonindicator"),
             };
         }
 

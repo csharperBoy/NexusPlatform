@@ -11,6 +11,13 @@ public abstract record GetRightsByLeftQuery<TLeftKey>
     public abstract TLeftKey LeftId { get; init; }
 }
 
+public abstract record GetRightsFullQuery<TLeftKey, TRightDto>
+    : IRequest<Result<IReadOnlyList<TRightDto>>>
+    where TLeftKey : IEquatable<TLeftKey>
+    where TRightDto : class
+{
+    public abstract TLeftKey LeftId { get; init; }
+}
 public abstract record GetLeftsByRightQuery<TRightKey>
     : IRequest<Result<IList<SelectionListDto>>>
     where TRightKey : IEquatable<TRightKey>
