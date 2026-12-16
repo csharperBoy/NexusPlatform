@@ -1,5 +1,6 @@
 ﻿using EPM.Application.Commands.IndicatorCategories;
 using EPM.Application.DTOs.Categories;
+using EPM.Application.DTOs.Indicators;
 using EPM.Application.Queries.IndicatorCategories;
 using Microsoft.AspNetCore.Mvc;
 using Template.Presentation.Attributes;
@@ -11,11 +12,11 @@ namespace EPM.Presentation.Controllers;
 [Route("api/Epm/[controller]")]
 [ResourceKey("epm.indicatorcategory")]
 public class IndicatorCategoryController : AssociationController<
-    Guid, Guid, CategoryDto,
-    GetCategoriesByIndicatorQuery,
-    GetIndicatorsByCategoryQuery,
-    GetCategoriesByIndicatorBatchQuery,
-    GetCategoriesFullByIndicatorQuery,
-    SyncIndicatorCategoriesCommand>
+    Guid, Guid,
+    IndicatorDto, CategoryDto,
+    GetCategoriesByIndicatorQuery, GetIndicatorsByCategoryQuery,
+    GetCategoriesByIndicatorBatchQuery, GetIndicatorsByCategoryBatchQuery,
+    GetCategoriesFullByIndicatorQuery, GetIndicatorsFullByCategoryQuery,
+    SyncCategoriesByIndicatorCommand, SyncIndicatorsByCategoryCommand>
 {
 }

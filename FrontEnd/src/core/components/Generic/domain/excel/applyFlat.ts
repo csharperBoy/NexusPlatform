@@ -170,7 +170,10 @@ export async function applyFlatRows<T extends BaseEntity>(
       await Promise.all(
         relationCols.map(async (col) => {
           try {
-            const map = await col.relationConfig!.associationApi.getRightsBatch(existingIds);
+            const direction = col.relationConfig!.direction ?? 'rights';
+            const map = direction === 'lefts'
+              ? await col.relationConfig!.associationApi.getLeftsBatch(existingIds)
+              : await col.relationConfig!.associationApi.getRightsBatch(existingIds);
             currentRelations[String(col.key)] = {};
             for (const [id, rights] of Object.entries(map)) {
               currentRelations[String(col.key)][id] = rights.map((r) => r.value);

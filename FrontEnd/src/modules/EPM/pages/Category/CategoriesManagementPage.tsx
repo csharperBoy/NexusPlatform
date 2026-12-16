@@ -10,6 +10,7 @@ import type {
   UpdateCategoryCommand,
 } from "../../models";
 import { useCategoryManagement } from "../../hooks/useCategoryManagement";
+import { IndicatorCategoryApi } from '../../api/indicatorCategoryApi';
 
 // columns داده‌ی presentational است — همین‌جا تعریف می‌شود
 const columns: ColumnDef<CategoryDto>[] = [
@@ -28,6 +29,25 @@ const columns: ColumnDef<CategoryDto>[] = [
     required: true,
     minWidth: 120,
     excelHeaders: ["کد", "code"],
+  },
+   {
+    key: 'indicatorIds',
+    label: 'شاخص‌ها',
+    type: 'relation',
+    required: false,
+    minWidth: 220,
+    sortable: false,
+    relationConfig: {
+      selectionKey: 'indicators',
+      associationApi: IndicatorCategoryApi,
+      direction: 'lefts',
+      mode: "inline",
+      displayLimit: 3,
+      managerColumns: [
+        { key: 'title', label: 'عنوان' },
+        { key: 'code', label: 'کد' },
+      ],
+    },
   },
   {
     key: "orderNum",

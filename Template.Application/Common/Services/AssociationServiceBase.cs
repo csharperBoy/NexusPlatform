@@ -12,10 +12,10 @@ using Template.Domain.Abstractions;
 namespace Template.Application.Common.Services;
 
 public abstract class AssociationServiceBase<
-    TDbContext, TAssociation, TLeft, TRight, TLeftKey, TRightKey, TRightDto>
+    TDbContext, TAssociation, TLeft, TRight, TLeftKey, TRightKey, TLeftDto, TRightDto>
     : IAssociationSyncService<TLeft, TRight, TLeftKey, TRightKey>,
       IAssociationQueryService<TLeft, TRight, TLeftKey, TRightKey>,
-      IAssociationFullQueryService<TLeft, TRight, TLeftKey, TRightKey, TRightDto>
+      IAssociationFullQueryService<TLeft, TRight, TLeftKey, TRightKey, TLeftDto, TRightDto>
     where TDbContext : DbContext
     where TAssociation : BaseEntity, IAuditableEntity, ISoftRemovable,
                          IAssociationEntity<TLeft, TRight, TLeftKey, TRightKey>
@@ -23,6 +23,7 @@ public abstract class AssociationServiceBase<
     where TRight : class
     where TLeftKey : IEquatable<TLeftKey>
     where TRightKey : IEquatable<TRightKey>
+    where TLeftDto : class
     where TRightDto : class
 {
     protected readonly IRepository<TDbContext, TAssociation, Guid> Repository;
@@ -42,24 +43,23 @@ public abstract class AssociationServiceBase<
         Logger = logger;
     }
 
-    // ===== Sync =====
+    // ===== Abstract =====
     protected abstract string[] CacheKeyPatterns { get; }
     protected abstract Task<IReadOnlyList<TAssociation>> GetExistingAsync(TLeftKey leftId, CancellationToken ct);
+    protected abstract Task<IReadOnlyList<TAssociation>> GetExistingByRightAsync(TRightKey rightId, CancellationToken ct);
     protected abstract TAssociation CreateAssociation(TLeftKey leftId, TRightKey rightId, string? description);
     protected virtual bool ApplyMetadata(TAssociation assoc, string? description) => false;
     protected virtual Task OnAssociationRemovedAsync(TAssociation assoc, CancellationToken ct) => Task.CompletedTask;
 
-    // ===== Query =====
     protected abstract string CacheKeyPrefix { get; }
     protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectRightsAsync(TLeftKey leftId, CancellationToken ct);
     protected abstract Task<IReadOnlyList<SelectionListDto>> ProjectLeftsAsync(TRightKey rightId, CancellationToken ct);
 
-    /// <summary>
-    /// Map کردن right entity به DTO کامل. concrete باید پیاده کند.
-    /// </summary>
     protected abstract TRightDto MapRightToDto(TRight entity);
+    protected abstract TLeftDto MapLeftToDto(TLeft entity);
 
-    public virtual async Task<AssociationSyncResult<TRightKey>> SyncAsync(
+    // ===== Sync (left side) =====
+    public virtual async Task<AssociationSyncResult<TRightKey>> SyncRightsAsync(
         TLeftKey leftId, IReadOnlyList<SyncItem<TRightKey>> items, CancellationToken ct = default)
     {
         var existing = await GetExistingAsync(leftId, ct);
@@ -104,6 +104,52 @@ public abstract class AssociationServiceBase<
         return new AssociationSyncResult<TRightKey>(added, removed, kept);
     }
 
+    // ===== Sync (right side) =====
+    public virtual async Task<AssociationSyncResult<TLeftKey>> SyncLeftsAsync(
+        TRightKey rightId, IReadOnlyList<SyncItem<TLeftKey>> items, CancellationToken ct = default)
+    {
+        var existing = await GetExistingByRightAsync(rightId, ct);
+        var existingById = existing.ToDictionary(x => x.GetLeftId());
+        var desiredIds = items.Select(x => x.Id).Distinct().ToHashSet();
+
+        var added = new List<TLeftKey>();
+        var removed = new List<TLeftKey>();
+        var kept = new List<TLeftKey>();
+
+        foreach (var assoc in existing)
+        {
+            var leftId = assoc.GetLeftId();
+            if (!desiredIds.Contains(leftId))
+            {
+                await assoc.SetIsRemove(true);
+                await Repository.UpdateAsync(assoc);
+                await OnAssociationRemovedAsync(assoc, ct);
+                removed.Add(leftId);
+            }
+        }
+
+        foreach (var item in items)
+        {
+            if (existingById.TryGetValue(item.Id, out var current))
+            {
+                if (ApplyMetadata(current, item.Description))
+                {
+                    current.Touch();
+                    await Repository.UpdateAsync(current);
+                }
+                kept.Add(item.Id);
+            }
+            else
+            {
+                var newAssoc = CreateAssociation(item.Id, rightId, item.Description);
+                await Repository.AddAsync(newAssoc);
+                added.Add(item.Id);
+            }
+        }
+
+        return new AssociationSyncResult<TLeftKey>(added, removed, kept);
+    }
+
     public virtual async Task SaveAsync(CancellationToken ct = default)
     {
         await UnitOfWork.SaveChangesAsync(ct);
@@ -111,6 +157,7 @@ public abstract class AssociationServiceBase<
             await Cache.RemoveByPatternAsync(pattern);
     }
 
+    // ===== Queries =====
     public virtual async Task<IReadOnlyList<SelectionListDto>> GetRightsAsync(TLeftKey leftId, CancellationToken ct = default)
     {
         var cacheKey = $"{CacheKeyPrefix}:rights:{leftId}";
@@ -146,13 +193,30 @@ public abstract class AssociationServiceBase<
         return result;
     }
 
-    /// <summary>
-    /// default: غیرفعال. concrete service باید override کند تا DTO کامل بدهد.
-    /// </summary>
+    public virtual async Task<Dictionary<TRightKey, IReadOnlyList<SelectionListDto>>> GetLeftsBatchAsync(
+        IReadOnlyList<TRightKey> rightIds, CancellationToken ct = default)
+    {
+        if (rightIds == null || rightIds.Count == 0) return new();
+
+        var result = new Dictionary<TRightKey, IReadOnlyList<SelectionListDto>>();
+        foreach (var rightId in rightIds)
+        {
+            result[rightId] = await GetLeftsAsync(rightId, ct);
+        }
+        return result;
+    }
+
     public virtual Task<IReadOnlyList<TRightDto>> GetRightsFullAsync(
         TLeftKey leftId, CancellationToken ct = default)
     {
         throw new NotImplementedException(
-            $"{GetType().Name} must override GetRightsFullAsync to return full DTOs.");
+            $"{GetType().Name} must override GetRightsFullAsync.");
+    }
+
+    public virtual Task<IReadOnlyList<TLeftDto>> GetLeftsFullAsync(
+        TRightKey rightId, CancellationToken ct = default)
+    {
+        throw new NotImplementedException(
+            $"{GetType().Name} must override GetLeftsFullAsync.");
     }
 }

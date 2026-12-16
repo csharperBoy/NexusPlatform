@@ -1,3 +1,9 @@
+/**
+ * FEATURES · batch-save, save-strategy, relation-column, offline-queue,
+ *            pagination-modes
+ * LAYER    · slices
+ * ────────────────────────────────────────────────────────────
+ */
 import type { StateCreator } from 'zustand';
 import type { BaseEntity } from '../api/entities';
 import type { SaveSlice } from './types';
@@ -21,11 +27,12 @@ export const createSaveSlice = <
   saveError: null,
   successMessage: null,
 
-    runSave: async () => {
+  runSave: async () => {
     const state = get();
     set({ saving: true, saveError: null, successMessage: null });
 
     try {
+      // ═══════ ۱. اجرای strategy (batchCreate / batchUpdate / batchDelete) ═══════
       const result = await strategy({
         api: state.api,
         apiOptions: state.apiOptions,
@@ -38,20 +45,27 @@ export const createSaveSlice = <
         mapToUpdate: state.mapToUpdate,
       });
 
+      // ─── offline: strategy خودش queue کرده. sync relations نمی‌کنیم. ───
       if (result.offlineQueued) {
         set({
           saving: false,
           successMessage: 'ارتباط قطع است. تغییرات در صف ذخیره شد.',
         });
+        setTimeout(() => {
+          if (get().successMessage?.startsWith('ارتباط قطع')) {
+            set({ successMessage: null });
+          }
+        }, 4000);
         return;
       }
 
+      // ─── خطا در batch (partial یا کلی) ───
       if (result.errors.length > 0) {
         set({ saving: false, saveError: result.errors.join('؛ ') });
         return;
       }
 
-      // ─── sync relations (بعد از ذخیره موفق) ───
+      // ═══════ ۲. sync relations برای آیتم‌های modified و new ═══════
       const relationCols = state.columns.filter(
         (c) => c.type === 'relation' && c.relationConfig?.associationApi,
       );
@@ -60,44 +74,61 @@ export const createSaveSlice = <
       if (relationCols.length > 0) {
         const syncTasks: Promise<void>[] = [];
 
-        // ۱. برای آیتم‌های ویرایش‌شده (id واقعی)
+        // ─── ۲.۱. آیتم‌های ویرایش‌شده (id واقعی) ───
         for (const id of Array.from(state.modifiedIds)) {
           const item = state.items.find((it) => it.id === id);
           if (!item) continue;
+
           for (const col of relationCols) {
             const ids = (item as any)[String(col.key)];
             if (!Array.isArray(ids)) continue;
+
+            const direction = col.relationConfig!.direction ?? 'rights';
+            const api = col.relationConfig!.associationApi;
+            const syncFn = direction === 'lefts' ? api.syncLefts : api.syncRights;
+
             syncTasks.push(
-              col.relationConfig!.associationApi
-                .sync(
-                  id,
-                  ids.map((x: string) => ({ id: x, description: null })),
-                )
+              syncFn(
+                id,
+                ids.map((x: string) => ({ id: x, description: null })),
+              )
                 .then(() => {})
                 .catch((e) => {
-                  console.error(`[saveSlice] sync ${String(col.key)} for ${id}:`, e);
+                  console.error(
+                    `[saveSlice] sync ${String(col.key)} for ${id}:`,
+                    e,
+                  );
                 }),
             );
           }
         }
 
-        // ۲. برای آیتم‌های جدید (tempId → realId)
+        // ─── ۲.۲. آیتم‌های جدید (tempId → realId) ───
         for (const [tempId, realId] of Object.entries(itemResults)) {
           if (!realId || realId === tempId) continue;
+
           const item = state.items.find((it) => it.id === tempId);
           if (!item) continue;
+
           for (const col of relationCols) {
             const ids = (item as any)[String(col.key)];
             if (!Array.isArray(ids)) continue;
+
+            const direction = col.relationConfig!.direction ?? 'rights';
+            const api = col.relationConfig!.associationApi;
+            const syncFn = direction === 'lefts' ? api.syncLefts : api.syncRights;
+
             syncTasks.push(
-              col.relationConfig!.associationApi
-                .sync(
-                  String(realId),
-                  ids.map((x: string) => ({ id: x, description: null })),
-                )
+              syncFn(
+                String(realId),
+                ids.map((x: string) => ({ id: x, description: null })),
+              )
                 .then(() => {})
                 .catch((e) => {
-                  console.error(`[saveSlice] sync ${String(col.key)} for ${realId}:`, e);
+                  console.error(
+                    `[saveSlice] sync ${String(col.key)} for ${realId}:`,
+                    e,
+                  );
                 }),
             );
           }
@@ -106,7 +137,7 @@ export const createSaveSlice = <
         await Promise.all(syncTasks);
       }
 
-      // ─── fetchData + cleanup ───
+      // ═══════ ۳. fetchData (با حفظ pageIndex در server mode) ═══════
       const { pagination } = get();
       if (pagination?.mode === 'server') {
         const targetPageIndex = pagination.pageIndex;
@@ -118,6 +149,7 @@ export const createSaveSlice = <
         await get().fetchData();
       }
 
+      // ═══════ ۴. cleanup + success ═══════
       set({
         saving: false,
         successMessage: `${result.createdCount} جدید و ${result.updatedCount} تغییر ذخیره شد.`,

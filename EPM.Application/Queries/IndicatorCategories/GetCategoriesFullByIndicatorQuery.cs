@@ -1,6 +1,7 @@
 ﻿using Core.Shared.Results;
 using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Application.DTOs.Categories;
+using EPM.Application.DTOs.Indicators;
 using EPM.Domain.Entities;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -18,7 +19,7 @@ public record GetCategoriesFullByIndicatorQuery : GetRightsFullQuery<Guid, Categ
 }
 
 public class GetCategoriesFullByIndicatorQueryHandler
-    : GetRightsFullQueryHandler<GetCategoriesFullByIndicatorQuery, Indicator, Category, Guid, Guid, CategoryDto>
+    : GetRightsFullQueryHandler<GetCategoriesFullByIndicatorQuery, Indicator, Category, Guid, Guid, IndicatorDto, CategoryDto>
 {
     public GetCategoriesFullByIndicatorQueryHandler(
         IIndicatorCategoryService service,

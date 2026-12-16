@@ -1,7 +1,3 @@
-/**
- * FEATURES · relation-column, use-crud-relation-data
- * LAYER    · hooks
- */
 import { useEffect, useMemo, useState } from 'react';
 import type { BaseEntity, SelectionListDto } from '../api';
 import type { ColumnDef } from '../domain/columns/types';
@@ -9,10 +5,7 @@ import type { ColumnDef } from '../domain/columns/types';
 export function useCrudRelationData<T extends BaseEntity>(
   items: T[],
   columns: ColumnDef<T>[],
-): {
-  enrichedItems: T[];
-  refresh: () => void;
-} {
+): { enrichedItems: T[]; refresh: () => void } {
   const [cache, setCache] = useState<Record<string, Record<string, SelectionListDto[]>>>({});
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -27,11 +20,9 @@ export function useCrudRelationData<T extends BaseEntity>(
       return;
     }
 
-    // ─── skip temp IDs (هنوز در سرور نیستند) ───
     const nonTempIds = items
       .filter((it) => !String(it.id).startsWith('temp-'))
       .map((it) => it.id);
-
     if (nonTempIds.length === 0) {
       setCache({});
       return;
@@ -42,8 +33,11 @@ export function useCrudRelationData<T extends BaseEntity>(
     Promise.all(
       relationColumns.map(async (col) => {
         const api = col.relationConfig!.associationApi;
+        const direction = col.relationConfig!.direction ?? 'rights';
         try {
-          const map = await api.getRightsBatch(nonTempIds);
+          const map = direction === 'lefts'
+            ? await api.getLeftsBatch(nonTempIds)
+            : await api.getRightsBatch(nonTempIds);
           return { colKey: String(col.key), map };
         } catch (e) {
           console.error('[useCrudRelationData] failed for column:', col.key, e);
@@ -53,15 +47,11 @@ export function useCrudRelationData<T extends BaseEntity>(
     ).then((results) => {
       if (cancelled) return;
       const next: Record<string, Record<string, SelectionListDto[]>> = {};
-      results.forEach((r) => {
-        next[r.colKey] = r.map;
-      });
+      results.forEach((r) => { next[r.colKey] = r.map; });
       setCache(next);
     });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [items, relationColumns, refreshTick]);
 
   const enrichedItems = useMemo(() => {
@@ -72,7 +62,6 @@ export function useCrudRelationData<T extends BaseEntity>(
       const enriched: any = { ...item };
       for (const colKey of colKeys) {
         const map = cache[colKey];
-        // ─── فقط اگر داده در cache هست، set کن (برای temp items → undefined) ───
         if (item.id in map) {
           const rights = map[item.id] ?? [];
           enriched[`${colKey}__relationItems`] = rights.map((s) => ({
@@ -85,8 +74,5 @@ export function useCrudRelationData<T extends BaseEntity>(
     });
   }, [items, cache]);
 
-  return {
-    enrichedItems,
-    refresh: () => setRefreshTick((t) => t + 1),
-  };
+  return { enrichedItems, refresh: () => setRefreshTick((t) => t + 1) };
 }

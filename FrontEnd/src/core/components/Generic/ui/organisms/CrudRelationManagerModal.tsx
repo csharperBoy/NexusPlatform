@@ -57,7 +57,12 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
   const [searchTerm, setSearchTerm] = useState('');
 
   const wasOpenRef = useRef(false);
+const direction = cfg.direction ?? 'rights';
+const fetchFull = direction === 'lefts'
+  ? (id: string) => cfg.associationApi.getLeftsFull<Record<string, unknown>>(id)
+  : (id: string) => cfg.associationApi.getRightsFull<Record<string, unknown>>(id);
 
+// سپس به‌جای getRightsFull(parentId) → fetchFull(parentId)
   // ─── initialize on open ───
   useEffect(() => {
     if (!open) {
@@ -74,8 +79,7 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
       // Fetch full data if parentId exists (edit/view); else minimal from selectionList
       if (parentId) {
         setLoading(true);
-        cfg.associationApi
-          .getRightsFull<Record<string, unknown>>(parentId)
+        fetchFull(parentId)
           .then((list) => setLinkedFull(list))
           .catch(() => {
             // fallback
@@ -100,8 +104,7 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
     if (!parentId) return;
     setLoading(true);
     setError(null);
-    cfg.associationApi
-      .getRightsFull<Record<string, unknown>>(parentId)
+    fetchFull(parentId)
       .then((list) => {
         setLinkedFull(list);
         setPendingIds(list.map((d) => String((d as any).id)));
@@ -163,7 +166,11 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
         onClose();
       } else {
         if (!parentId) throw new Error('no parent');
-        await cfg.associationApi.sync(
+        const direction = cfg.direction ?? 'rights';
+        const syncFn = direction === 'lefts'
+          ? cfg.associationApi.syncLefts
+          : cfg.associationApi.syncRights;
+        await syncFn(
           parentId,
           pendingIds.map((id) => ({ id, description: null })),
         );

@@ -6,11 +6,11 @@
 
 ## مقایسه
 
-| سطح | کِی استفاده کنیم؟ | ما مسئول | تو مسئول |
-|---|---|---|---|
-| **۱. `renderForm`** | چیدمان/گروه‌بندی/widget سفارشی، ولی مودال/صفحه استاندارد خوب است | backdrop, دکمه‌ها, isSaving, error | بدنه‌ی فرم |
-| **۲. `renderFormModal`** | مودال یا صفحه‌ی کاملاً اختصاصی (wizard، full-screen، animate) | فقط state | کل chrome + بدنه |
-| **۳. hooks مستقیم** | صفحه‌ی route-based پیچیده، چند فرم همزمان | هیچ چیز | همه‌چیز |
+| سطح                      | کِی استفاده کنیم؟                                                | ما مسئول                           | تو مسئول         |
+| ------------------------ | ---------------------------------------------------------------- | ---------------------------------- | ---------------- |
+| **۱. `renderForm`**      | چیدمان/گروه‌بندی/widget سفارشی، ولی مودال/صفحه استاندارد خوب است | backdrop, دکمه‌ها, isSaving, error | بدنه‌ی فرم       |
+| **۲. `renderFormModal`** | مودال یا صفحه‌ی کاملاً اختصاصی (wizard، full-screen، animate)    | فقط state                          | کل chrome + بدنه |
+| **۳. hooks مستقیم**      | صفحه‌ی route-based پیچیده، چند فرم همزمان                        | هیچ چیز                            | همه‌چیز          |
 
 ---
 
@@ -18,7 +18,7 @@
 
 مودال/صفحه استاندارد می‌ماند (backdrop، دکمه انصراف/ذخیره، handle isSaving/error). فقط بدنه‌ی فرم را خودت می‌سازی. برای ۹۰٪ نیازها این کافی است.
 
-```tsx
+````tsx
 import {
   GenericCrudPage,
   type FormRenderContext,
@@ -202,7 +202,7 @@ function MyFullyCustomEditor({ id }) {
   const { items, isLoading } = useCrudData();
   const { setField } = useCrudEditing();
   const { runSave, saving } = useCrudSave();
-  
+
   const item = items.find((it) => it.id === id);
   if (isLoading) return <div>...</div>;
   if (!item) return <div>پیدا نشد</div>;
@@ -275,3 +275,115 @@ text
 
 ```markdown
 | `custom-form-renderers` | `types/formRender.ts`, `ui/organisms/CrudPageShell.tsx`, `templates/*`, `CUSTOM_FORMS.md` |
+
+---
+---
+
+## View Mode
+
+فرم **فقط خواندنی** با همان chrome (modal / page). کاربر داده را می‌بیند بدون امکان تغییر.
+
+فعال‌سازی:
+
+```typescript
+pageFeatures: {
+  enableView: true,
+  viewPresentation: 'modal',   // یا 'page'
+}
+دکمه‌ی 👁 در actions column ظاهر می‌شود
+
+rowDoubleClickAction: 'view' (یا 'auto') → دوبار کلیک → view
+
+mode === 'view' → همه‌ی فیلدها disabled
+
+فقط دکمه‌ی «بستن» (بدون «ذخیره»)
+
+fieldPermissions هنوز اعمال می‌شود (اگر فیلدی readonly است، حتی در view هم همان رفتار)
+
+Form Presentation: Modal vs Page vs Inline
+Presentation	کاربرد	chrome
+'modal'	فرم کوچک تا ۸ فیلد	backdrop + modal + header + footer
+'page'	فرم بزرگ / چندبخشی	کل view را جایگزین می‌کند (با back button)
+'inline'	فقط برای add (ردیف مستقیم)	بدون chrome — ردیف در جدول
+typescript
+pageFeatures: {
+  addPresentation: 'page',      // 'modal' | 'page' | 'inline'
+  editPresentation: 'page',     // 'modal' | 'inline' (view را ببینید)
+  viewPresentation: 'modal',    // 'modal' | 'page'
+}
+نکته در درخت:
+
+addMode: 'inline' → addChild(parentId) (ردیف temp در جدول)
+
+addMode: 'modal' → openAddForm({ parentId, presentation:
+'modal' })
+
+addMode: 'page'
+ → openAddForm({ parentId, presentation: 'page'
+})
+
+افزودن فرزند روی والد temp → همیشه inline (fallback اجباری — چون backend نمی‌تواند tempId را resolve کند)
+
+Relation Form (Modal Mode در فرم)
+در فرم Add/Edit/View، ستون relation با mode: 'modal':
+
+در Edit/View: tags + ⋯ (نه multi-select مستقیم)
+
+در Add: خالی (چون رکورد جدید است)
+
+کلیک ⋯ → staged manager modal
+
+SearchableMultiSelect برای انتخاب
+
+جدول موارد فعلی با managerColumns
+
+«تأیید» → فقط onApply(ids) صدا زده می‌شود (sync نشده)
+
+«انصراف» → تغییرات دور ریخته می‌شوند
+
+Save اصلی فرم → update + sync relations
+
+relations با direction مناسب (syncRights یا syncLefts)
+
+نکته در View mode: manager modal در read-only باز می‌شود (بدون multi-select، بدون 🗑، فقط «بستن»)
+
+typescript
+// Modal manager در edit
+1. user clicks ⋯ on relation column
+2. modal opens with current linked items (fetch via getRightsFull / getLeftsFull)
+3. user adds/removes → "تأیید" → returns to form (values updated in state)
+4. user clicks "ذخیره تغییرات" → api.update + api.syncRights(id, ids[])
+Relation Column: Modal vs Inline
+Mode	Table	Form	Save
+'modal' (default)	tags + ⋯ → modal	tags + ⋯ → modal	از طریق Save اصلی (staged) یا sync فوری (table)
+'inline'	SearchableMultiSelect مستقیم	SearchableMultiSelect مستقیم	staged با Save اصلی
+typescript
+relationConfig: {
+  selectionKey: 'categories',
+  associationApi: IndicatorCategoryApi,
+  mode: 'modal',           // 'modal' | 'inline'
+  direction: 'rights',     // 'rights' (default) | 'lefts'
+  displayLimit: 3,
+  managerColumns: [
+    { key: 'title', label: 'عنوان' },
+    { key: 'code', label: 'کد' },
+  ],
+}
+Direction:
+
+'rights': column = حق‌های این ردیف (این ردیف به‌عنوان left)
+
+مثال: Indicator page → Categories column
+
+getRightsBatch(indicators) → categories
+
+syncRights(indicatorId, categoryIds)
+
+'lefts': column = چپ‌های این ردیف (این ردیف به‌عنوان right)
+
+مثال: Category page → Indicators column
+
+getLeftsBatch(categories) → indicators
+
+syncLefts(categoryId, indicatorIds)
+````

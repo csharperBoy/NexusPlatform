@@ -145,7 +145,10 @@ export async function enrichItemsForExport<T extends BaseEntity>(
   await Promise.all(
     relationCols.map(async (col) => {
       try {
-        const map = await col.relationConfig!.associationApi.getRightsBatch(nonTempIds);
+        const direction = col.relationConfig!.direction ?? 'rights';
+        const map = direction === 'lefts'
+          ? await col.relationConfig!.associationApi.getLeftsBatch(nonTempIds)
+          : await col.relationConfig!.associationApi.getRightsBatch(nonTempIds);
         result.forEach((item) => {
           const rights = map[item.id];
           if (rights !== undefined) {

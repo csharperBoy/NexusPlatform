@@ -21,12 +21,16 @@ export type ColumnType =
  */
 export type ValueType = 'string' | 'number' | 'boolean';
 
+export type RelationDirection = 'rights' | 'lefts';
 
 export interface RelationColumnConfig {
   selectionKey: string;
   associationApi: AssociationApi;
-  /** 'modal' (پیش‌فرض): کلیک ⋯ → manager modal → sync فوری
-   *  'inline': SearchableMultiSelect درون سلول، staged با Save اصلی */
+  /**
+   * 'rights' (پیش‌فرض): column = حق‌های این ردیف (به‌عنوان left).
+   * 'lefts': column = چپ‌های این ردیف (به‌عنوان right) — حالت معکوس.
+   */
+  direction?: RelationDirection;
   mode?: 'modal' | 'inline';
   displayField?: string;
   idsField?: string;

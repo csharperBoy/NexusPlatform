@@ -289,7 +289,8 @@ useUnsavedChangesGuard({
     return rows;
   }, [rows, pagination, paginationMode]);
 
-  // ─── relation data ───
+  
+  // ─── relation enrichment ───
   const flatNodes = useMemo(
     () => displayedRows.map((r) => r.node),
     [displayedRows],
@@ -306,7 +307,6 @@ useUnsavedChangesGuard({
       node: map.get(r.node.id) ?? r.node,
     }));
   }, [displayedRows, enrichedItems]);
-
   const {
   isImporting, isExporting, excelError, excelSuccessMessage,
   importFromExcel, exportToExcel, downloadExcelTemplate,
@@ -661,7 +661,7 @@ const tableToolbar = (
       onSortClick={enableSort ? toggleSort : undefined}
       sortEnabled={enableSort}
       renderRow={(item, stickyLayout) => {
-        const row = enrichedRows.find((r) => r.node.id === item.id);
+      const row = enrichedRows.find((r) => r.node.id === item.id);   {/* ← enrichedRows */}
         if (!row) return <tr key={item.id} />;
         return (
           <TreeRow<TDto>
@@ -828,7 +828,7 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
       table={
         <CrudTableShell<TDto>
           columns={tableColumns}
-          rows={displayedRows.map((r) => r.node)}
+          rows={enrichedRows.map((r) => r.node)}
           getRowKey={(item) => item.id}
           isLoading={isLoading}
           emptyMessage="رکوردی یافت نشد."
@@ -848,7 +848,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
           onSortClick={enableSort ? toggleSort : undefined}
           sortEnabled={enableSort}
           renderRow={(item, stickyLayout) => {
-            const row = displayedRows.find((r) => r.node.id === item.id);
+          const row = enrichedRows.find((r) => r.node.id === item.id);
+
             if (!row) return <tr key={item.id} />;
             return (
               <TreeRow<TDto>

@@ -17,16 +17,12 @@ export interface AssociationSyncResult {
 export interface AssociationApi {
   getRights: (leftId: string, opts?: CrudApiOptions) => Promise<SelectionListDto[]>;
   getLefts: (rightId: string, opts?: CrudApiOptions) => Promise<SelectionListDto[]>;
-  getRightsBatch: (
-    leftIds: string[],
-    opts?: CrudApiOptions,
-  ) => Promise<Record<string, SelectionListDto[]>>;
-  /** DTO کامل — type argument را در محل صدا زدن تعیین کن */
-  getRightsFull: <TDto = unknown>(
-    leftId: string,
-    opts?: CrudApiOptions,
-  ) => Promise<TDto[]>;
-  sync: (leftId: string, items: SyncItem[], opts?: CrudApiOptions) => Promise<AssociationSyncResult>;
+  getRightsBatch: (leftIds: string[], opts?: CrudApiOptions) => Promise<Record<string, SelectionListDto[]>>;
+  getLeftsBatch: (rightIds: string[], opts?: CrudApiOptions) => Promise<Record<string, SelectionListDto[]>>;
+  getRightsFull: <TDto = unknown>(leftId: string, opts?: CrudApiOptions) => Promise<TDto[]>;
+  getLeftsFull: <TDto = unknown>(rightId: string, opts?: CrudApiOptions) => Promise<TDto[]>;
+  syncRights: (leftId: string, items: SyncItem[], opts?: CrudApiOptions) => Promise<AssociationSyncResult>;
+  syncLefts: (rightId: string, items: SyncItem[], opts?: CrudApiOptions) => Promise<AssociationSyncResult>;
 }
 
 export interface AssociationApiConfig {
@@ -49,25 +45,34 @@ export function createAssociationApi(config: AssociationApiConfig): AssociationA
       const res = await getApi().get(`${base}/GetRights/${leftId}`, baseConfig(opts));
       return (Array.isArray(res.data) ? res.data : []) as SelectionListDto[];
     },
-
     getLefts: async (rightId, opts) => {
       const res = await getApi().get(`${base}/GetLefts/${rightId}`, baseConfig(opts));
       return (Array.isArray(res.data) ? res.data : []) as SelectionListDto[];
     },
-
     getRightsBatch: async (leftIds, opts) => {
       if (!leftIds || leftIds.length === 0) return {};
       const res = await getApi().post(`${base}/GetRightsBatch`, leftIds, baseConfig(opts));
       return (res.data ?? {}) as Record<string, SelectionListDto[]>;
     },
-
+    getLeftsBatch: async (rightIds, opts) => {
+      if (!rightIds || rightIds.length === 0) return {};
+      const res = await getApi().post(`${base}/GetLeftsBatch`, rightIds, baseConfig(opts));
+      return (res.data ?? {}) as Record<string, SelectionListDto[]>;
+    },
     getRightsFull: async <TDto = unknown>(leftId: string, opts?: CrudApiOptions) => {
       const res = await getApi().get(`${base}/GetRightsFull/${leftId}`, baseConfig(opts));
       return (Array.isArray(res.data) ? res.data : []) as TDto[];
     },
-
-    sync: async (leftId, items, opts) => {
-      const res = await getApi().post(`${base}/Sync/${leftId}`, items, baseConfig(opts));
+    getLeftsFull: async <TDto = unknown>(rightId: string, opts?: CrudApiOptions) => {
+      const res = await getApi().get(`${base}/GetLeftsFull/${rightId}`, baseConfig(opts));
+      return (Array.isArray(res.data) ? res.data : []) as TDto[];
+    },
+    syncRights: async (leftId, items, opts) => {
+      const res = await getApi().post(`${base}/SyncRights/${leftId}`, items, baseConfig(opts));
+      return res.data as AssociationSyncResult;
+    },
+    syncLefts: async (rightId, items, opts) => {
+      const res = await getApi().post(`${base}/SyncLefts/${rightId}`, items, baseConfig(opts));
       return res.data as AssociationSyncResult;
     },
   };

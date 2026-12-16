@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { CategoryDto, CreateCategoryCommand, UpdateCategoryCommand } from '../models';
 import { CategoryApi } from '../api/categoryApi';
+import { IndicatorApi } from '../api/indicatorApi';
 
 export function useCategoryManagement() {
   const storeConfig = useMemo(
@@ -26,6 +27,9 @@ export function useCategoryManagement() {
         parentId: e.parentId ?? null,
         description: e.description ?? null,
       }),
+      selectionApis: {
+        indicators: () => IndicatorApi.getSelectionList!(),
+      },
     }),
     [],
   );
