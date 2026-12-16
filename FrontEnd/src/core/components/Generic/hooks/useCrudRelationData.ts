@@ -1,19 +1,11 @@
 /**
- * ────────────────────────────────────────────────────────────
  * FEATURES · relation-column, use-crud-relation-data
  * LAYER    · hooks
- * ────────────────────────────────────────────────────────────
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { BaseEntity, SelectionListDto } from '../api';
 import type { ColumnDef } from '../domain/columns/types';
 
-/**
- * برای هر relation column، حقوق (rights) را به‌صورت batch از سرور می‌گیرد
- * و در فیلد مجازی `${colKey}__relationItems` روی هر آیتم می‌گذارد.
- *
- * ReadonlyCell این فیلد را می‌خواند و tagها را نمایش می‌دهد.
- */
 export function useCrudRelationData<T extends BaseEntity>(
   items: T[],
   columns: ColumnDef<T>[],
@@ -35,14 +27,23 @@ export function useCrudRelationData<T extends BaseEntity>(
       return;
     }
 
+    // ─── skip temp IDs (هنوز در سرور نیستند) ───
+    const nonTempIds = items
+      .filter((it) => !String(it.id).startsWith('temp-'))
+      .map((it) => it.id);
+
+    if (nonTempIds.length === 0) {
+      setCache({});
+      return;
+    }
+
     let cancelled = false;
-    const ids = items.map((it) => it.id);
 
     Promise.all(
       relationColumns.map(async (col) => {
         const api = col.relationConfig!.associationApi;
         try {
-          const map = await api.getRightsBatch(ids);
+          const map = await api.getRightsBatch(nonTempIds);
           return { colKey: String(col.key), map };
         } catch (e) {
           console.error('[useCrudRelationData] failed for column:', col.key, e);
@@ -70,11 +71,15 @@ export function useCrudRelationData<T extends BaseEntity>(
     return items.map((item) => {
       const enriched: any = { ...item };
       for (const colKey of colKeys) {
-        const rights = cache[colKey][item.id] ?? [];
-        enriched[`${colKey}__relationItems`] = rights.map((s) => ({
-          id: s.value,
-          title: s.display || s.label || s.value,
-        }));
+        const map = cache[colKey];
+        // ─── فقط اگر داده در cache هست، set کن (برای temp items → undefined) ───
+        if (item.id in map) {
+          const rights = map[item.id] ?? [];
+          enriched[`${colKey}__relationItems`] = rights.map((s) => ({
+            id: s.value,
+            title: s.display || s.label || s.value,
+          }));
+        }
       }
       return enriched;
     });

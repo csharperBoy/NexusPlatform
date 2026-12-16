@@ -12,6 +12,8 @@ interface SearchableMultiSelectProps {
   onChange: (selectedValues: string[]) => void;
   placeholder?: string;
   disabled?: boolean;
+  /** اختیاری — پیش‌فرض: !disabled. اگر false، × از روی tags حذف می‌شود ولی dropdown کار می‌کند */
+  canDelete?: boolean;
 }
 
 interface DisplayRow {
@@ -27,7 +29,10 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
   onChange,
   placeholder = "انتخاب موارد...",
   disabled = false,
+  canDelete,
 }) => {
+  const _canDelete = canDelete ?? !disabled;
+
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [position, setPosition] = useState<DropdownPosition | null>(null);
@@ -37,13 +42,11 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // ─── auto-detect tree mode ───
   const isTreeMode = useMemo(
     () => options.some((o) => o.parentValue != null),
     [options],
   );
 
-  // ─── childrenMap (فقط در tree mode) ───
   const childrenMap = useMemo(() => {
     if (!isTreeMode) return new Map<string | null, SelectionListDto[]>();
     const ids = new Set(options.map((o) => o.value));
@@ -59,30 +62,23 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
     return map;
   }, [options, isTreeMode]);
 
-  // ─── display rows (flat یا tree، با respect به search و expand) ───
   const displayRows: DisplayRow[] = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const isSearching = q.length > 0;
-
     const matches = (opt: SelectionListDto) =>
       !isSearching ||
       opt.label?.toLowerCase().includes(q) ||
       opt.display?.toLowerCase().includes(q);
 
-    // ─── flat ───
     if (!isTreeMode) {
-      return options
-        .filter(matches)
-        .map((opt) => ({
-          option: opt,
-          depth: 0,
-          hasChildren: false,
-          isExpanded: false,
-        }));
+      return options.filter(matches).map((opt) => ({
+        option: opt,
+        depth: 0,
+        hasChildren: false,
+        isExpanded: false,
+      }));
     }
 
-    // ─── tree ───
-    // در حالت جستجو: matched + ancestors، همه expanded
     const matchingIds = new Set<string>();
     if (isSearching) {
       for (const opt of options) {
@@ -106,9 +102,7 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
         const hasChildren = grandChildren.length > 0;
         const isExpanded = isSearching ? true : expandedIds.has(opt.value);
         result.push({ option: opt, depth, hasChildren, isExpanded });
-        if (hasChildren && isExpanded) {
-          traverse(opt.value, depth + 1);
-        }
+        if (hasChildren && isExpanded) traverse(opt.value, depth + 1);
       }
     };
     traverse(null, 0);
@@ -127,7 +121,6 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (
@@ -137,16 +130,13 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
         return;
       setIsOpen(false);
     };
-
     const handleScroll = (e: Event) => {
       if (dropdownRef.current?.contains(e.target as Node)) return;
       setIsOpen(false);
     };
-
     document.addEventListener("mousedown", handleClickOutside);
     window.addEventListener("scroll", handleScroll, true);
     window.addEventListener("resize", handleScroll);
-
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       window.removeEventListener("scroll", handleScroll, true);
@@ -175,6 +165,7 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
 
   const removeValue = (val: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (disabled || !_canDelete) return;
     onChange(value.filter((v) => v !== val));
   };
 
@@ -237,14 +228,16 @@ export const SearchableMultiSelect: React.FC<SearchableMultiSelectProps> = ({
               className="inline-flex items-center gap-1 bg-blue-50 text-blue-700 border border-blue-200 text-xs px-2 py-0.5 rounded-md font-medium"
             >
               {opt.display || opt.label}
-              <button
-                type="button"
-                onClick={(e) => removeValue(opt.value, e)}
-                className="hover:text-red-600 font-bold text-xs"
-                tabIndex={-1}
-              >
-                ×
-              </button>
+              {!_canDelete ? null : (
+                <button
+                  type="button"
+                  onClick={(e) => removeValue(opt.value, e)}
+                  className="hover:text-red-600 font-bold text-xs"
+                  tabIndex={-1}
+                >
+                  ×
+                </button>
+              )}
             </span>
           ))}
         </div>

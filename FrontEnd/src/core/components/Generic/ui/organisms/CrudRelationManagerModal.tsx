@@ -1,17 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react';
+/**
+ * FEATURES · relation-manager, association-api, view-mode
+ * LAYER    · ui/organisms
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BaseEntity, SelectionListDto } from '../../api';
 import type { ColumnDef } from '../../domain/columns/types';
 import { SearchableMultiSelect } from '@/core/components/Selection/SearchableMultiSelect';
 
 interface CrudRelationManagerModalProps<T extends BaseEntity> {
   open: boolean;
-  parentItem: T;
   parentTitle: string;
   col: ColumnDef<T>;
   selectionLists: Record<string, SelectionListDto[]>;
   editable: boolean;
+
+  // ─── parent id (برای getRightsFull fetch) ───
+  parentId?: string;
+
+  // ─── Staged mode (form): فقط callback، sync نکن ───
+  isStaged?: boolean;
+  initialIds?: string[];
+
+  // ─── Callbacks ───
+  onSynced?: () => void;                     // immediate mode
+  onApply?: (ids: string[]) => void;         // staged mode
   onClose: () => void;
-  onSynced?: () => void;
 }
 
 interface DisplayRow {
@@ -22,13 +35,16 @@ interface DisplayRow {
 
 export function CrudRelationManagerModal<T extends BaseEntity>({
   open,
-  parentItem,
   parentTitle,
   col,
   selectionLists,
   editable,
-  onClose,
+  parentId,
+  isStaged = false,
+  initialIds,
   onSynced,
+  onApply,
+  onClose,
 }: CrudRelationManagerModalProps<T>) {
   const cfg = col.relationConfig!;
   const selectionList = selectionLists[cfg.selectionKey] ?? [];
@@ -36,27 +52,64 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  /** DTOهای کامل از سرور — برای نمایش با همه ستون‌ها */
   const [linkedFull, setLinkedFull] = useState<Record<string, unknown>[]>([]);
-  /** ids انتخاب‌شده (شامل linked + staged) */
   const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
 
-  // ─── load initial ───
+  const wasOpenRef = useRef(false);
+
+  // ─── initialize on open ───
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
+
+    // ─── Staged mode ───
+    if (isStaged) {
+      setPendingIds(initialIds ?? []);
+
+      // Fetch full data if parentId exists (edit/view); else minimal from selectionList
+      if (parentId) {
+        setLoading(true);
+        cfg.associationApi
+          .getRightsFull<Record<string, unknown>>(parentId)
+          .then((list) => setLinkedFull(list))
+          .catch(() => {
+            // fallback
+            const minimal = (initialIds ?? []).map((id) => {
+              const opt = selectionList.find((o) => o.value === id);
+              return { id, title: opt?.display || opt?.label || id };
+            });
+            setLinkedFull(minimal);
+          })
+          .finally(() => setLoading(false));
+      } else {
+        const minimal = (initialIds ?? []).map((id) => {
+          const opt = selectionList.find((o) => o.value === id);
+          return { id, title: opt?.display || opt?.label || id };
+        });
+        setLinkedFull(minimal);
+      }
+      return;
+    }
+
+    // ─── Immediate mode ───
+    if (!parentId) return;
     setLoading(true);
     setError(null);
     cfg.associationApi
-      .getRightsFull<Record<string, unknown>>(parentItem.id)
+      .getRightsFull<Record<string, unknown>>(parentId)
       .then((list) => {
         setLinkedFull(list);
         setPendingIds(list.map((d) => String((d as any).id)));
       })
       .catch((e) => setError(e?.message ?? 'خطا در دریافت اطلاعات'))
       .finally(() => setLoading(false));
-  }, [open, parentItem.id, cfg.associationApi]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const linkedMap = useMemo(() => {
     const m = new Map<string, Record<string, unknown>>();
@@ -66,21 +119,14 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
     return m;
   }, [linkedFull]);
 
-  // ─── rows برای نمایش ───
   const displayRows: DisplayRow[] = useMemo(() => {
     return pendingIds.map((id) => {
       const full = linkedMap.get(id);
-      if (full) {
-        return { id, data: full, isStaged: false };
-      }
-      // staged (از picker) — عنوان از selectionList
+      if (full) return { id, data: full, isStaged: false };
       const fromSel = selectionList.find((o) => o.value === id);
       return {
         id,
-        data: {
-          id,
-          title: fromSel?.display || fromSel?.label || String(id),
-        },
+        data: { id, title: fromSel?.display || fromSel?.label || String(id) },
         isStaged: true,
       };
     });
@@ -112,12 +158,18 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
     setSaving(true);
     setError(null);
     try {
-      await cfg.associationApi.sync(
-        parentItem.id,
-        pendingIds.map((id) => ({ id, description: null })),
-      );
-      onSynced?.();
-      onClose();
+      if (isStaged) {
+        onApply?.(pendingIds);
+        onClose();
+      } else {
+        if (!parentId) throw new Error('no parent');
+        await cfg.associationApi.sync(
+          parentId,
+          pendingIds.map((id) => ({ id, description: null })),
+        );
+        onSynced?.();
+        onClose();
+      }
     } catch (e: any) {
       setError(e?.message ?? 'خطا در ذخیره');
     } finally {
@@ -132,7 +184,9 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
   return (
     <div
       className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4"
-      onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose();
+      }}
     >
       <div className="w-full max-w-3xl max-h-[85vh] rounded-xl bg-white shadow-xl dark:bg-gray-800 flex flex-col">
         <div className="mt-6 mb-3 mx-6 shrink-0">
@@ -146,7 +200,9 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-sm text-gray-400">در حال بارگذاری...</div>
+          <div className="p-12 text-center text-sm text-gray-400">
+            در حال بارگذاری...
+          </div>
         ) : (
           <>
             {editable && (
@@ -176,7 +232,9 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
             <div className="flex-1 overflow-auto mx-6">
               {filteredRows.length === 0 ? (
                 <div className="text-center py-8 text-sm text-gray-400">
-                  {pendingIds.length === 0 ? 'موردی متصل نیست.' : 'موردی با این جستجو یافت نشد.'}
+                  {pendingIds.length === 0
+                    ? 'موردی متصل نیست.'
+                    : 'موردی با این جستجو یافت نشد.'}
                 </div>
               ) : (
                 <table className="w-full text-right text-sm">
@@ -251,14 +309,14 @@ export function CrudRelationManagerModal<T extends BaseEntity>({
             <button
               type="button"
               onClick={handleSave}
-              disabled={!hasChanges || saving}
+              disabled={(!hasChanges && !isStaged) || saving}
               className={`rounded-lg px-4 py-2 text-sm font-medium ${
-                hasChanges && !saving
+                (hasChanges || isStaged) && !saving
                   ? 'bg-blue-600 hover:bg-blue-700 text-white'
                   : 'bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-700 dark:text-gray-500'
               }`}
             >
-              {saving ? 'در حال ذخیره...' : 'ذخیره ارتباطات'}
+              {saving ? 'در حال ذخیره...' : isStaged ? 'تأیید' : 'ذخیره ارتباطات'}
             </button>
           )}
         </div>

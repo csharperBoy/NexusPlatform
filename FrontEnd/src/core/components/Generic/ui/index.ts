@@ -3,6 +3,8 @@ export { FormField } from './atoms/FormField';
 export { CrudCell } from './atoms/CrudCell';
 export { ReadonlyCell } from './atoms/ReadonlyCell';
 export { StatusBadge } from './atoms/StatusBadge';
+export { RelationInlineField } from './atoms/RelationInlineField';
+export { RelationModalField } from './atoms/RelationModalField';
 
 // Molecules
 export { GenericCrudForm } from './molecules/GenericCrudForm';

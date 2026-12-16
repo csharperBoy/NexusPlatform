@@ -1,8 +1,6 @@
 /**
- * ────────────────────────────────────────────────────────────
- * FEATURES · form-field, form-modal, form-page, view-mode
+ * FEATURES · form-field, form-modal, form-page, view-mode, relation-column
  * LAYER    · ui/atoms
- * ────────────────────────────────────────────────────────────
  */
 import React from 'react';
 import { SearchableSelect } from '@/core/components/Selection/SearchableSelect';
@@ -10,28 +8,29 @@ import { SearchableMultiSelect } from '@/core/components/Selection/SearchableMul
 import { TagInput } from '@/core/components/Input/TagInput';
 import type { ColumnDef } from '../../domain/columns/types';
 import { resolveColumnOptions } from '../../domain/columns/resolveOptions';
-import type { SelectionListDto } from '../../api/entities';
+import type { BaseEntity, SelectionListDto } from '../../api/entities';
 import { PersianDatePicker } from '../molecules/PersianDatePicker';
-
-interface FormFieldProps<T> {
+import { RelationModalField } from './RelationModalField';
+interface FormFieldProps<T extends BaseEntity> {
   col: ColumnDef<T>;
   value: unknown;
   onChange: (value: unknown) => void;
   selectionLists: Record<string, SelectionListDto[]>;
   disabled?: boolean;
+  onOpenRelationManager?: (col: ColumnDef<T>) => void;
 }
 
-export function FormField<T>({
+export function FormField<T extends BaseEntity>({
   col,
   value,
   onChange,
   selectionLists,
   disabled,
+  onOpenRelationManager,
 }: FormFieldProps<T>) {
   const key = String(col.key);
   const options = resolveColumnOptions(col, selectionLists);
   const placeholder = col.formPlaceholder ?? col.label;
-
   const fieldId = `form-field-${key}`;
 
   const commonInputClass =
@@ -44,12 +43,12 @@ export function FormField<T>({
         value={value == null ? '' : String(value)}
         onChange={(sel) => onChange(sel?.value ?? null)}
         placeholder={placeholder}
-        disabled={disabled}   // ← NEW
+        disabled={disabled}
       />
     );
   }
 
-if (col.type === 'multi-select' || col.type === 'relation') {
+  if (col.type === 'multi-select') {
     const ids = Array.isArray(value)
       ? (value as any[]).map((x) =>
           String(typeof x === 'object' && x != null ? x.id : x),
@@ -61,28 +60,54 @@ if (col.type === 'multi-select' || col.type === 'relation') {
         value={ids}
         onChange={(ids) => onChange(ids)}
         placeholder={placeholder}
-        disabled={disabled}   // ← NEW
+        disabled={disabled}
       />
     );
   }
 
-if (col.type === 'taginput') {
-  return (
-    <TagInput
-      value={(value as string[]) ?? []}
-      onChange={(vals) => onChange(vals)}
-      placeholder={placeholder}
-      disabled={disabled}
-    />
-  );
-}
+  // ─── relation: mode-dependent ───
+  if (col.type === 'relation') {
+    const mode = col.relationConfig?.mode ?? 'modal';
+    const ids = Array.isArray(value) ? (value as string[]).map(String) : [];
+
+    if (mode === 'inline') {
+      return (
+        <SearchableMultiSelect
+          options={options}
+          value={ids}
+          onChange={(ids) => onChange(ids)}
+          placeholder={placeholder}
+          disabled={disabled}
+        />
+      );
+    }
+
+    // modal mode: tags + ⋯ that opens manager modal
+    return (
+      <RelationModalField
+        col={col}
+        value={ids}
+        selectionLists={selectionLists}
+        disabled={!!disabled}
+        onOpenManager={() => onOpenRelationManager?.(col)}
+      />
+    );
+  }
+
+  if (col.type === 'taginput') {
+    return (
+      <TagInput
+        value={(value as string[]) ?? []}
+        onChange={(vals) => onChange(vals)}
+        placeholder={placeholder}
+        disabled={disabled}
+      />
+    );
+  }
 
   if (col.type === 'boolean' || col.valueType === 'boolean') {
     return (
-      <label
-        htmlFor={fieldId}
-        className="inline-flex items-center gap-2 cursor-pointer"
-      >
+      <label htmlFor={fieldId} className="inline-flex items-center gap-2 cursor-pointer">
         <input
           id={fieldId}
           type="checkbox"

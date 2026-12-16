@@ -1,3 +1,7 @@
+/**
+ * FEATURES · table-row, row-lock, permissions, relation-column, inline-mode
+ * LAYER    · ui/rows
+ */
 import React from 'react';
 import type { BaseEntity, SelectionListDto } from '../../api';
 import type { ResourcePermissions } from '../../api/types';
@@ -10,6 +14,7 @@ import {
 } from '../../domain';
 import { CrudCell } from '../atoms/CrudCell';
 import { ReadonlyCell } from '../atoms/ReadonlyCell';
+import { RelationInlineField } from '../atoms/RelationInlineField';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { stickyCellStyle, type StickyLayout } from '../sticky';
 
@@ -32,6 +37,8 @@ export interface FlatRowProps<T extends BaseEntity> {
   enableDelete: boolean;
   stickyLayout: StickyLayout;
   actionWidth?: number;
+  enableView?: boolean;
+  rowDoubleClickAction?: 'edit' | 'view' | 'auto' | 'none';
   onFieldChange: (id: string, field: string, value: unknown) => void;
   onRowClick: (e: React.MouseEvent, id: string) => void;
   onEdit: (item: T) => void;
@@ -39,13 +46,8 @@ export interface FlatRowProps<T extends BaseEntity> {
   onCancelRowEdit: () => void;
   onDelete: (item: T) => void;
   onDiscardNew: (id: string) => void;
-    // ─── NEW ───
-  enableView: boolean;
-    rowDoubleClickAction: 'edit' | 'view' | 'auto' | 'none';
-  onView: (item: T) => void;
-  onCellDoubleClick: (col: ColumnDef<T>, item: T) => void;
-  
-  // ─── Relation (NEW) ───
+  onView?: (item: T) => void;
+  onCellDoubleClick?: (col: ColumnDef<T>, item: T) => void;
   onOpenRelationManager?: (col: ColumnDef<T>, item: T) => void;
 }
 
@@ -66,6 +68,8 @@ function FlatRowInner<T extends BaseEntity>({
   enableDelete,
   stickyLayout,
   actionWidth,
+  enableView,
+  rowDoubleClickAction = 'none',
   onFieldChange,
   onRowClick,
   onEdit,
@@ -73,11 +77,9 @@ function FlatRowInner<T extends BaseEntity>({
   onCancelRowEdit,
   onDelete,
   onDiscardNew,
-    enableView,
-  rowDoubleClickAction,
   onView,
   onCellDoubleClick,
-    onOpenRelationManager,
+  onOpenRelationManager,
 }: FlatRowProps<T>) {
   const rowBg = isNew
     ? 'bg-emerald-50/60'
@@ -96,29 +98,25 @@ function FlatRowInner<T extends BaseEntity>({
         : 'bg-white group-hover:bg-gray-50';
 
   const statusVariant = isNew ? 'new' : isModified ? 'modified' : 'none';
-
   const rowInEditMode = isNew || isEditingRow || cellEditMode === 'open';
   const canEditThisRow = isNew || canEditRow(item, permissionMode, resourcePermissions);
   const canDeleteThisRow = !isNew && canDeleteRow(item, permissionMode, resourcePermissions);
 
   return (
-        <tr
+    <tr
       className={`group transition-colors cursor-pointer ${rowBg}`}
       onClick={(e) => onRowClick(e, item.id)}
-            onDoubleClick={(e) => {
+      onDoubleClick={(e) => {
         const tag = (e.target as HTMLElement).tagName;
         if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
 
         if (rowDoubleClickAction === 'edit') {
-          if (canEditThisRow) onEdit(item);
+          if (canEditThisRow && enableEdit) onEdit(item);
         } else if (rowDoubleClickAction === 'view') {
-          onView(item);
+          if (enableView) onView?.(item);
         } else if (rowDoubleClickAction === 'auto') {
-          if (canEditThisRow && enableEdit) {
-            onEdit(item);
-          } else if (enableView) {
-            onView(item);
-          }
+          if (canEditThisRow && enableEdit) onEdit(item);
+          else if (enableView) onView?.(item);
         }
       }}
     >
@@ -126,8 +124,11 @@ function FlatRowInner<T extends BaseEntity>({
         const info = stickyLayout[String(col.key)];
         const fieldEditable =
           isNew ||
-          (rowInEditMode &&
-            canEditField(item, col, permissionMode, resourcePermissions));
+          (rowInEditMode && canEditField(item, col, permissionMode, resourcePermissions));
+
+        const isRelation = col.type === 'relation';
+        const relationMode = col.relationConfig?.mode ?? 'modal';
+
         return (
           <td
             key={String(col.key)}
@@ -136,16 +137,33 @@ function FlatRowInner<T extends BaseEntity>({
               ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
               ...stickyCellStyle(info, 5),
             }}
-          onDoubleClick={
+            onDoubleClick={
               col.cellDoubleClickModal
                 ? (e) => {
                     e.stopPropagation();
-                    onCellDoubleClick(col, item);
+                    onCellDoubleClick?.(col, item);
                   }
                 : undefined
             }
           >
-            {fieldEditable ? (
+            {isRelation && relationMode === 'inline' ? (
+              // inline mode → همیشه SearchableMultiSelect (disabled when not editable)
+              <RelationInlineField
+                col={col}
+                item={item}
+                selectionLists={selectionLists}
+                disabled={!fieldEditable}
+                onFieldChange={onFieldChange}
+              />
+            ) : isRelation && relationMode === 'modal' ? (
+              // modal mode → tags + ⋯ (opens manager modal)
+              <ReadonlyCell
+                col={col}
+                item={item}
+                selectionLists={selectionLists}
+                onOpenRelationManager={onOpenRelationManager}
+              />
+            ) : fieldEditable ? (
               <CrudCell
                 col={col}
                 item={item}
@@ -153,12 +171,12 @@ function FlatRowInner<T extends BaseEntity>({
                 onFieldChange={onFieldChange}
               />
             ) : (
-              <ReadonlyCell 
-              col={col}
-               item={item} 
-               selectionLists={selectionLists}
+              <ReadonlyCell
+                col={col}
+                item={item}
+                selectionLists={selectionLists}
                 onOpenRelationManager={onOpenRelationManager}
-               />
+              />
             )}
           </td>
         );
@@ -223,32 +241,22 @@ function FlatRowInner<T extends BaseEntity>({
             </div>
           ) : (
             <div className="inline-flex items-center gap-1">
-               {enableView && (
-              <button
-                type="button"
-                title="مشاهده"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onView(item);
-                }}
-                className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.8}
-                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.8}
-                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                  />
-                </svg>
-              </button>
-            )}
+              {enableView && onView && (
+                <button
+                  type="button"
+                  title="مشاهده"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onView(item);
+                  }}
+                  className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                </button>
+              )}
               {enableEdit && cellEditMode === 'locked' && (
                 <button
                   type="button"
@@ -265,12 +273,8 @@ function FlatRowInner<T extends BaseEntity>({
                   }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.8}
-                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
                 </button>
               )}
@@ -290,12 +294,8 @@ function FlatRowInner<T extends BaseEntity>({
                   }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.8}
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                 </button>
               )}

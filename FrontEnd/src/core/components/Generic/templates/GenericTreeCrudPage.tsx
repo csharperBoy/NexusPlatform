@@ -734,7 +734,6 @@ const tableToolbar = (
       {relationModal && (
         <CrudRelationManagerModal<TDto>
           open
-          parentItem={relationModal.item}
           parentTitle={String(
             (relationModal.item as any).title ??
               (relationModal.item as any).name ??
@@ -748,9 +747,9 @@ const tableToolbar = (
             permissionMode,
             resourcePermissions,
           )}
-          
-          onClose={() => setRelationModal(null)}
+          parentId={relationModal.item.id}
           onSynced={refreshRelationData}
+          onClose={() => setRelationModal(null)}
         />
       )}
       <CrudBulkDeleteModal

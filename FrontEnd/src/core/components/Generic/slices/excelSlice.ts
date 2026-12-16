@@ -10,7 +10,8 @@ import {
   applyFlatRows,
   resolveTreeParents,
   exportToXlsx,
-  downloadTemplate,
+  downloadTemplate,  
+  enrichItemsForExport, 
   findColumnKeyInRow,
 } from '../domain/excel';
 
@@ -136,16 +137,19 @@ export const createExcelSlice = <
     }
   },
 
-    exportToExcel: async (items: TDto[], filenameOverride?: string) => {
+  exportToExcel: async (items: TDto[], filenameOverride?: string) => {
     const state = get();
     set({ isExporting: true, excelError: null, excelSuccessMessage: null });
     try {
+      // ─── enrich items با داده relation ───
+      const enriched = await enrichItemsForExport(items, state.columns);
+
       const filename =
         filenameOverride ??
         state.excelExportFilename ??
         `${state.columns[0]?.label ?? 'export'}-${new Date().toISOString().slice(0, 10)}.xlsx`;
 
-      exportToXlsx(items, state.columns, state.selectionLists, filename, {
+      exportToXlsx(enriched, state.columns, state.selectionLists, filename, {
         parentHeader: state.excelParentHeader,
         matchKey: state.excelMatchKey,
       });

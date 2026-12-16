@@ -91,6 +91,16 @@ export function convertCellValue(
     return normalizeValue(col, id);   // اگر valueType: number → عدد
   }
 
+  if (col.type === 'relation') {
+    const sep = col.excelSeparator ?? /[،,;؛|]/;
+    const parts = String(raw)
+      .split(sep)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const options = resolveColumnOptions(col, selectionLists);
+    return parts.map((p) => findOptionId(options, p)).filter(Boolean);
+  }
+  
   // ─── ۳. multi-select / taginput ───
   if (col.type === 'multi-select' || col.type === 'taginput') {
     const sep = col.excelSeparator ?? /[،,;؛|]/;

@@ -32,11 +32,13 @@ export function createFlatSaveStrategy<
         return rest as TCreateCmd;
       });
 
-      const res = await ctx.api.batchCreate(cmds, ctx.apiOptions);
+     const res = await ctx.api.batchCreate(cmds, ctx.apiOptions);
       result.offlineQueued ||= res.offlineQueued;
       result.createdCount = Object.values(res.itemResults).filter(Boolean).length;
       if (!res.succeeded) result.errors.push(...res.errors);
       Object.assign(result.itemErrors, res.itemErrors);
+      
+      result.itemResults = { ...res.itemResults };
     }
 
     if (ctx.modifiedIds.size > 0) {

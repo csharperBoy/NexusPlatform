@@ -28,14 +28,9 @@ export interface SaveResult {
   offlineQueued: boolean;
   errors: string[];
   itemErrors: Record<string, string>;
+  /** tempId → realId (برای batchCreate) */
+  itemResults: Record<string, string>;
 }
-
-export type SaveStrategy<
-  TDto extends BaseEntity,
-  TCreateCmd,
-  TUpdateCmd,
-  TSearchReq = unknown,
-> = (ctx: SaveContext<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) => Promise<SaveResult>;
 
 export const emptySaveResult = (): SaveResult => ({
   createdCount: 0,
@@ -44,4 +39,13 @@ export const emptySaveResult = (): SaveResult => ({
   offlineQueued: false,
   errors: [],
   itemErrors: {},
+  itemResults: {},
 });
+
+export type SaveStrategy<
+  TDto extends BaseEntity,
+  TCreateCmd,
+  TUpdateCmd,
+  TSearchReq = unknown,
+> = (ctx: SaveContext<TDto, TCreateCmd, TUpdateCmd, TSearchReq>) => Promise<SaveResult>;
+

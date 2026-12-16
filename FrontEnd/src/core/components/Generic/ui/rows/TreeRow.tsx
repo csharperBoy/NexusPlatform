@@ -1,3 +1,8 @@
+/**
+ * FEATURES · tree-row, row-lock, permissions, relation-column, inline-mode,
+ *            tree-drag-drop, tree-expand-collapse, tree-inline-child-add
+ * LAYER    · ui/rows
+ */
 import React from 'react';
 import type { HierarchicalEntity, SelectionListDto } from '../../api';
 import type { ResourcePermissions } from '../../api/types';
@@ -11,6 +16,7 @@ import {
 import type { FlattenedNode } from '../../domain/tree/flatten';
 import { CrudCell } from '../atoms/CrudCell';
 import { ReadonlyCell } from '../atoms/ReadonlyCell';
+import { RelationInlineField } from '../atoms/RelationInlineField';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { stickyCellStyle, type StickyLayout } from '../sticky';
 
@@ -32,6 +38,8 @@ export interface TreeRowProps<T extends HierarchicalEntity> {
   resourcePermissions: ResourcePermissions | null;
   stickyLayout: StickyLayout;
   actionWidth?: number;
+  enableView?: boolean;
+  rowDoubleClickAction?: 'edit' | 'view' | 'auto' | 'none';
   onFieldChange: (id: string, field: string, value: unknown) => void;
   onRowClick: (e: React.MouseEvent, id: string) => void;
   onEdit: (item: T) => void;
@@ -46,15 +54,8 @@ export interface TreeRowProps<T extends HierarchicalEntity> {
   onDragLeave: (id: string) => void;
   onDrop: (e: React.DragEvent, id: string) => void;
   onDragEnd: () => void;
-  
-  // ─── NEW ───
-  enableView: boolean;
-    rowDoubleClickAction: 'edit' | 'view' | 'auto' | 'none';
-  onView: (item: T) => void;
-  onCellDoubleClick: (col: ColumnDef<T>, item: T) => void;
-
-  
-  // ─── Relation (NEW) ───
+  onView?: (item: T) => void;
+  onCellDoubleClick?: (col: ColumnDef<T>, item: T) => void;
   onOpenRelationManager?: (col: ColumnDef<T>, item: T) => void;
 }
 
@@ -74,6 +75,8 @@ function TreeRowInner<T extends HierarchicalEntity>({
   resourcePermissions,
   stickyLayout,
   actionWidth,
+  enableView,
+  rowDoubleClickAction = 'none',
   onFieldChange,
   onRowClick,
   onEdit,
@@ -88,11 +91,9 @@ function TreeRowInner<T extends HierarchicalEntity>({
   onDragLeave,
   onDrop,
   onDragEnd,
-    enableView,
-  rowDoubleClickAction,
   onView,
   onCellDoubleClick,
-    onOpenRelationManager,
+  onOpenRelationManager,
 }: TreeRowProps<T>) {
   const {
     node,
@@ -130,33 +131,77 @@ function TreeRowInner<T extends HierarchicalEntity>({
           : 'bg-white group-hover:bg-gray-50';
 
   const statusVariant = isNew ? 'new' : isModified ? 'modified' : 'none';
-
   const rowInEditMode = isNew || isEditingRow || cellEditMode === 'open';
   const canEditThisRow = isNew || canEditRow(node, permissionMode, resourcePermissions);
   const canDeleteThisRow = !isNew && canDeleteRow(node, permissionMode, resourcePermissions);
 
+  const renderCell = (col: ColumnDef<T>) => {
+    const fieldEditable =
+      isNew ||
+      (rowInEditMode && canEditField(node, col, permissionMode, resourcePermissions));
+
+    const isRelation = col.type === 'relation';
+    const relationMode = col.relationConfig?.mode ?? 'modal';
+
+    if (isRelation && relationMode === 'inline') {
+      return (
+        <RelationInlineField
+          col={col}
+          item={node}
+          selectionLists={selectionLists}
+          disabled={!fieldEditable}
+          onFieldChange={onFieldChange}
+        />
+      );
+    }
+
+    if (isRelation && relationMode === 'modal') {
+      return (
+        <ReadonlyCell
+          col={col}
+          item={node}
+          selectionLists={selectionLists}
+          onOpenRelationManager={onOpenRelationManager}
+        />
+      );
+    }
+
+    return fieldEditable ? (
+      <CrudCell
+        col={col}
+        item={node}
+        selectionLists={selectionLists}
+        onFieldChange={onFieldChange}
+      />
+    ) : (
+      <ReadonlyCell
+        col={col}
+        item={node}
+        selectionLists={selectionLists}
+        onOpenRelationManager={onOpenRelationManager}
+      />
+    );
+  };
+
   return (
     <tr
       onClick={(e) => onRowClick(e, node.id)}
+      onDragOver={(e) => enableDragDrop && onDragOver(e, node.id)}
+      onDragLeave={() => enableDragDrop && onDragLeave(node.id)}
+      onDrop={(e) => enableDragDrop && onDrop(e, node.id)}
       onDoubleClick={(e) => {
         const tag = (e.target as HTMLElement).tagName;
         if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || tag === 'TEXTAREA') return;
 
         if (rowDoubleClickAction === 'edit') {
-          if (canEditThisRow) onEdit(node);
+          if (canEditThisRow && enableEdit) onEdit(node);
         } else if (rowDoubleClickAction === 'view') {
-          onView(node);
+          if (enableView) onView?.(node);
         } else if (rowDoubleClickAction === 'auto') {
-          if (canEditThisRow && enableEdit) {
-            onEdit(node);
-          } else if (enableView) {
-            onView(node);
-          }
+          if (canEditThisRow && enableEdit) onEdit(node);
+          else if (enableView) onView?.(node);
         }
       }}
-      onDragOver={(e) => enableDragDrop && onDragOver(e, node.id)}
-      onDragLeave={() => enableDragDrop && onDragLeave(node.id)}
-      onDrop={(e) => enableDragDrop && onDrop(e, node.id)}
       className={`group transition-colors ${rowBg}`}
     >
       {enableDragDrop && (
@@ -175,11 +220,6 @@ function TreeRowInner<T extends HierarchicalEntity>({
 
       {columns.map((col, idx) => {
         const info = stickyLayout[String(col.key)];
-        const fieldEditable =
-          isNew ||
-          (rowInEditMode &&
-            canEditField(node, col, permissionMode, resourcePermissions));
-
         return (
           <td
             key={String(col.key)}
@@ -188,11 +228,11 @@ function TreeRowInner<T extends HierarchicalEntity>({
               ...(col.minWidth ? { minWidth: `${col.minWidth}px` } : {}),
               ...stickyCellStyle(info, 5),
             }}
-             onDoubleClick={
+            onDoubleClick={
               col.cellDoubleClickModal
                 ? (e) => {
                     e.stopPropagation();
-                    onCellDoubleClick(col, node);
+                    onCellDoubleClick?.(col, node);
                   }
                 : undefined
             }
@@ -234,31 +274,24 @@ function TreeRowInner<T extends HierarchicalEntity>({
                   </button>
                 )}
 
-                {fieldEditable ? (
-                  <CrudCell
-                    col={col}
-                    item={node}
-                    selectionLists={selectionLists}
-                    onFieldChange={onFieldChange}
-                  />
-                ) : (
-                  <ReadonlyCell 
-                  col={col} 
-                  item={node} 
-                  selectionLists={selectionLists}
-                   onOpenRelationManager={onOpenRelationManager}
-                    />
+                {isNew && (
+                  <button
+                    type="button"
+                    title="حذف پیش‌نویس"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDiscardNew(node.id);
+                    }}
+                    className="w-5 h-5 flex items-center justify-center rounded text-red-600 hover:bg-red-100 font-bold text-sm leading-none"
+                  >
+                    ×
+                  </button>
                 )}
+
+                {renderCell(col)}
               </div>
-            ) : fieldEditable ? (
-              <CrudCell
-                col={col}
-                item={node}
-                selectionLists={selectionLists}
-                onFieldChange={onFieldChange}
-              />
             ) : (
-              <ReadonlyCell col={col} item={node} selectionLists={selectionLists} />
+              renderCell(col)
             )}
           </td>
         );
@@ -323,32 +356,22 @@ function TreeRowInner<T extends HierarchicalEntity>({
             </div>
           ) : (
             <div className="inline-flex items-center gap-1">
-               {enableView && (
-              <button
-                type="button"
-                title="مشاهده"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onView(node);
-                }}
-                className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.8}
-                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.8}
-                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                  />
-                </svg>
-              </button>
-            )}
+              {enableView && onView && (
+                <button
+                  type="button"
+                  title="مشاهده"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onView(node);
+                  }}
+                  className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                </button>
+              )}
               {enableEdit && cellEditMode === 'locked' && (
                 <button
                   type="button"
@@ -365,12 +388,8 @@ function TreeRowInner<T extends HierarchicalEntity>({
                   }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.8}
-                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
                 </button>
               )}
@@ -390,12 +409,8 @@ function TreeRowInner<T extends HierarchicalEntity>({
                   }`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={1.8}
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                   </svg>
                 </button>
               )}

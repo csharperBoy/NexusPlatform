@@ -68,6 +68,7 @@ const columns: ColumnDef<IndicatorDto>[] = [
     minWidth: 120,
     sortable: false,
   },
+  
   {
     key: 'categoryIds',
     label: 'دسته‌بندی‌ها',
@@ -76,15 +77,22 @@ const columns: ColumnDef<IndicatorDto>[] = [
     minWidth: 220,
     sortable: false,
     relationConfig: {
-      selectionKey: 'categories',
-      associationApi: IndicatorCategoryApi,
-      displayLimit: 3,
-      managerColumns: [
-        { key: 'title', label: 'عنوان' },
-        { key: 'code', label: 'کد' },
-        { key: 'description', label: 'توضیحات' },
-      ],
-    },
+        selectionKey: 'categories',
+        associationApi: IndicatorCategoryApi,
+        mode: 'inline',
+        displayLimit: 3,
+      }
+    // relationConfig: {
+    //   selectionKey: 'categories',
+    //   associationApi: IndicatorCategoryApi,
+    //   mode: "inline",
+    //   displayLimit: 3,
+    //   managerColumns: [
+    //     { key: 'title', label: 'عنوان' },
+    //     { key: 'code', label: 'کد' },
+    //     { key: 'description', label: 'توضیحات' },
+    //   ],
+    // },
   },
   {
     key: 'manuality',
@@ -162,7 +170,7 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
   enableColumnFilter: false,
   enableStatusColumn: true,
   addPresentation: "modal",  
-  editPresentation: "modal",
+  editPresentation: "inline",
   cellEditMode: 'locked',
   enableAddInline: false,
   serverFilterMode: 'manual',

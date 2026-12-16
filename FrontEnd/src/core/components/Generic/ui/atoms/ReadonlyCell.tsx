@@ -88,11 +88,11 @@ export function ReadonlyCell<T extends BaseEntity>({
       </span>
     );
   }
-      if (col.type === 'relation') {
+    if (col.type === 'relation') {
     const cfg = col.relationConfig;
     if (!cfg) return <span className="text-gray-400">—</span>;
 
-    // ─── ۱. داده‌ی preload از useCrudRelationData ───
+    // preloaded از useCrudRelationData (فقط در table cells)
     const preloaded = (item as any)[`${String(col.key)}__relationItems`] as
       | Array<{ id: string; title: string }>
       | undefined;
@@ -103,15 +103,12 @@ export function ReadonlyCell<T extends BaseEntity>({
     if (preloaded !== undefined) {
       items = preloaded;
     } else {
-      // ─── ۲. fallback: ids + displayField + selectionList ───
       const raw = (item as Record<string, unknown>)[String(col.key)];
       const ids = Array.isArray(raw) ? (raw as unknown[]).map(String) : [];
-
       const displayData = cfg.displayField
         ? ((item as any)[cfg.displayField] as Array<{ id: string; title: string }>) ?? []
         : [];
       const selectionList = selectionLists[cfg.selectionKey] ?? [];
-
       items = ids.map((id) => {
         const fromDisplay = displayData.find((d) => String(d.id) === id);
         if (fromDisplay) return { id, title: fromDisplay.title };
@@ -119,18 +116,13 @@ export function ReadonlyCell<T extends BaseEntity>({
         if (fromSelection) return { id, title: fromSelection.display || fromSelection.label };
         return { id, title: String(id) };
       });
-
-      // اگر نه ids داریم نه preload → داده هنوز نیامده
-      if (ids.length === 0 && !preloaded) {
-        hasPending = true;
-      }
+      if (ids.length === 0 && !preloaded) hasPending = true;
     }
 
     const limit = cfg.displayLimit ?? 3;
     const shown = items.slice(0, limit);
     const hidden = items.length - shown.length;
 
-    // ─── خالی یا در انتظار ───
     if (items.length === 0) {
       return (
         <button

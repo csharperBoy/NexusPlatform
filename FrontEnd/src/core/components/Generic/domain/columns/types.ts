@@ -24,7 +24,10 @@ export type ValueType = 'string' | 'number' | 'boolean';
 
 export interface RelationColumnConfig {
   selectionKey: string;
-  associationApi: AssociationApi;   // ← بدون generic
+  associationApi: AssociationApi;
+  /** 'modal' (پیش‌فرض): کلیک ⋯ → manager modal → sync فوری
+   *  'inline': SearchableMultiSelect درون سلول، staged با Save اصلی */
+  mode?: 'modal' | 'inline';
   displayField?: string;
   idsField?: string;
   displayLimit?: number;

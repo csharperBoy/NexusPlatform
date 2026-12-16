@@ -21,7 +21,7 @@ export const createSaveSlice = <
   saveError: null,
   successMessage: null,
 
-  runSave: async () => {
+    runSave: async () => {
     const state = get();
     set({ saving: true, saveError: null, successMessage: null });
 
@@ -41,39 +41,94 @@ export const createSaveSlice = <
       if (result.offlineQueued) {
         set({
           saving: false,
-          successMessage:
-            'ارتباط قطع است. تغییرات در صف ذخیره شد. پس از اتصال، صفحه را reload کنید.',
+          successMessage: 'ارتباط قطع است. تغییرات در صف ذخیره شد.',
         });
-      } else if (result.errors.length > 0) {
-        set({
-          saving: false,
-          saveError: result.errors.join('؛ '),
-        });
-        } else {
-        // بعد از save، همه‌ی صفحات لود‌شده را دوباره بیاور (برای server/infinite)
-        const { pagination } = get();
-        if (pagination?.mode === 'server') {
-          const targetPageIndex = pagination.pageIndex;
-          await get().fetchData();
-          for (let i = 1; i <= targetPageIndex; i++) {
-            await get().loadMore();
+        return;
+      }
+
+      if (result.errors.length > 0) {
+        set({ saving: false, saveError: result.errors.join('؛ ') });
+        return;
+      }
+
+      // ─── sync relations (بعد از ذخیره موفق) ───
+      const relationCols = state.columns.filter(
+        (c) => c.type === 'relation' && c.relationConfig?.associationApi,
+      );
+      const itemResults = result.itemResults ?? {};
+
+      if (relationCols.length > 0) {
+        const syncTasks: Promise<void>[] = [];
+
+        // ۱. برای آیتم‌های ویرایش‌شده (id واقعی)
+        for (const id of Array.from(state.modifiedIds)) {
+          const item = state.items.find((it) => it.id === id);
+          if (!item) continue;
+          for (const col of relationCols) {
+            const ids = (item as any)[String(col.key)];
+            if (!Array.isArray(ids)) continue;
+            syncTasks.push(
+              col.relationConfig!.associationApi
+                .sync(
+                  id,
+                  ids.map((x: string) => ({ id: x, description: null })),
+                )
+                .then(() => {})
+                .catch((e) => {
+                  console.error(`[saveSlice] sync ${String(col.key)} for ${id}:`, e);
+                }),
+            );
           }
-        } else {
-          await get().fetchData();
         }
 
-        set({
-          saving: false,
-          successMessage: `${result.createdCount} جدید و ${result.updatedCount} تغییر ذخیره شد.`,
-          newItemIds: new Set(),
-          modifiedIds: new Set(),
-          deletedIds: new Set(),
-        });
+        // ۲. برای آیتم‌های جدید (tempId → realId)
+        for (const [tempId, realId] of Object.entries(itemResults)) {
+          if (!realId || realId === tempId) continue;
+          const item = state.items.find((it) => it.id === tempId);
+          if (!item) continue;
+          for (const col of relationCols) {
+            const ids = (item as any)[String(col.key)];
+            if (!Array.isArray(ids)) continue;
+            syncTasks.push(
+              col.relationConfig!.associationApi
+                .sync(
+                  String(realId),
+                  ids.map((x: string) => ({ id: x, description: null })),
+                )
+                .then(() => {})
+                .catch((e) => {
+                  console.error(`[saveSlice] sync ${String(col.key)} for ${realId}:`, e);
+                }),
+            );
+          }
+        }
 
-        setTimeout(() => {
-          if (get().successMessage) set({ successMessage: null });
-        }, 4000);
+        await Promise.all(syncTasks);
       }
+
+      // ─── fetchData + cleanup ───
+      const { pagination } = get();
+      if (pagination?.mode === 'server') {
+        const targetPageIndex = pagination.pageIndex;
+        await get().fetchData();
+        for (let i = 1; i <= targetPageIndex; i++) {
+          await get().loadMore();
+        }
+      } else {
+        await get().fetchData();
+      }
+
+      set({
+        saving: false,
+        successMessage: `${result.createdCount} جدید و ${result.updatedCount} تغییر ذخیره شد.`,
+        newItemIds: new Set(),
+        modifiedIds: new Set(),
+        deletedIds: new Set(),
+      });
+
+      setTimeout(() => {
+        if (get().successMessage) set({ successMessage: null });
+      }, 4000);
     } catch (err: any) {
       set({ saving: false, saveError: err?.message ?? 'خطا در ذخیره' });
     }
