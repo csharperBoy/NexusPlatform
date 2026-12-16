@@ -13,6 +13,29 @@ function cellToString<T extends BaseEntity>(
   col: ColumnDef<T>,
   selectionLists: Record<string, SelectionListDto[]>,
 ): string {
+  // ─── relation FIRST (item.categoryIds در DTO نیست) ───
+  if (col.type === 'relation') {
+    const enriched = (item as any)[`${String(col.key)}__relationItems`] as
+      | Array<{ id: string; title: string }>
+      | undefined;
+    if (Array.isArray(enriched) && enriched.length > 0) {
+      return enriched
+        .map((it) => it.title)
+        .filter(Boolean)
+        .join('، ');
+    }
+    const raw = (item as Record<string, unknown>)[String(col.key)];
+    const options = resolveColumnOptions(col, selectionLists);
+    return (Array.isArray(raw) ? raw : [])
+      .map((v) => {
+        const id = typeof v === 'object' && v != null ? (v as any).id : v;
+        const opt = findOption(options, id);
+        return opt?.display ?? opt?.label ?? String(id);
+      })
+      .filter(Boolean)
+      .join('، ');
+  }
+
   const raw = (item as Record<string, unknown>)[String(col.key)];
   if (raw == null) return '';
 
@@ -27,25 +50,6 @@ function cellToString<T extends BaseEntity>(
   if (col.type === 'select' || col.type === 'tree-select') {
     const opt = findOption(resolveColumnOptions(col, selectionLists), raw);
     return opt?.display ?? opt?.label ?? String(raw);
-  }
-
-  // ─── relation: از __relationItems (enriched) استفاده کن، وگرنه از IDs ───
-  if (col.type === 'relation') {
-    const enriched = (item as any)[`${String(col.key)}__relationItems`] as
-      | Array<{ id: string; title: string }>
-      | undefined;
-    if (Array.isArray(enriched)) {
-      return enriched.map((it) => it.title).filter(Boolean).join('، ');
-    }
-    const options = resolveColumnOptions(col, selectionLists);
-    return (Array.isArray(raw) ? raw : [])
-      .map((v) => {
-        const id = typeof v === 'object' && v != null ? (v as any).id : v;
-        const opt = findOption(options, id);
-        return opt?.display ?? opt?.label ?? String(id);
-      })
-      .filter(Boolean)
-      .join('، ');
   }
 
   if (col.type === 'multi-select') {
@@ -119,8 +123,7 @@ export function exportToXlsx<T extends BaseEntity>(
 }
 
 /**
- * برای export، آیتم‌های relation را از سرور می‌گیرد و `__relationItems` را populate می‌کند.
- * چون export از `items` خام (بدون `__relationItems`) استفاده می‌کند، این تابع لازم است.
+ * برای export: آیتم‌های relation را از سرور بگیر و `__relationItems` را populate کن.
  */
 export async function enrichItemsForExport<T extends BaseEntity>(
   items: T[],

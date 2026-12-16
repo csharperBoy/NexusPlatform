@@ -88,35 +88,34 @@ export function ReadonlyCell<T extends BaseEntity>({
       </span>
     );
   }
-    if (col.type === 'relation') {
+  if (col.type === 'relation') {
     const cfg = col.relationConfig;
     if (!cfg) return <span className="text-gray-400">—</span>;
 
-    // preloaded از useCrudRelationData (فقط در table cells)
-    const preloaded = (item as any)[`${String(col.key)}__relationItems`] as
-      | Array<{ id: string; title: string }>
-      | undefined;
+    const raw = (item as Record<string, unknown>)[String(col.key)];
+    const hasStagedIds = Array.isArray(raw);
 
     let items: Array<{ id: string; title: string }>;
     let hasPending = false;
 
-    if (preloaded !== undefined) {
-      items = preloaded;
-    } else {
-      const raw = (item as Record<string, unknown>)[String(col.key)];
-      const ids = Array.isArray(raw) ? (raw as unknown[]).map(String) : [];
-      const displayData = cfg.displayField
-        ? ((item as any)[cfg.displayField] as Array<{ id: string; title: string }>) ?? []
-        : [];
+    if (hasStagedIds) {
+      // ─── staged (import یا form) — categoryIds معتبرتر از __relationItems ───
+      const ids = (raw as unknown[]).map(String);
       const selectionList = selectionLists[cfg.selectionKey] ?? [];
       items = ids.map((id) => {
-        const fromDisplay = displayData.find((d) => String(d.id) === id);
-        if (fromDisplay) return { id, title: fromDisplay.title };
-        const fromSelection = selectionList.find((o) => o.value === id);
-        if (fromSelection) return { id, title: fromSelection.display || fromSelection.label };
-        return { id, title: String(id) };
+        const opt = selectionList.find((o) => o.value === id);
+        return { id, title: opt?.display || opt?.label || id };
       });
-      if (ids.length === 0 && !preloaded) hasPending = true;
+    } else {
+      const preloaded = (item as any)[`${String(col.key)}__relationItems`] as
+        | Array<{ id: string; title: string }>
+        | undefined;
+      if (preloaded !== undefined) {
+        items = preloaded;
+      } else {
+        items = [];
+        hasPending = true;
+      }
     }
 
     const limit = cfg.displayLimit ?? 3;

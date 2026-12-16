@@ -72,7 +72,7 @@ export const createExcelSlice = <
       }
 
       // ─── Pass 1: applyFlat ───
-      const flat = applyFlatRows<TDto>(
+      const flat = await applyFlatRows<TDto>(
         rows,
         state.items,
         state.columns,
@@ -102,6 +102,7 @@ export const createExcelSlice = <
 
         const parts = [
           tree.parentResolved > 0 && `${tree.parentResolved} ارتباط فرزندی`,
+          tree.parentPromotedToRoot > 0 && `${tree.parentPromotedToRoot} به ریشه منتقل شد`,
           tree.parentUnresolved > 0 && `${tree.parentUnresolved} والد نامشخص (ریشه شدند)`,
           tree.parentSelfRef > 0 && `${tree.parentSelfRef} خودارجاعی (نادیده)`,
           tree.parentCycles > 0 && `${tree.parentCycles} چرخه (ریشه شدند)`,

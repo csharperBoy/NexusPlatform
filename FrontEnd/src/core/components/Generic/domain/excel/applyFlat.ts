@@ -24,7 +24,6 @@ function normalizePersianDigits(s: string): string {
 function parseDateValue(raw: unknown): string | null {
   if (raw == null) return null;
 
-  // Excel Date object
   if (raw instanceof Date) {
     if (isNaN(raw.getTime())) return null;
     return raw.toISOString().slice(0, 10);
@@ -33,10 +32,8 @@ function parseDateValue(raw: unknown): string | null {
   const s = normalizePersianDigits(String(raw).trim());
   if (!s) return null;
 
-  // ISO (2025-02-09)
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
 
-  // Slash format (1405/09/17 or 2025/02/09 or 1405/9/17)
   const m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
   if (!m) return null;
 
@@ -44,7 +41,6 @@ function parseDateValue(raw: unknown): string | null {
   const month = Number(m[2]);
   const day = Number(m[3]);
 
-  // Jalali years are 1300-1500; Gregorian 1900-2100. Auto-detect.
   const isGregorian = year > 1700;
   const inputCalendar = isGregorian ? gregorian : persian;
   const inputLocale = isGregorian ? gregorian_en : persian_fa;
@@ -63,6 +59,25 @@ function parseDateValue(raw: unknown): string | null {
   }
 }
 
+/** مقایسه‌ی هوشمند دو تاریخ — فقط بخش date (بدون time/format) */
+function sameDateOnly(a: unknown, b: unknown): boolean {
+  const sa = String(a ?? '').slice(0, 10);
+  const sb = String(b ?? '').slice(0, 10);
+  if (!sa && !sb) return true;
+  return sa === sb;
+}
+
+/** مقایسه‌ی مجموعه‌ها بدون توجه به ترتیب */
+function sameIdSet(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  for (let i = 0; i < sa.length; i++) {
+    if (sa[i] !== sb[i]) return false;
+  }
+  return true;
+}
+
 export function convertCellValue(
   raw: unknown,
   col: ColumnDef<any>,
@@ -70,25 +85,16 @@ export function convertCellValue(
 ): unknown {
   if (raw == null || raw === '') return null;
 
-  // ─── ۱. boolean ───
   if (col.type === 'boolean' || col.valueType === 'boolean') {
     const s = String(raw).toLowerCase().trim();
     return ['true', '1', 'yes', 'بله', 'فعال', 'درست', 'دارد'].includes(s);
   }
 
-  // ─── ۲. select BEFORE number (چون select ممکن است valueType: number داشته باشد) ───
   if (col.type === 'select' || col.type === 'tree-select') {
     const options = resolveColumnOptions(col, selectionLists);
     const id = findOptionId(options, String(raw));
-    if (id == null) {
-      console.warn('[excel-import] select not matched:', {
-        col: col.key,
-        raw,
-        options: options.map((o) => ({ v: o.value, l: o.label, d: o.display })),
-      });
-      return null;
-    }
-    return normalizeValue(col, id);   // اگر valueType: number → عدد
+    if (id == null) return null;
+    return normalizeValue(col, id);
   }
 
   if (col.type === 'relation') {
@@ -100,11 +106,13 @@ export function convertCellValue(
     const options = resolveColumnOptions(col, selectionLists);
     return parts.map((p) => findOptionId(options, p)).filter(Boolean);
   }
-  
-  // ─── ۳. multi-select / taginput ───
+
   if (col.type === 'multi-select' || col.type === 'taginput') {
     const sep = col.excelSeparator ?? /[،,;؛|]/;
-    const parts = String(raw).split(sep).map((s) => s.trim()).filter(Boolean);
+    const parts = String(raw)
+      .split(sep)
+      .map((s) => s.trim())
+      .filter(Boolean);
     if (col.type === 'taginput') return parts;
     const options = resolveColumnOptions(col, selectionLists);
     return parts
@@ -112,7 +120,6 @@ export function convertCellValue(
       .filter((v): v is string => v != null);
   }
 
-  // ─── ۴. date ───
   if (col.type === 'date') {
     const result = parseDateValue(raw);
     if (result == null) {
@@ -121,24 +128,24 @@ export function convertCellValue(
     return result;
   }
 
-  // ─── ۵. number (فقط اگر type مشخصی نداشت یا type=number) ───
   if (col.valueType === 'number' || col.type === 'number') {
-    const n = Number(normalizePersianDigits(String(raw)));
+    const s = normalizePersianDigits(String(raw ?? '').trim());
+    if (s === '') return null;
+    const n = Number(s);
     return Number.isFinite(n) ? n : null;
   }
 
-  // ─── ۶. بقیه (text) ───
   return String(raw).trim();
 }
 
-export function applyFlatRows<T extends BaseEntity>(
+export async function applyFlatRows<T extends BaseEntity>(
   rows: Record<string, unknown>[],
   currentItems: T[],
   columns: ColumnDef<T>[],
   selectionLists: Record<string, SelectionListDto[]>,
   matchKey: string,
   getCreateDefaults?: () => Record<string, unknown>,
-): FlatApplyResult<T> {
+): Promise<FlatApplyResult<T>> {
   const snapshot = currentItems.map((it) => ({ ...it }));
   const idxByMatch = new Map<string, number>();
   snapshot.forEach((it, idx) => {
@@ -147,6 +154,34 @@ export function applyFlatRows<T extends BaseEntity>(
       idxByMatch.set(String(v).trim(), idx);
     }
   });
+
+  // ─── fetch current relations for existing items ───
+  const relationCols = columns.filter(
+    (c) => c.type === 'relation' && c.relationConfig?.associationApi,
+  );
+  const currentRelations: Record<string, Record<string, string[]>> = {};
+
+  if (relationCols.length > 0) {
+    const existingIds = snapshot
+      .filter((it) => !String(it.id).startsWith('temp-'))
+      .map((it) => String(it.id));
+
+    if (existingIds.length > 0) {
+      await Promise.all(
+        relationCols.map(async (col) => {
+          try {
+            const map = await col.relationConfig!.associationApi.getRightsBatch(existingIds);
+            currentRelations[String(col.key)] = {};
+            for (const [id, rights] of Object.entries(map)) {
+              currentRelations[String(col.key)][id] = rights.map((r) => r.value);
+            }
+          } catch (e) {
+            console.error('[applyFlatRows] fetch relations failed:', col.key, e);
+          }
+        }),
+      );
+    }
+  }
 
   const addedIds: string[] = [];
   const updatedIds: string[] = [];
@@ -171,6 +206,7 @@ export function applyFlatRows<T extends BaseEntity>(
     const existingIdx = idxByMatch.get(matchVal);
 
     if (existingIdx == null) {
+      // ─── NEW ITEM ───
       const tempId = `temp-excel-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const draft: Record<string, unknown> = { id: tempId };
       const defaults = getCreateDefaults?.() ?? {};
@@ -193,21 +229,73 @@ export function applyFlatRows<T extends BaseEntity>(
       idxByMatch.set(matchVal, snapshot.length - 1);
       addedIds.push(tempId);
     } else {
+      // ─── EXISTING ITEM ───
       const target = snapshot[existingIdx] as any;
       let changed = false;
+
       for (const col of columns) {
         if (String(col.key) === matchKey) continue;
         if (col.editable === false) continue;
+
+        // ══════ RELATION ══════
+        if (col.type === 'relation') {
+          const key = findColumnKeyInRow(row, col);
+          if (!key) continue;
+
+          const raw = row[key];
+          const currentIds = currentRelations[String(col.key)]?.[String(target.id)] ?? [];
+
+          if (raw == null || raw === '') {
+            // empty cell → clear
+            if (currentIds.length > 0) {
+              target[String(col.key)] = [];
+              changed = true;
+            } else if (Array.isArray(target[String(col.key)]) && (target[String(col.key)] as unknown[]).length > 0) {
+              // target already had staged IDs (previous import) → clear
+              target[String(col.key)] = [];
+              changed = true;
+            }
+            continue;
+          }
+
+          const newVal = convertCellValue(raw, col, selectionLists) as string[];
+
+          // ─── order-independent compare ───
+          if (!sameIdSet(currentIds, newVal)) {
+            target[String(col.key)] = newVal;
+            changed = true;
+          }
+          continue;
+        }
+
+        // ══════ DATE ══════
+        if (col.type === 'date') {
+          const key = findColumnKeyInRow(row, col);
+          if (!key) continue;
+          const raw = row[key];
+          if (raw == null || raw === '') continue;
+          const newVal = convertCellValue(raw, col, selectionLists);
+
+          // ─── compare date-only (ignore time / format) ───
+          if (!sameDateOnly(target[String(col.key)], newVal)) {
+            target[String(col.key)] = newVal;
+            changed = true;
+          }
+          continue;
+        }
+
+        // ══════ OTHER (text, number, boolean, select, multi-select, taginput) ══════
         const key = findColumnKeyInRow(row, col);
         if (!key) continue;
         const raw = row[key];
-        if (raw == null) continue;
+        if (raw == null || raw === '') continue;
         const newVal = convertCellValue(raw, col, selectionLists);
         if (JSON.stringify(target[String(col.key)]) !== JSON.stringify(newVal)) {
           target[String(col.key)] = newVal;
           changed = true;
         }
       }
+
       if (changed) updatedIds.push(String(target.id));
     }
   }

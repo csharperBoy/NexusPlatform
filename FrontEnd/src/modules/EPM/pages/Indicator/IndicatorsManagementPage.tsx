@@ -79,7 +79,7 @@ const columns: ColumnDef<IndicatorDto>[] = [
     relationConfig: {
         selectionKey: 'categories',
         associationApi: IndicatorCategoryApi,
-        mode: 'inline',
+        mode: 'modal',
         displayLimit: 3,
       }
     // relationConfig: {
