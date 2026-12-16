@@ -1,22 +1,26 @@
 // src/modules/EPM/models/IndicatorValueTypes.ts
 
-/**
- * نوع مقدار شاخص — مقادیر enum را از دامنه/بک‌اند جایگذاری کن.
- * این مقادیر در C# به‌صورت enum تعریف می‌شوند و به‌صورت عدد به فرانت می‌رسند.
- */
 export enum IndicatorValueType {
-  // TODO: مقادیر واقعی را از EPM.Domain.Enums.IndicatorValueType بردار
-  Actual = 1,
-  Target = 2,
-  // ...
+  Nothing = 154,
+  Foresight = 155,
+  Target = 156,
+  Performance = 157,
 }
+
+export const IndicatorValueTypeLabels: Record<IndicatorValueType, string> = {
+  [IndicatorValueType.Nothing]: 'بدون نوع',
+  [IndicatorValueType.Foresight]: 'پیش‌بینی',
+  [IndicatorValueType.Target]: 'هدف',
+  [IndicatorValueType.Performance]: 'عملکرد',
+};
 
 export interface IndicatorValueDto {
   id: string;
   fkIndicatorId: string;
   type: IndicatorValueType;
+  /** TODO: در آینده FK به جدول Lookup (Shifts). فعلاً رشته‌ی آزاد. */
   lkpShift: string;
-  dateTime: string; // ISO date
+  dateTime: string; // ISO date string
   value: number;
   valueCumulative: number;
   description?: string | null;

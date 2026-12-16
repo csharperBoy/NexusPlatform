@@ -4,7 +4,7 @@
  * LAYER    · templates
  * ────────────────────────────────────────────────────────────
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { BaseEntity } from '../api/entities';
 import type { ColumnDef } from '../domain/columns/types';
 import type { FlatStoreConfig, FlatStoreInstance } from '../store/createFlatStore';
@@ -34,18 +34,15 @@ interface GenericMasterDetailPageProps<
   TDetailSearch = unknown,
 > {
   master: MasterDetailPaneConfig<TMaster, TMasterCreate, TMasterUpdate, TMasterSearch>;
-  /**
-   * config فرزند را بر اساس masterId فعلی بساز.
-   * وقتی masterId null است، می‌توانی یک config با api خالی برگردانی (یا از getScope با null استفاده کنی).
-   */
+  /** config فرزند بر اساس masterId فعلی */
   detail: (
     masterId: string | null,
   ) => MasterDetailPaneConfig<TDetail, TDetailCreate, TDetailUpdate, TDetailSearch>;
   /** نسبت عرض پنل‌ها. پیش‌فرض: ['1fr', '1fr'] */
   columnTemplate?: [string, string];
-  /** اگر true، پنل master نمایش داده نمی‌شود (برای relation manager) */
+  /** اگر true، پنل master نمایش داده نمی‌شود */
   showMaster?: boolean;
-  /** عنوان placeholder وقتی هیچ master انتخاب نشده */
+  /** پیام placeholder وقتی هیچ master انتخاب نشده */
   detailPlaceholder?: React.ReactNode;
 }
 
@@ -75,11 +72,14 @@ export function GenericMasterDetailPage<
   TDetailSearch
 >) {
   const [selectedMasterId, setSelectedMasterId] = useState<string | null>(null);
-  const masterIdRef = useRef<string | null>(null);
-  masterIdRef.current = selectedMasterId;
 
-  // ─── Master store ───
-  const masterStoreRef = useRef<FlatStoreInstance<TMaster, TMasterCreate, TMasterUpdate, TMasterSearch> | null>(null);
+  // ─── Master store (یک‌بار، ثابت) ───
+  const masterStoreRef = useRef<FlatStoreInstance<
+    TMaster,
+    TMasterCreate,
+    TMasterUpdate,
+    TMasterSearch
+  > | null>(null);
   if (!masterStoreRef.current) {
     masterStoreRef.current = createFlatStore<TMaster, TMasterCreate, TMasterUpdate, TMasterSearch>({
       ...master.storeConfig,
@@ -87,76 +87,16 @@ export function GenericMasterDetailPage<
     });
   }
 
-  // ─── Detail store (initial config with null master) ───
-  const initialDetailConfig = useMemo(() => detail(null), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const detailStoreRef = useRef<FlatStoreInstance<TDetail, TDetailCreate, TDetailUpdate, TDetailSearch> | null>(null);
-  if (!detailStoreRef.current) {
-    detailStoreRef.current = createFlatStore<TDetail, TDetailCreate, TDetailUpdate, TDetailSearch>({
-      ...initialDetailConfig.storeConfig,
-      columns: initialDetailConfig.columns,
-      autoFetch: false,
-    });
-  }
-
-  // ─── On master change: update detail store's api/mapToCreate + refetch ───
-  useEffect(() => {
-    const store = detailStoreRef.current;
-    if (!store) return;
-
-    if (!selectedMasterId) {
-      store.setState({
-        items: [],
-        initialItems: [],
-        totalCount: 0,
-        selectedIds: new Set(),
-        lastSelectedId: null,
-        newItemIds: new Set(),
-        modifiedIds: new Set(),
-        deletedIds: new Set(),
-        editingRowId: null,
-      });
-      return;
-    }
-
-    const cfg = detail(selectedMasterId);
-
-    const currentPagination = store.getState().pagination;
-
-    store.setState({
-      api: cfg.storeConfig.api,
-      apiOptions: cfg.storeConfig.apiOptions,
-      mapToCreate: cfg.storeConfig.mapToCreate,
-      mapToUpdate: cfg.storeConfig.mapToUpdate,
-      getCreateDefaults: cfg.storeConfig.getCreateDefaults,
-      excelMatchKey: cfg.storeConfig.excelMatchKey,
-      excelParentHeader: cfg.storeConfig.excelParentHeader,
-      excelExportFilename: cfg.storeConfig.excelExportFilename,
-      permissionMode: cfg.storeConfig.permissionMode ?? 'off',
-
-      // reset
-      items: [],
-      initialItems: [],
-      totalCount: 0,
-      selectedIds: new Set(),
-      lastSelectedId: null,
-      newItemIds: new Set(),
-      modifiedIds: new Set(),
-      deletedIds: new Set(),
-      editingRowId: null,
-      pagination: currentPagination
-        ? { ...currentPagination, pageIndex: 0, totalCount: 0 }
-        : null,
-    });
-
-    store.getState().fetchData().catch(console.error);
+  // ─── Detail config بر اساس masterId فعلی ───
+  const detailConfig = useMemo(
+    () => detail(selectedMasterId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedMasterId]);
+    [selectedMasterId],
+  );
 
   const gridStyle: React.CSSProperties = {
     display: 'grid',
-    gridTemplateColumns: showMaster
-      ? columnTemplate.join(' ')
-      : '1fr',
+    gridTemplateColumns: showMaster ? columnTemplate.join(' ') : '1fr',
     gap: '1rem',
   };
 
@@ -177,7 +117,6 @@ export function GenericMasterDetailPage<
                 } else if (ids.size === 0) {
                   setSelectedMasterId(null);
                 }
-                // size > 1 → کاربر multi-select می‌کند، master تغییر نمی‌کند
               }}
             />
           </div>
@@ -186,10 +125,12 @@ export function GenericMasterDetailPage<
         <div className="min-w-0">
           {selectedMasterId || !showMaster ? (
             <GenericCrudPage<TDetail, TDetailCreate, TDetailUpdate, TDetailSearch>
-              title={detail(selectedMasterId).title}
-              columns={detail(selectedMasterId).columns}
-              storeConfig={detail(selectedMasterId).storeConfig}
-              pageFeatures={detail(selectedMasterId).pageFeatures}
+              // ─── key: باعث می‌شود با تغییر master، store کاملاً از نو ساخته شود ───
+              key={selectedMasterId ?? 'no-master'}
+              title={detailConfig.title}
+              columns={detailConfig.columns}
+              storeConfig={detailConfig.storeConfig}
+              pageFeatures={detailConfig.pageFeatures}
               layout="pane"
             />
           ) : (
