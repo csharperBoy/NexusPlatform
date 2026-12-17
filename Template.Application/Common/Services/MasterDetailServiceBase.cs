@@ -128,6 +128,37 @@ public abstract class MasterDetailServiceBase<TDbContext, TDetail, TMaster, TDet
         await Cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
         return result;
     }
+    /// <summary>
+    /// Concrete service باید specification برای batch fetch بسازد.
+    /// مثلاً: <c>new IndicatorValueBatchSpec(masterIds)</c>
+    /// </summary>
+    protected abstract ISpecification<TDetail> CreateBatchListSpec(
+        IReadOnlyList<TMasterKey> masterIds);
+
+    public virtual async Task<Dictionary<TMasterKey, IReadOnlyList<TDetailDto>>> GetBatchAsync(
+        IReadOnlyList<TMasterKey> masterIds, CancellationToken ct = default)
+    {
+        if (masterIds == null || masterIds.Count == 0)
+            return new Dictionary<TMasterKey, IReadOnlyList<TDetailDto>>();
+
+        var payload = new { masterIds };
+        var cacheKey = $"{CacheKeyPrefix}:batch:{JsonSerializer.Serialize(payload)}";
+
+        var cached = await Cache.GetAsync<Dictionary<TMasterKey, IReadOnlyList<TDetailDto>>>(cacheKey);
+        if (cached is not null) return cached;
+
+        var spec = CreateBatchListSpec(masterIds);
+        var entities = await Specs.ListBySpecAsync(spec);
+
+        var result = entities
+            .GroupBy(x => x.GetMasterId())
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<TDetailDto>)g.Select(MapToDto).ToList());
+
+        await Cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
+        return result;
+    }
 
     protected virtual Task ValidateCreateAsync(TDetail entity, CancellationToken ct) => Task.CompletedTask;
     protected virtual Task ValidateUpdateAsync(TDetail entity, CancellationToken ct) => Task.CompletedTask;

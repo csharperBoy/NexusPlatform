@@ -46,3 +46,5 @@ export {
   GenericMasterDetailPage,
   type MasterDetailPaneConfig,
 } from './templates/GenericMasterDetailPage';   // ← NEW
+
+export { createMasterDetailApi, scopeMasterDetailApi, type MasterDetailApi } from './api';

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import type { SelectionListDto } from '../../api/entities';
-import type { AssociationApi } from '../../api';
+import type { BaseEntity, SelectionListDto } from '../../api/entities';
+import type { AssociationApi, MasterDetailApi } from '../../api';
+import type { CrudApi } from '../../api/types';
 
 export type ColumnType =
   | 'text'
@@ -11,7 +12,8 @@ export type ColumnType =
   | 'date'
   | 'boolean'
   | 'tree-select'
-  | 'relation';   // ← NEW
+  | 'relation'
+  | 'detail';  
 
 /**
  * نحوه‌ی ذخیره‌سازی مقدار ستون در draft.
@@ -37,7 +39,25 @@ export interface RelationColumnConfig {
   displayLimit?: number;
   managerColumns?: Array<{ key: string; label: string }>;
 }
+/**
+ * تنظیمات ستون detail (1:N).
+ * تفاوت با relation (M:N):
+ *  - relation: add = انتخاب از موجود (sync)
+ *  - detail:   add = پر کردن فرم (create entity)
+ */
+export interface DetailColumnConfig<TValueDto extends BaseEntity = BaseEntity> {
+  /** API مشترک — همه‌ی متدها masterId را به‌عنوان آرگومان اول می‌گیرند */
+  detailApi: MasterDetailApi<TValueDto, any, any>;
 
+  columns: ColumnDef<TValueDto>[];
+  managerColumns?: Array<{ key: string; label: string }>;
+  summaryFormatter: (value: TValueDto) => string;
+  displayLimit?: number;
+
+  mapToCreate?: (item: TValueDto) => any;
+  mapToUpdate?: (item: TValueDto) => any;
+  getCreateDefaults?: () => Record<string, unknown>;
+}
 export interface ColumnDef<T> {
   /** کلید فیلد در T، یا یک کلید مجازی (virtual column) */
   key: keyof T | string;
@@ -111,4 +131,6 @@ export interface ColumnDef<T> {
   cellDoubleClickTitle?: string;
     /** تنظیمات ستون relation */
   relationConfig?: RelationColumnConfig;
+  
+  detailConfig?: DetailColumnConfig<any>;
 }

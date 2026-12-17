@@ -17,6 +17,7 @@ import { ReadonlyCell } from '../atoms/ReadonlyCell';
 import { RelationInlineField } from '../atoms/RelationInlineField';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { stickyCellStyle, type StickyLayout } from '../sticky';
+import { DetailCell } from '../atoms/DetailCell';
 
 export type CellEditMode = 'open' | 'locked';
 
@@ -49,6 +50,8 @@ export interface FlatRowProps<T extends BaseEntity> {
   onView?: (item: T) => void;
   onCellDoubleClick?: (col: ColumnDef<T>, item: T) => void;
   onOpenRelationManager?: (col: ColumnDef<T>, item: T) => void;
+    onOpenDetailManager?: (col: ColumnDef<T>, item: T) => void;
+
 }
 
 function FlatRowInner<T extends BaseEntity>({
@@ -80,6 +83,7 @@ function FlatRowInner<T extends BaseEntity>({
   onView,
   onCellDoubleClick,
   onOpenRelationManager,
+  onOpenDetailManager,
 }: FlatRowProps<T>) {
   const rowBg = isNew
     ? 'bg-emerald-50/60'
@@ -128,6 +132,7 @@ function FlatRowInner<T extends BaseEntity>({
 
         const isRelation = col.type === 'relation';
         const relationMode = col.relationConfig?.mode ?? 'modal';
+        const isDetail = col.type === 'detail';
 
         return (
           <td
@@ -146,8 +151,13 @@ function FlatRowInner<T extends BaseEntity>({
                 : undefined
             }
           >
-            {isRelation && relationMode === 'inline' ? (
-              // inline mode → همیشه SearchableMultiSelect (disabled when not editable)
+            {isDetail ? (
+              <DetailCell
+                col={col}
+                item={item}
+                onOpenManager={(c, it) => onOpenDetailManager?.(c, it)}
+              />
+            ) : isRelation && relationMode === 'inline' ? (
               <RelationInlineField
                 col={col}
                 item={item}
@@ -156,7 +166,6 @@ function FlatRowInner<T extends BaseEntity>({
                 onFieldChange={onFieldChange}
               />
             ) : isRelation && relationMode === 'modal' ? (
-              // modal mode → tags + ⋯ (opens manager modal)
               <ReadonlyCell
                 col={col}
                 item={item}

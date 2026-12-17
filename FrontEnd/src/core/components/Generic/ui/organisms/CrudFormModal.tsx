@@ -21,9 +21,8 @@ interface CrudFormModalProps<TDto extends BaseEntity> {
   error: string | null;
   onSubmit: (data: Record<string, unknown>) => void;
   onClose: () => void;
-
-  /** اگر داده شود، جایگزین فرم استاندارد می‌شود (بدنه فقط، chrome از ما) */
   formBody?: ReactNode;
+  zIndex?: number;   // ← NEW (پیش‌فرض: 100)
 }
 
 export function CrudFormModal<TDto extends BaseEntity>({
@@ -38,6 +37,7 @@ export function CrudFormModal<TDto extends BaseEntity>({
   onSubmit,
   onClose,
   formBody,
+  zIndex = 100
 }: CrudFormModalProps<TDto>) {
   if (!open) return null;
 
@@ -51,8 +51,7 @@ export function CrudFormModal<TDto extends BaseEntity>({
           : '';
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+    <div style={{ zIndex }} className="fixed inset-0 flex items-center justify-center bg-black/50 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSaving) onClose();
       }}

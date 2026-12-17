@@ -28,6 +28,10 @@ public class IndicatorValueService
 
     protected override string CacheKeyPrefix => "epm:indicatorvalue";
 
+    protected override ISpecification<IndicatorValue> CreateBatchListSpec(
+    IReadOnlyList<Guid> masterIds)
+    => new IndicatorValueBatchSpec(masterIds);
+
     protected override IndicatorValue CreateEntity(CreateIndicatorValueCommand cmd) => new()
     {
         FkIndicatorId = cmd.MasterId,

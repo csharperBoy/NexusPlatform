@@ -27,6 +27,14 @@ import {
 import { enumToSelectionList } from "@/core/helpers/enumHelpers";
 import { useIndicatorManagement } from "../../hooks/useIndicatorManagement";
 import { SearchableSelect } from "@/core/components/Selection/SearchableSelect";
+import { getIndicatorValuesBatch, createIndicatorValueApi, IndicatorValueApi } from '../../api/indicatorValueApi';
+import {
+  IndicatorValueType,
+  IndicatorValueTypeLabels,
+  type IndicatorValueDto,
+  type CreateIndicatorValueCommand,
+  type UpdateIndicatorValueCommand,
+} from '../../models/IndicatorValueTypes';
 
 // ─── Options از enumها (یک‌بار در ماژول، نه در هر render) ───
 const typeOptions: SelectionListDto[] = enumToSelectionList(
@@ -53,7 +61,61 @@ const desirabilityOptions: SelectionListDto[] = enumToSelectionList(
   IndicatorDesirability,
   IndicatorDesirabilityLabels,
 );
+const valueTypeOptions = enumToSelectionList(
+  IndicatorValueType,
+  IndicatorValueTypeLabels,
+);
 
+// ستون‌های فرم/modal مقادیر شاخص
+const indicatorValueColumns: ColumnDef<IndicatorValueDto>[] = [
+  {
+    key: 'type',
+    label: 'نوع',
+    type: 'select',
+    valueType: 'number',
+    staticOptions: valueTypeOptions,
+    required: true,
+    minWidth: 100,
+  },
+  {
+    key: 'lkpShift',
+    label: 'شیفت',
+    type: 'text',
+    required: true,
+    minWidth: 100,
+  },
+  {
+    key: 'dateTime',
+    label: 'تاریخ',
+    type: 'date',
+    required: true,
+    minWidth: 130,
+  },
+  {
+    key: 'value',
+    label: 'مقدار',
+    type: 'number',
+    valueType: 'number',
+    required: true,
+    minWidth: 120,
+  },
+  {
+    key: 'valueCumulative',
+    label: 'مقدار تجمعی',
+    type: 'number',
+    valueType: 'number',
+    required: true,
+    minWidth: 120,
+  },
+  {
+    key: 'description',
+    label: 'توضیحات',
+    type: 'text',
+    required: false,
+    minWidth: 200,
+    cellDoubleClickModal: true,
+  },
+];
 // ─── Columns ─────────────────────────────────────────+
 const columns: ColumnDef<IndicatorDto>[] = [
   { key: 'title', label: 'عنوان', type: 'text', required: true, minWidth: 220, sortable: true },
@@ -68,7 +130,47 @@ const columns: ColumnDef<IndicatorDto>[] = [
     minWidth: 120,
     sortable: false,
   },
-  
+  {
+  key: 'values',
+  label: 'مقادیر',
+  type: 'detail',
+  required: false,
+  minWidth: 200,
+  sortable: false,
+  detailConfig: {
+    detailApi: IndicatorValueApi,   // ← دقیقاً مثل associationApi
+    columns: indicatorValueColumns,
+    managerColumns: [
+      { key: 'type', label: 'نوع' },
+      { key: 'lkpShift', label: 'شیفت' },
+      { key: 'dateTime', label: 'تاریخ' },
+      { key: 'value', label: 'مقدار' },
+      { key: 'valueCumulative', label: 'مقدار تجمعی' },
+    ],
+    summaryFormatter: (v) => {
+      const label = IndicatorValueTypeLabels[v.type as IndicatorValueType] ?? '?';
+      return `${label}: ${v.value}`;
+    },
+    displayLimit: 3,
+    mapToCreate: (v): CreateIndicatorValueCommand => ({
+      type: v.type,
+      lkpShift: String(v.lkpShift ?? ''),
+      dateTime: String(v.dateTime ?? ''),
+      value: Number(v.value ?? 0),
+      valueCumulative: Number(v.valueCumulative ?? 0),
+      description: v.description ?? null,
+    }),
+    mapToUpdate: (v): UpdateIndicatorValueCommand => ({
+      id: v.id,
+      type: v.type,
+      lkpShift: String(v.lkpShift ?? ''),
+      dateTime: String(v.dateTime ?? ''),
+      value: Number(v.value ?? 0),
+      valueCumulative: Number(v.valueCumulative ?? 0),
+      description: v.description ?? null,
+    }),
+  },
+},
   {
     key: 'categoryIds',
     label: 'دسته‌بندی‌ها',

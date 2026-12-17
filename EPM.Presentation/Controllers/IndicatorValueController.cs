@@ -13,6 +13,7 @@ namespace EPM.Presentation.Controllers;
 public class IndicatorValueController : MasterDetailController<
     Guid, Guid, IndicatorValueDto,
     GetIndicatorValuesListQuery,
+    GetIndicatorValuesBatchQuery,   // ← NEW
     CreateIndicatorValueCommand, UpdateIndicatorValueCommand, DeleteIndicatorValueCommand,
     BatchCreateIndicatorValuesCommand, BatchUpdateIndicatorValuesCommand, BatchDeleteIndicatorValuesCommand>
 {

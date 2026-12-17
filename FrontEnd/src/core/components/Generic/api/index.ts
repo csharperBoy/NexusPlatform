@@ -4,4 +4,9 @@ export * from './types';
 export { createCrudApi, type CrudApiConfig } from './createCrudApi';
 
 export { createAssociationApi, type AssociationApi, type AssociationApiConfig, type SyncItem, type AssociationSyncResult } from './createAssociationApi';
-export { createMasterDetailCrudApi, type MasterDetailCrudApiConfig } from './createMasterDetailCrudApi';
+export {
+  createMasterDetailApi,
+  scopeMasterDetailApi,
+  type MasterDetailApiConfig,
+  type MasterDetailApi,
+} from './createMasterDetailCrudApi';

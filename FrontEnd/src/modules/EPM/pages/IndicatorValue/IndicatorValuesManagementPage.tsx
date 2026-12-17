@@ -8,8 +8,10 @@ import {
 } from '@/core/components/Generic';
 import type { IndicatorDto } from '../../models';
 import type {
+    CreateIndicatorValueCommand,
   IndicatorValueDto,
   IndicatorValueType,
+  UpdateIndicatorValueCommand,
 } from '../../models/IndicatorValueTypes';
 import {
   IndicatorValueTypeLabels,
@@ -21,10 +23,6 @@ import {
 } from '../../models/IndicatorTypes';
 import { enumToSelectionList } from '@/core/helpers/enumHelpers';
 import { useIndicatorManagement } from '../../hooks/useIndicatorManagement';
-import {
-  createIndicatorValueStoreConfig,
-  createIndicatorValuePlaceholderStoreConfig,
-} from '../../hooks/useIndicatorValueManagement';
 
 // ─── Enum options ───
 const indicatorTypeOptions = enumToSelectionList(
@@ -35,6 +33,8 @@ const indicatorTypeOptions = enumToSelectionList(
 // ⚠️ اگر IndicatorValueType enum را از فایل IndicatorValueTypes import می‌کنی،
 // باید در enumHelpers سازگار باشد. اینجا مثال:
 import { IndicatorValueType as IVT } from '../../models/IndicatorValueTypes';
+import { IndicatorValueApi } from '../../api/indicatorValueApi';
+import { createIndicatorValueDetailConfig } from '../../hooks/useIndicatorValueManagement';
 const valueTypeOptions = enumToSelectionList(IVT, IndicatorValueTypeLabels);
 
 // ─── Master columns (Indicator — subset برای فضای pane) ───
@@ -187,22 +187,11 @@ export const IndicatorValuesManagementPage: React.FC = () => {
         storeConfig: masterStoreConfig,
         pageFeatures: masterPageFeatures,
       }}
-      detail={(masterId) => {
-        if (!masterId) {
-          return {
-            title: 'مقادیر شاخص',
-            columns: valueColumns,
-            storeConfig: createIndicatorValuePlaceholderStoreConfig(),
-            pageFeatures: detailPageFeatures,
-          };
-        }
-        return {
-          title: 'مقادیر شاخص',
-          columns: valueColumns,
-          storeConfig: createIndicatorValueStoreConfig(masterId),
-          pageFeatures: detailPageFeatures,
-        };
-      }}
+      detail={(masterId) => ({
+        ...createIndicatorValueDetailConfig(),
+        columns: valueColumns,
+        pageFeatures: detailPageFeatures,
+        })}
       detailPlaceholder="برای مشاهده مقادیر، یک شاخص از جدول بالا انتخاب کنید."
     />
   );

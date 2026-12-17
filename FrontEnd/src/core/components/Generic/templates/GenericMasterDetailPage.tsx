@@ -1,14 +1,15 @@
 /**
- * ────────────────────────────────────────────────────────────
- * FEATURES · master-detail, scoped-crud-api
+ * FEATURES · master-detail, master-detail-crud-api
  * LAYER    · templates
- * ────────────────────────────────────────────────────────────
- */
+ * ──────────────────────────────────────────────────────────── */
 import React, { useMemo, useRef, useState } from 'react';
-import type { BaseEntity } from '../api/entities';
+import type { BaseEntity, SelectionListDto } from '../api/entities';
+import type { MasterDetailApi } from '../api/createMasterDetailCrudApi';
+import type { PermissionMode } from '../domain/permissions/checks';
 import type { ColumnDef } from '../domain/columns/types';
 import type { FlatStoreConfig, FlatStoreInstance } from '../store/createFlatStore';
-import { createFlatStore } from '../store';
+import { createFlatStore, scopeMasterDetailApi } from '../store';
+import type { PaginationState, SelectionMode } from '../slices/types';
 import { GenericCrudPage, type GenericCrudPageFeatures } from './GenericCrudPage';
 
 export interface MasterDetailPaneConfig<
@@ -23,6 +24,26 @@ export interface MasterDetailPaneConfig<
   pageFeatures?: GenericCrudPageFeatures<TDto>;
 }
 
+/** Detail configuration — مشابه AssociationApi، singleton */
+export interface DetailPaneConfig<TDetail extends BaseEntity, TDetailCreate, TDetailUpdate> {
+  detailApi: MasterDetailApi<TDetail, TDetailCreate, TDetailUpdate>;
+  title: string;
+  columns: ColumnDef<TDetail>[];
+  pageFeatures?: GenericCrudPageFeatures<TDetail>;
+
+  // ─── optional config ───
+  mapToCreate?: (item: TDetail) => TDetailCreate;
+  mapToUpdate?: (item: TDetail) => TDetailUpdate;
+  getCreateDefaults?: () => Record<string, unknown>;
+  initialPagination?: PaginationState | null;
+  selectionMode?: SelectionMode;
+  selectionApis?: Record<string, () => Promise<SelectionListDto[]>>;
+  excelMatchKey?: string;
+  excelParentHeader?: string;
+  excelExportFilename?: string;
+  permissionMode?: PermissionMode;
+}
+
 interface GenericMasterDetailPageProps<
   TMaster extends BaseEntity,
   TMasterCreate,
@@ -31,18 +52,13 @@ interface GenericMasterDetailPageProps<
   TDetailCreate,
   TDetailUpdate,
   TMasterSearch = unknown,
-  TDetailSearch = unknown,
 > {
   master: MasterDetailPaneConfig<TMaster, TMasterCreate, TMasterUpdate, TMasterSearch>;
-  /** config فرزند بر اساس masterId فعلی */
   detail: (
     masterId: string | null,
-  ) => MasterDetailPaneConfig<TDetail, TDetailCreate, TDetailUpdate, TDetailSearch>;
-  /** نسبت عرض پنل‌ها. پیش‌فرض: ['1fr', '1fr'] */
+  ) => DetailPaneConfig<TDetail, TDetailCreate, TDetailUpdate>;
   columnTemplate?: [string, string];
-  /** اگر true، پنل master نمایش داده نمی‌شود */
   showMaster?: boolean;
-  /** پیام placeholder وقتی هیچ master انتخاب نشده */
   detailPlaceholder?: React.ReactNode;
 }
 
@@ -54,7 +70,6 @@ export function GenericMasterDetailPage<
   TDetailCreate,
   TDetailUpdate,
   TMasterSearch = unknown,
-  TDetailSearch = unknown,
 >({
   master,
   detail,
@@ -68,12 +83,10 @@ export function GenericMasterDetailPage<
   TDetail,
   TDetailCreate,
   TDetailUpdate,
-  TMasterSearch,
-  TDetailSearch
+  TMasterSearch
 >) {
   const [selectedMasterId, setSelectedMasterId] = useState<string | null>(null);
 
-  // ─── Master store (یک‌بار، ثابت) ───
   const masterStoreRef = useRef<FlatStoreInstance<
     TMaster,
     TMasterCreate,
@@ -87,12 +100,32 @@ export function GenericMasterDetailPage<
     });
   }
 
-  // ─── Detail config بر اساس masterId فعلی ───
   const detailConfig = useMemo(
     () => detail(selectedMasterId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectedMasterId],
   );
+
+  // ─── scoped api برای detail ───
+  const detailStoreConfig = useMemo<Omit<
+    FlatStoreConfig<TDetail, TDetailCreate, TDetailUpdate>,
+    'columns'
+  > | null>(() => {
+    if (!selectedMasterId) return null;
+    return {
+      api: scopeMasterDetailApi(detailConfig.detailApi, selectedMasterId),
+      mapToCreate: detailConfig.mapToCreate,
+      mapToUpdate: detailConfig.mapToUpdate,
+      getCreateDefaults: detailConfig.getCreateDefaults,
+      initialPagination: detailConfig.initialPagination,
+      selectionMode: detailConfig.selectionMode,
+      selectionApis: detailConfig.selectionApis,
+      excelMatchKey: detailConfig.excelMatchKey,
+      excelParentHeader: detailConfig.excelParentHeader,
+      excelExportFilename: detailConfig.excelExportFilename,
+      permissionMode: detailConfig.permissionMode,
+    };
+  }, [selectedMasterId, detailConfig]);
 
   const gridStyle: React.CSSProperties = {
     display: 'grid',
@@ -112,24 +145,20 @@ export function GenericMasterDetailPage<
               pageFeatures={master.pageFeatures}
               layout="pane"
               onSelectionChange={(ids) => {
-                if (ids.size === 1) {
-                  setSelectedMasterId(Array.from(ids)[0]);
-                } else if (ids.size === 0) {
-                  setSelectedMasterId(null);
-                }
+                if (ids.size === 1) setSelectedMasterId(Array.from(ids)[0]);
+                else if (ids.size === 0) setSelectedMasterId(null);
               }}
             />
           </div>
         )}
 
         <div className="min-w-0">
-          {selectedMasterId || !showMaster ? (
-            <GenericCrudPage<TDetail, TDetailCreate, TDetailUpdate, TDetailSearch>
-              // ─── key: باعث می‌شود با تغییر master، store کاملاً از نو ساخته شود ───
+          {detailStoreConfig ? (
+            <GenericCrudPage<TDetail, TDetailCreate, TDetailUpdate>
               key={selectedMasterId ?? 'no-master'}
               title={detailConfig.title}
               columns={detailConfig.columns}
-              storeConfig={detailConfig.storeConfig}
+              storeConfig={detailStoreConfig}
               pageFeatures={detailConfig.pageFeatures}
               layout="pane"
             />

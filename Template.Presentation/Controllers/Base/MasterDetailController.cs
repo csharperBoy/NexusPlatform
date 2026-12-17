@@ -1,22 +1,24 @@
-﻿using MediatR;
-using Microsoft.AspNetCore.Mvc;
-using Core.Presentation.Controllers;
+﻿using Core.Presentation.Controllers;
 using Core.Shared.Results;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
 using Template.Application.Abstractions;
 using Template.Application.Common.Commands;
+using Template.Application.Common.Queries;
 using Template.Presentation.Filters;
 
 namespace Template.Presentation.Controllers.Base;
 
 public abstract class MasterDetailController<
     TMasterKey, TDetailKey, TDto,
-    TListQuery,
+    TListQuery, TBatchListQuery,
     TCreateCmd, TUpdateCmd, TDeleteCmd,
     TBatchCreateCmd, TBatchUpdateCmd, TBatchDeleteCmd>
     : BaseController
     where TMasterKey : IEquatable<TMasterKey>
     where TDetailKey : IEquatable<TDetailKey>
     where TListQuery : class, IRequest<Result<PagedResult<TDto>>>, IHasMasterId<TMasterKey>, new()
+    where TBatchListQuery : GetMasterDetailBatchQuery<TMasterKey, TDto>, new()
     where TDto : class
     where TCreateCmd : CreateMasterCommand<TMasterKey, TDetailKey>
     where TUpdateCmd : UpdateMasterCommand<TMasterKey, TDetailKey>
@@ -31,6 +33,22 @@ public abstract class MasterDetailController<
         [FromRoute] TMasterKey masterId, [FromQuery] TListQuery? request = null)
     {
         var query = (TListQuery)(request ?? new TListQuery()).WithMasterId(masterId);
+        var result = await Mediator.Send(query);
+        return HandleResult(result);
+    }
+
+    /// <summary>
+    /// batch fetch برای چند masterId — برای ستون detail در جدول master.
+    /// </summary>
+    [HttpPost("GetListBatch")]
+    [AuthorizeResourceByKey("View")]
+    public virtual async Task<IActionResult> GetListBatch(
+        [FromBody] IReadOnlyList<TMasterKey>? masterIds)
+    {
+        var query = new TBatchListQuery
+        {
+            MasterIds = masterIds ?? Array.Empty<TMasterKey>()
+        };
         var result = await Mediator.Send(query);
         return HandleResult(result);
     }

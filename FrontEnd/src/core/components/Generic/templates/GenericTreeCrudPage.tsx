@@ -55,6 +55,8 @@ import { CrudBulkDeleteModal } from '../ui/organisms/CrudBulkDeleteModal';
 import { CrudNavigationBlocker } from '../ui/organisms/CrudNavigationBlocker';
 import { useCrudExcel } from '../hooks';
 import { CrudCellContentModal } from '../ui';
+import { useCrudDetailData } from '../hooks';
+import { CrudDetailManagerModal } from '../ui/organisms/CrudDetailManagerModal';
 export interface GenericTreeCrudPageFeatures<TDto extends HierarchicalEntity = HierarchicalEntity> {
   enableAddAsRoot?: boolean;
   enableInlineAddChild?: boolean;
@@ -211,6 +213,10 @@ const [relationModal, setRelationModal] = useState<{
   col: ColumnDef<TDto>;
   item: TDto;
 } | null>(null);
+const [detailModal, setDetailModal] = useState<{
+  col: ColumnDef<TDto>;
+  item: TDto;
+} | null>(null);
   const {
     items, isLoading, error: dataError, permissionMode, hasMore, loadMore, fetchData,refresh
   } = useCrudData<TDto, any, any>();
@@ -270,6 +276,12 @@ const {
   },
   [],
 );
+const handleOpenDetailManager = useCallback(
+  (col: ColumnDef<TDto>, item: TDto) => {
+    setDetailModal({ col, item });
+  },
+  [],
+);
 useUnsavedChangesGuard({
   hasChanges,
   enabled: guardUnsavedChanges,
@@ -295,18 +307,23 @@ useUnsavedChangesGuard({
     () => displayedRows.map((r) => r.node),
     [displayedRows],
   );
-  const { enrichedItems, refresh: refreshRelationData } = useCrudRelationData(
-    flatNodes,
-    tableColumns,
-  );
+const {
+  enrichedItems: afterRelation,
+  refresh: refreshRelationData,
+} = useCrudRelationData(flatNodes, tableColumns);
 
-  const enrichedRows = useMemo(() => {
-    const map = new Map(enrichedItems.map((it) => [it.id, it]));
-    return displayedRows.map((r) => ({
-      ...r,
-      node: map.get(r.node.id) ?? r.node,
-    }));
-  }, [displayedRows, enrichedItems]);
+const { enrichedItems, refresh: refreshDetailData } = useCrudDetailData(
+  afterRelation,
+  tableColumns,
+);
+
+const enrichedRows = useMemo(() => {
+  const map = new Map(enrichedItems.map((it) => [it.id, it]));
+  return displayedRows.map((r) => ({
+    ...r,
+    node: map.get(r.node.id) ?? r.node,
+  }));
+}, [displayedRows, enrichedItems]);
   const {
   isImporting, isExporting, excelError, excelSuccessMessage,
   importFromExcel, exportToExcel, downloadExcelTemplate,
@@ -699,6 +716,7 @@ const tableToolbar = (
             onView={handleView}
             onCellDoubleClick={handleCellDoubleClick}
   onOpenRelationManager={handleOpenRelationManager}
+
           />
         );
       }}
@@ -752,6 +770,21 @@ const tableToolbar = (
           onClose={() => setRelationModal(null)}
         />
       )}
+      {detailModal && (
+  <CrudDetailManagerModal<TDto>
+    open
+    parentId={detailModal.item.id}
+    parentTitle={String(
+      (detailModal.item as any).title ??
+        (detailModal.item as any).name ??
+        detailModal.item.id,
+    )}
+    col={detailModal.col}
+    selectionLists={selectionLists}
+    onClose={() => setDetailModal(null)}
+    onChanged={() => refreshDetailData()}
+  />
+)}
       <CrudBulkDeleteModal
         open={bulkDeleteOpen}
         count={selectedIds.size}
@@ -886,7 +919,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
             rowDoubleClickAction={rowDoubleClickAction}
             onView={handleView}
             onCellDoubleClick={handleCellDoubleClick}
-            
+              onOpenDetailManager={handleOpenDetailManager}
+              
   onOpenRelationManager={handleOpenRelationManager}
               />
             );

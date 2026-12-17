@@ -1,23 +1,24 @@
 // src/modules/EPM/api/indicatorValueApi.ts
-import { createMasterDetailCrudApi } from '@/core/components/Generic/api';
+import { createMasterDetailApi } from '@/core/components/Generic';
 import { authPermissionsFetcher } from '@/core/api/authPermissions';
 import type {
   IndicatorValueDto,
   CreateIndicatorValueCommand,
   UpdateIndicatorValueCommand,
-} from '../models';
+} from '../models/IndicatorValueTypes';
 
-export function createIndicatorValueApi(masterId: string) {
-  return createMasterDetailCrudApi<
-    IndicatorValueDto,
-    CreateIndicatorValueCommand,
-    UpdateIndicatorValueCommand
-  >({
-    moduleName: 'epm',
-    resourcePath: 'IndicatorValue',
-    apiPrefix: '/api/epm',
-    masterId,
-    resourceKey: 'epm.indicatorvalue',
-    permissionsFetcher: authPermissionsFetcher,
-  });
-}
+/**
+ * API مشترک برای IndicatorValue — مثل IndicatorCategoryApi.
+ * یک singleton؛ همه‌ی متدها masterId را به‌عنوان آرگومان اول می‌گیرند.
+ */
+export const IndicatorValueApi = createMasterDetailApi<
+  IndicatorValueDto,
+  CreateIndicatorValueCommand,
+  UpdateIndicatorValueCommand
+>({
+  moduleName: 'epm',
+  resourcePath: 'IndicatorValue',
+  apiPrefix: '/api/epm',
+  resourceKey: 'epm.indicatorvalue',
+  permissionsFetcher: authPermissionsFetcher,
+});

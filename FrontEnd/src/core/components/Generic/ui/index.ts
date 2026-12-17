@@ -5,7 +5,7 @@ export { ReadonlyCell } from './atoms/ReadonlyCell';
 export { StatusBadge } from './atoms/StatusBadge';
 export { RelationInlineField } from './atoms/RelationInlineField';
 export { RelationModalField } from './atoms/RelationModalField';
-
+export { DetailCell } from './atoms/DetailCell';
 // Molecules
 export { GenericCrudForm } from './molecules/GenericCrudForm';
 export { CrudBanners } from './molecules/CrudBanners';
@@ -30,6 +30,7 @@ export { CrudUnsavedChangesModal } from './organisms/CrudUnsavedChangesModal';
 export { CrudNavigationBlocker } from './organisms/CrudNavigationBlocker';
 export { CrudCellContentModal } from './organisms/CrudCellContentModal';
 export { CrudRelationManagerModal } from './organisms/CrudRelationManagerModal';
+export { CrudDetailManagerModal } from './organisms/CrudDetailManagerModal';
 // Rows
 export { FlatRow } from './rows/FlatRow';
 export { TreeRow } from './rows/TreeRow';

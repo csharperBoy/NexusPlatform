@@ -11,6 +11,9 @@ import { useCrudRelationData } from '../hooks';
 import { CrudTableShell,CrudDeleteModal ,CrudFormModal ,CrudFormPageShell,CrudPagination, FlatRow , CrudBulkDeleteModal , CrudNavigationBlocker , CrudPageShell , CrudTableToolbar , CrudSearchBar , CrudServerFilterBar, CrudExcelToolbar, CrudRelationManagerModal } from '../ui';
 import { useRelationFormValues } from '../hooks';
 import { canEditField } from '../domain';
+import { useCrudDetailData } from '../hooks';
+import { DetailCell } from '../ui/atoms/DetailCell';
+import { CrudDetailManagerModal } from '../ui/organisms/CrudDetailManagerModal';
 import {
   CrudProvider,
   createFlatStore,
@@ -273,9 +276,23 @@ const excelToolbar = (enableExcelImport || enableExcelExport || enableExcelTempl
 
   const tableColumns = useMemo(() => columns.filter((c) => !c.hideInTable), [columns]);
   const canCreate = canCreateResource(permissionMode, resourcePermissions);
-  const { enrichedItems, refresh: refreshRelationData } = useCrudRelationData(
+const { enrichedItems: afterRelation, refresh: refreshRelationData } = useCrudRelationData(
   pagedItems,
   tableColumns,
+);
+const { enrichedItems, refresh: refreshDetailData } = useCrudDetailData(
+  afterRelation,
+  tableColumns,
+);
+const [detailModal, setDetailModal] = useState<{
+  col: ColumnDef<TDto>;
+  item: TDto;
+} | null>(null);
+const handleOpenDetailManager = useCallback(
+  (col: ColumnDef<TDto>, item: TDto) => {
+    setDetailModal({ col, item });
+  },
+  [],
 );
   // ─── effect: refetch on page/filter change (server mode) ───
   const pageIndexForEffect = paginationMode === 'server' ? (pagination?.pageIndex ?? 0) : 0;
@@ -514,6 +531,8 @@ const tableToolbar = (
             onCellDoubleClick={handleCellDoubleClick}
             
   onOpenRelationManager={handleOpenRelationManager}
+  
+  onOpenDetailManager={handleOpenDetailManager}
         />
       )}
     />
@@ -563,6 +582,21 @@ const tableToolbar = (
     parentId={relationModal.item.id}
     onSynced={refreshRelationData}
     onClose={() => setRelationModal(null)}
+  />
+)}
+{detailModal && (
+  <CrudDetailManagerModal<TDto>
+    open
+    parentId={detailModal.item.id}
+    parentTitle={String(
+      (detailModal.item as any).title ??
+        (detailModal.item as any).name ??
+        detailModal.item.id,
+    )}
+    col={detailModal.col}
+    selectionLists={selectionLists}
+    onClose={() => setDetailModal(null)}
+    onChanged={() => refreshDetailData()}
   />
 )}
  <CrudBulkDeleteModal
