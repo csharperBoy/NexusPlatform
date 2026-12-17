@@ -21,7 +21,7 @@ export function useCrudDetailData<T extends BaseEntity>(
   const [refreshTick, setRefreshTick] = useState(0);
 
   const detailColumns = useMemo(
-    () => columns.filter((c) => c.type === 'detail' && c.detailConfig?.batchFetcher),
+    () => columns.filter((c) => c.type === 'detail' && c.detailConfig?.detailApi),
     [columns],
   );
 

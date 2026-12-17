@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { BaseEntity, SelectionListDto } from '../../api/entities';
-import type { AssociationApi, MasterDetailApi } from '../../api';
+import type { AssociationApi } from '../../api';
+import type { MasterDetailApi } from '../../api/createMasterDetailCrudApi';
 import type { CrudApi } from '../../api/types';
 
 export type ColumnType =
