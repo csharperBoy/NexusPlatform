@@ -154,7 +154,10 @@ export interface FormSlice<TDto extends BaseEntity> {
   openViewForm: (item: TDto, opts?: { presentation?: FormPresentation }) => void;   // ← NEW
   closeForm: () => void;
   setFormPresentation: (p: FormPresentation) => void;
-  submitForm: (data: Record<string, unknown>) => Promise<void>;
+  submitForm: (
+  data: Record<string, unknown>,
+  pendingDetails?: Record<string, any[]>,
+) => Promise<void>;
 }
 
 // ─── Tree ──────────────────────────────────────────────

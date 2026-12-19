@@ -19,7 +19,10 @@ interface CrudFormPageShellProps<TDto extends BaseEntity> {
   fieldPermissions?: Record<string, boolean>;
   isSaving: boolean;
   error: string | null;
-  onSubmit: (data: Record<string, unknown>) => void;
+  onSubmit: (
+    data: Record<string, unknown>,
+    pendingDetails?: Record<string, any[]>,
+  ) => void;
   onCancel: () => void;
   formBody?: ReactNode;
 }

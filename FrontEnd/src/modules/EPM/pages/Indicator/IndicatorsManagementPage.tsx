@@ -253,6 +253,16 @@ const columns: ColumnDef<IndicatorDto>[] = [
     minWidth: 130,
     sortable: false,   // ← غیرفعال
   },
+   {
+    key: 'lkpForm',
+    label: 'فرم',
+    type: 'text',
+    required: false,
+    // hideInTable: true,
+    cellDoubleClickModal: true,
+    minWidth: 50,
+    sortable: false,   // ← غیرفعال
+  },
   {
     key: 'description',
     label: 'توضیحات',

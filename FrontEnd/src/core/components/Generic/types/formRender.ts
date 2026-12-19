@@ -34,7 +34,10 @@ export interface FormRenderContext<TDto extends BaseEntity> {
    * - permission checks اعمال می‌شود
    * - offline queue پشتیبانی می‌شود
    */
-  onSubmit: (data: Record<string, unknown>) => void | Promise<void>;
+  onSubmit: (
+  data: Record<string, unknown>,
+  pendingDetails?: Record<string, any[]>,
+) => void | Promise<void>;
 
   /** بستن فرم بدون ذخیره */
   onCancel: () => void;

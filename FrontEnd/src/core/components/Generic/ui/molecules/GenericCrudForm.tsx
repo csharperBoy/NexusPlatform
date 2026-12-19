@@ -1,6 +1,6 @@
 /**
  * FEATURES · generic-crud-form, form-modal, form-page, relation-column,
- *            detail-column, view-mode
+ *            detail-column, view-mode, staged-detail
  * LAYER    · ui/molecules
  * ──────────────────────────────────────────────────────────── */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -21,7 +21,10 @@ interface GenericCrudFormProps<TDto extends BaseEntity> {
   fieldPermissions?: Record<string, boolean>;
   isSaving: boolean;
   error: string | null;
-  onSubmit: (data: Record<string, unknown>) => void;
+  onSubmit: (
+    data: Record<string, unknown>,
+    pendingDetails?: Record<string, any[]>,
+  ) => void;
   onCancel: () => void;
 }
 
@@ -37,12 +40,10 @@ export function GenericCrudForm<TDto extends BaseEntity>({
   onCancel,
 }: GenericCrudFormProps<TDto>) {
   const isViewMode = mode === 'view';
+  const isAddMode = mode === 'add';
 
   const visibleColumns = useMemo(() => {
     return columns.filter((col) => {
-      // ─── detail در add: مخفی (نمی‌شود قبل از ساخت master مدیریت کرد) ───
-      if (mode === 'add' && col.type === 'detail') return false;
-
       if (mode === 'add') {
         if (col.editableInAdd === false) return false;
         if (col.editableInAdd === true) return true;
@@ -63,14 +64,12 @@ export function GenericCrudForm<TDto extends BaseEntity>({
   const [detailModal, setDetailModal] = useState<{ col: ColumnDef<TDto> } | null>(null);
   const [detailItems, setDetailItems] = useState<Record<string, any[]>>({});
   const [detailRefreshTick, setDetailRefreshTick] = useState(0);
+  const [pendingDetails, setPendingDetails] = useState<Record<string, any[]>>({});
 
-  // ─── init values ───
   useEffect(() => {
     const init: Record<string, unknown> = {};
     visibleColumns.forEach((col) => {
-      // detail در values نیست (از detailItems جدا مدیریت می‌شود)
       if (col.type === 'detail') return;
-
       const key = String(col.key);
       const v = initialValues?.[key];
       if (v !== undefined) {
@@ -91,9 +90,10 @@ export function GenericCrudForm<TDto extends BaseEntity>({
     });
     setValues(init);
     setTouched({});
+    setPendingDetails({});
   }, [initialValues, visibleColumns]);
 
-  // ─── fetch detail items (edit/view) ───
+  // fetch detail items (edit/view only)
   useEffect(() => {
     if (mode !== 'edit' && mode !== 'view') {
       setDetailItems({});
@@ -120,11 +120,15 @@ export function GenericCrudForm<TDto extends BaseEntity>({
     ).then((results) => {
       if (cancelled) return;
       const next: Record<string, any[]> = {};
-      results.forEach((r) => { next[r.colKey] = r.items; });
+      results.forEach((r) => {
+        next[r.colKey] = r.items;
+      });
       setDetailItems(next);
     });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [mode, initialValues?.id, columns, detailRefreshTick]);
 
   const setField = (key: string, value: unknown) => {
@@ -133,7 +137,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
 
   const missingRequired = useMemo(() => {
     return visibleColumns.filter((col) => {
-      if (col.type === 'detail') return false;   // detail required ندارد
+      if (col.type === 'detail') return false;
       if (!col.required) return false;
       const v = values[String(col.key)];
       if (v == null) return true;
@@ -147,7 +151,10 @@ export function GenericCrudForm<TDto extends BaseEntity>({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isViewMode) { onCancel(); return; }
+    if (isViewMode) {
+      onCancel();
+      return;
+    }
 
     const allTouched: Record<string, boolean> = {};
     visibleColumns.forEach((c) => {
@@ -157,7 +164,6 @@ export function GenericCrudForm<TDto extends BaseEntity>({
     setTouched(allTouched);
     if (!canSubmit) return;
 
-    // payload — بدون detail keys (خودشان در values نیستند)
     const payload: Record<string, unknown> = { ...values };
     visibleColumns.forEach((col) => {
       if (col.type === 'detail') return;
@@ -167,7 +173,11 @@ export function GenericCrudForm<TDto extends BaseEntity>({
       }
     });
 
-    onSubmit(payload);
+    const detailsToPass =
+      isAddMode && Object.keys(pendingDetails).length > 0
+        ? pendingDetails
+        : undefined;
+    onSubmit(payload, detailsToPass);
   };
 
   const parentTitleForModal = useMemo(() => {
@@ -183,7 +193,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
     return 'ویرایش رکورد';
   }, [values, columns, mode]);
 
-  const parentIdForModal = (initialValues?.id as string | undefined) ?? undefined;
+  const parentIdForModal = (initialValues?.id as string | undefined) ?? null;
 
   return (
     <>
@@ -197,6 +207,10 @@ export function GenericCrudForm<TDto extends BaseEntity>({
 
             if (isDetail) {
               const colEditable = !isViewMode && fieldPermissions?.[key] !== false;
+              const items = isAddMode
+                ? pendingDetails[key] ?? []
+                : detailItems[key] ?? [];
+
               return (
                 <div key={key} className="flex flex-col gap-1">
                   <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -204,17 +218,17 @@ export function GenericCrudForm<TDto extends BaseEntity>({
                   </label>
                   <DetailModalField
                     col={col}
-                    items={detailItems[key] ?? []}
-                    disabled={isSaving || isViewMode}
-                    onOpenManager={() => {
-                      if (colEditable) setDetailModal({ col });
-                      else if (isViewMode) setDetailModal({ col }); // view: readonly modal
-                    }}
+                    items={items}
+                    disabled={isSaving}
+                    onOpenManager={() => setDetailModal({ col })}
                   />
                   {col.formHint && (
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       {col.formHint}
                     </p>
+                  )}
+                  {!colEditable && !isViewMode && (
+                    <p className="text-xs text-gray-400">(فقط مشاهده)</p>
                   )}
                 </div>
               );
@@ -287,7 +301,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
         </div>
       </form>
 
-      {/* ─── relation manager modal (staged) ─── */}
+      {/* relation manager modal (staged) */}
       {relationModal && (() => {
         const colKey = String(relationModal.col.key);
         const currentIds = (values[colKey] as string[] | undefined) ?? [];
@@ -300,7 +314,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
             col={relationModal.col}
             selectionLists={selectionLists}
             editable={colEditable}
-            parentId={parentIdForModal}
+            parentId={parentIdForModal ?? undefined}
             isStaged
             initialIds={currentIds}
             onApply={(ids) => {
@@ -312,24 +326,37 @@ export function GenericCrudForm<TDto extends BaseEntity>({
         );
       })()}
 
-      {/* ─── detail manager modal (immediate) ─── */}
+      {/* detail manager modal (staged for add, immediate for edit/view) */}
       {detailModal && (() => {
-        const parentId = parentIdForModal;
-        if (!parentId) return null;   // shouldn't happen (add mode hidden)
-
         const colKey = String(detailModal.col.key);
         const colEditable = !isViewMode && fieldPermissions?.[colKey] !== false;
+        const isStaged = isAddMode;
 
         return (
           <CrudDetailManagerModal<TDto>
             open
-            parentId={parentId}
+            parentId={isStaged ? null : parentIdForModal}
             parentTitle={parentTitleForModal}
             col={detailModal.col}
             selectionLists={selectionLists}
             editable={colEditable}
+            isStaged={isStaged}
+            initialItems={isStaged ? pendingDetails[colKey] ?? [] : undefined}
+            onApply={
+              isStaged
+                ? (items) =>
+                    setPendingDetails((prev) => ({
+                      ...prev,
+                      [colKey]: items,
+                    }))
+                : undefined
+            }
             onClose={() => setDetailModal(null)}
-            onChanged={() => setDetailRefreshTick((t) => t + 1)}
+            onChanged={
+              !isStaged
+                ? () => setDetailRefreshTick((t) => t + 1)
+                : undefined
+            }
           />
         );
       })()}

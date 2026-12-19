@@ -1,5 +1,5 @@
 /**
- * FEATURES · form-modal, form-page, view-mode, relation-column,
+ * FEATURES · form-modal, form-page, view-mode, relation-column, detail-column,
  *            offline-queue
  * LAYER    · slices
  * ────────────────────────────────────────────────────────────
@@ -9,11 +9,6 @@ import type { BaseEntity } from '../api/entities';
 import type { FormSlice, FormPresentation } from './types';
 import type { CrudBaseState } from './storeType';
 
-/**
- * sync رابطه‌ها برای یک entity.
- * direction از relationConfig خوانده می‌شود (پیش‌فرض: 'rights').
- * خطا در sync هرگز throw نمی‌شود (فقط log) — چون update/create اصلی موفق بوده.
- */
 async function syncRelations<T>(
   relationCols: any[],
   relationValues: Record<string, string[]>,
@@ -31,7 +26,7 @@ async function syncRelations<T>(
       const api = col.relationConfig.associationApi;
 
       try {
-        const syncFn = direction === 'lefts' ? api.syncLefts : api.sync;
+        const syncFn = direction === 'lefts' ? api.syncLefts : api.syncRights;
         await syncFn(
           entityId,
           ids.map((id: string) => ({ id, description: null })),
@@ -41,6 +36,55 @@ async function syncRelations<T>(
       }
     }),
   );
+}
+
+/**
+ * Sync استیج‌شده‌ی detail items بعد از ساخت master.
+ * در add mode، detail‌ها tempId دارند (هنوز روی سرور نیستند). بعد از api.create
+ * و گرفتن masterId واقعی، با batchCreate همه را می‌سازیم.
+ */
+async function syncStagedDetails<T>(
+  columns: any[],
+  pendingDetails: Record<string, any[]>,
+  masterId: string,
+): Promise<void> {
+  const detailCols = columns.filter(
+    (c) => c.type === 'detail' && c.detailConfig?.detailApi,
+  );
+  if (detailCols.length === 0) return;
+
+  const tasks: Promise<void>[] = [];
+
+  for (const col of detailCols) {
+    const colKey = String(col.key);
+    const items = pendingDetails[colKey];
+    if (!items || items.length === 0) continue;
+
+    const cfg = col.detailConfig!;
+    const cmds = items.map((item: any) => {
+      const draft = { ...(cfg.getCreateDefaults?.() ?? {}), ...item };
+      delete draft.id;
+      return cfg.mapToCreate ? cfg.mapToCreate(draft) : draft;
+    });
+
+    tasks.push(
+      cfg.detailApi
+        .batchCreate(masterId, cmds)
+        .then((res: any) => {
+          if (!res?.succeeded) {
+            console.error(
+              `[formSlice] batchCreate detail ${colKey} returned failed:`,
+              res,
+            );
+          }
+        })
+        .catch((e: any) => {
+          console.error(`[formSlice] batchCreate detail ${colKey} failed:`, e);
+        }),
+    );
+  }
+
+  await Promise.all(tasks);
 }
 
 export const createFormSlice = <
@@ -104,14 +148,13 @@ export const createFormSlice = <
   setFormPresentation: (presentation: FormPresentation) =>
     set({ formPresentation: presentation }),
 
-  submitForm: async (data) => {
+  submitForm: async (data, pendingDetails) => {
     const state = get();
     if (state.formMode === 'closed' || state.formMode === 'view') return;
 
     set({ isFormSaving: true, formError: null });
 
     try {
-      // ─── جدا کردن relation fields از normal data ───
       const relationCols = state.columns.filter(
         (c) => c.type === 'relation' && c.relationConfig?.associationApi,
       );
@@ -143,15 +186,22 @@ export const createFormSlice = <
         const res = await state.api.create(cmd, state.apiOptions);
         const newItem = { ...draft, id: res.id } as TDto;
 
-        // ─── sync relations ───
-        // اگر offline queue شد، tempId در سرور وجود ندارد → sync بی‌معنی است.
-        // کاربر باید بعد از آنلاین شدن، ارتباطات را دوباره اعمال کند.
         if (!res.offlineQueued) {
+          // sync relations
           await syncRelations(relationCols, relationValues, res.id);
-        } else if (relationCols.length > 0) {
-          console.warn(
-            '[formSlice] offline create — relations not synced (user must re-apply after online).',
-          );
+
+          // sync staged details
+          if (pendingDetails && Object.keys(pendingDetails).length > 0) {
+            await syncStagedDetails(state.columns, pendingDetails, res.id);
+          }
+        } else {
+          const hasRels = relationCols.length > 0;
+          const hasDetails = pendingDetails && Object.keys(pendingDetails).length > 0;
+          if (hasRels || hasDetails) {
+            console.warn(
+              '[formSlice] offline create — relations/details not synced.',
+            );
+          }
         }
 
         set((s) => ({
@@ -169,7 +219,7 @@ export const createFormSlice = <
           formParentId: null,
           isFormSaving: false,
           successMessage: res.offlineQueued
-            ? 'ارتباط قطع است. رکورد در صف ذخیره شد (ارتباطات ذخیره نشد — بعداً اعمال کنید).'
+            ? 'ارتباط قطع است. رکورد در صف ذخیره شد.'
             : 'رکورد جدید ثبت شد.',
         }));
 
@@ -185,8 +235,7 @@ export const createFormSlice = <
 
       const updated = { ...target, ...normalData } as TDto;
 
-      // ─── new item (inline draft — هنوز در سرور نیست) ───
-      // sync انجام نمی‌شود. در saveSlice (batch save) با realId انجام خواهد شد.
+      // new item (inline draft)
       if (state.newItemIds.has(target.id)) {
         set((s) => ({
           items: s.items.map((it) => (it.id === target.id ? updated : it)),
@@ -197,16 +246,12 @@ export const createFormSlice = <
         return;
       }
 
-      // ─── existing item ───
       const cmd = state.mapToUpdate
         ? state.mapToUpdate(updated)
         : (updated as unknown as TUpdateCmd);
 
       await state.api.update(target.id, cmd, state.apiOptions);
 
-      // ─── sync relations ───
-      // اگر offline بود، update و sync هر دو به queue می‌روند (به ترتیب)
-      // و در processQueue به ترتیب اجرا می‌شوند → درست.
       await syncRelations(relationCols, relationValues, target.id);
 
       set((s) => ({
