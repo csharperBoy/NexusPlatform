@@ -1,8 +1,9 @@
 /**
- * FEATURES · table-row, row-lock, permissions, relation-column, inline-mode
+ * FEATURES · table-row, row-lock, permissions, relation-column, detail-column,
+ *            inline-mode, validation
  * LAYER    · ui/rows
- */
-import React from 'react';
+ * ──────────────────────────────────────────────────────────── */
+import React, { useMemo } from 'react';
 import type { BaseEntity, SelectionListDto } from '../../api';
 import type { ResourcePermissions } from '../../api/types';
 import {
@@ -11,13 +12,14 @@ import {
   canEditRow,
   canDeleteRow,
   canEditField,
+  validateField,
 } from '../../domain';
 import { CrudCell } from '../atoms/CrudCell';
 import { ReadonlyCell } from '../atoms/ReadonlyCell';
 import { RelationInlineField } from '../atoms/RelationInlineField';
+import { DetailCell } from '../atoms/DetailCell';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { stickyCellStyle, type StickyLayout } from '../sticky';
-import { DetailCell } from '../atoms/DetailCell';
 
 export type CellEditMode = 'open' | 'locked';
 
@@ -50,8 +52,7 @@ export interface FlatRowProps<T extends BaseEntity> {
   onView?: (item: T) => void;
   onCellDoubleClick?: (col: ColumnDef<T>, item: T) => void;
   onOpenRelationManager?: (col: ColumnDef<T>, item: T) => void;
-    onOpenDetailManager?: (col: ColumnDef<T>, item: T) => void;
-
+  onOpenDetailManager?: (col: ColumnDef<T>, item: T) => void;
 }
 
 function FlatRowInner<T extends BaseEntity>({
@@ -106,6 +107,31 @@ function FlatRowInner<T extends BaseEntity>({
   const canEditThisRow = isNew || canEditRow(item, permissionMode, resourcePermissions);
   const canDeleteThisRow = !isNew && canDeleteRow(item, permissionMode, resourcePermissions);
 
+  // ─── validation errors برای cellهای قابل ویرایش ───
+  const rowErrors = useMemo<Record<string, string>>(() => {
+    const errs: Record<string, string> = {};
+    if (!rowInEditMode) return errs;
+
+    for (const col of columns) {
+      if (col.type === 'detail') continue;
+      if (col.editable === false) continue;
+
+      const editable =
+        isNew || canEditField(item, col, permissionMode, resourcePermissions);
+      if (!editable) continue;
+
+      const err = validateField(
+        col,
+        (item as Record<string, unknown>)[String(col.key)],
+        item as Record<string, unknown>,
+      );
+      if (err) errs[String(col.key)] = err;
+    }
+    return errs;
+  }, [columns, item, rowInEditMode, isNew, permissionMode, resourcePermissions]);
+
+  const hasRowErrors = Object.keys(rowErrors).length > 0;
+
   return (
     <tr
       className={`group transition-colors cursor-pointer ${rowBg}`}
@@ -130,9 +156,9 @@ function FlatRowInner<T extends BaseEntity>({
           isNew ||
           (rowInEditMode && canEditField(item, col, permissionMode, resourcePermissions));
 
+        const isDetail = col.type === 'detail';
         const isRelation = col.type === 'relation';
         const relationMode = col.relationConfig?.mode ?? 'modal';
-        const isDetail = col.type === 'detail';
 
         return (
           <td
@@ -178,6 +204,7 @@ function FlatRowInner<T extends BaseEntity>({
                 item={item}
                 selectionLists={selectionLists}
                 onFieldChange={onFieldChange}
+                error={rowErrors[String(col.key)]}
               />
             ) : (
               <ReadonlyCell
@@ -223,12 +250,17 @@ function FlatRowInner<T extends BaseEntity>({
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
-                title="تایید"
+                title={hasRowErrors ? 'برخی فیلدها خطا دارند' : 'تایید'}
+                disabled={hasRowErrors}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onCommitRowEdit();
+                  if (!hasRowErrors) onCommitRowEdit();
                 }}
-                className="p-1.5 text-emerald-600 hover:bg-emerald-100 rounded-lg"
+                className={`p-1.5 rounded-lg ${
+                  hasRowErrors
+                    ? 'text-gray-300 cursor-not-allowed'
+                    : 'text-emerald-600 hover:bg-emerald-100'
+                }`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />

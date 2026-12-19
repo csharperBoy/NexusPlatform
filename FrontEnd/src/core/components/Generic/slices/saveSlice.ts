@@ -1,14 +1,15 @@
 /**
  * FEATURES · batch-save, save-strategy, relation-column, offline-queue,
- *            pagination-modes
+ *            pagination-modes, validation
  * LAYER    · slices
- * ────────────────────────────────────────────────────────────
- */
+ * ──────────────────────────────────────────────────────────── */
 import type { StateCreator } from 'zustand';
 import type { BaseEntity } from '../api/entities';
 import type { SaveSlice } from './types';
 import type { CrudBaseState } from './storeType';
 import type { SaveStrategy } from '../domain/save/types';
+import { validateField } from '../domain/validation';
+import { canEditField } from '../domain/permissions/checks';
 
 export const createSaveSlice = <
   TDto extends BaseEntity,
@@ -32,7 +33,44 @@ export const createSaveSlice = <
     set({ saving: true, saveError: null, successMessage: null });
 
     try {
-      // ═══════ ۱. اجرای strategy (batchCreate / batchUpdate / batchDelete) ═══════
+      // ═══════ ۰. validate new + modified ═══════
+      const validationErrors: string[] = [];
+      const allIds = [
+        ...Array.from(state.newItemIds),
+        ...Array.from(state.modifiedIds),
+      ];
+      for (const id of allIds) {
+        const item = state.items.find((it) => it.id === id);
+        if (!item) continue;
+
+        for (const col of state.columns) {
+          if (col.type === 'detail') continue;
+          if (col.editable === false) continue;
+          if (!canEditField(item, col, state.permissionMode, state.resourcePermissions)) {
+            continue;
+          }
+
+          const err = validateField(
+            col,
+            (item as Record<string, unknown>)[String(col.key)],
+            item as Record<string, unknown>,
+          );
+          if (err) {
+            validationErrors.push(`${col.label}: ${err}`);
+            break;
+          }
+        }
+      }
+
+      if (validationErrors.length > 0) {
+        set({
+          saving: false,
+          saveError: `${validationErrors.length} ردیف خطا دارد. اولین خطا: ${validationErrors[0]}`,
+        });
+        return;
+      }
+
+      // ═══════ ۱. اجرای strategy ═══════
       const result = await strategy({
         api: state.api,
         apiOptions: state.apiOptions,
@@ -45,7 +83,7 @@ export const createSaveSlice = <
         mapToUpdate: state.mapToUpdate,
       });
 
-      // ─── offline: strategy خودش queue کرده. sync relations نمی‌کنیم. ───
+      // ─── offline ───
       if (result.offlineQueued) {
         set({
           saving: false,
@@ -59,13 +97,12 @@ export const createSaveSlice = <
         return;
       }
 
-      // ─── خطا در batch (partial یا کلی) ───
       if (result.errors.length > 0) {
         set({ saving: false, saveError: result.errors.join('؛ ') });
         return;
       }
 
-      // ═══════ ۲. sync relations برای آیتم‌های modified و new ═══════
+      // ═══════ ۲. sync relations ═══════
       const relationCols = state.columns.filter(
         (c) => c.type === 'relation' && c.relationConfig?.associationApi,
       );
@@ -74,7 +111,7 @@ export const createSaveSlice = <
       if (relationCols.length > 0) {
         const syncTasks: Promise<void>[] = [];
 
-        // ─── ۲.۱. آیتم‌های ویرایش‌شده (id واقعی) ───
+        // ۲.۱ modifiedها
         for (const id of Array.from(state.modifiedIds)) {
           const item = state.items.find((it) => it.id === id);
           if (!item) continue;
@@ -103,7 +140,7 @@ export const createSaveSlice = <
           }
         }
 
-        // ─── ۲.۲. آیتم‌های جدید (tempId → realId) ───
+        // ۲.۲ newها (tempId → realId)
         for (const [tempId, realId] of Object.entries(itemResults)) {
           if (!realId || realId === tempId) continue;
 
@@ -137,7 +174,7 @@ export const createSaveSlice = <
         await Promise.all(syncTasks);
       }
 
-      // ═══════ ۳. fetchData (با حفظ pageIndex در server mode) ═══════
+      // ═══════ ۳. fetchData ═══════
       const { pagination } = get();
       if (pagination?.mode === 'server') {
         const targetPageIndex = pagination.pageIndex;

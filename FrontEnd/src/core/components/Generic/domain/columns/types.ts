@@ -3,7 +3,7 @@ import type { BaseEntity, SelectionListDto } from '../../api/entities';
 import type { AssociationApi } from '../../api';
 import type { MasterDetailApi } from '../../api/createMasterDetailCrudApi';
 import type { CrudApi } from '../../api/types';
-
+import type { ColumnValidation } from '../validation/types';
 export type ColumnType =
   | 'text'
   | 'number'
@@ -134,4 +134,7 @@ export interface ColumnDef<T> {
   relationConfig?: RelationColumnConfig;
   
   detailConfig?: DetailColumnConfig<any>;
+  
+  /** قواعد validation تکمیلی — beyond `required` */
+  validation?: ColumnValidation;
 }

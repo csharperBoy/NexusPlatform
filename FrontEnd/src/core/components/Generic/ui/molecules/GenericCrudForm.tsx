@@ -1,6 +1,6 @@
 /**
  * FEATURES · generic-crud-form, form-modal, form-page, relation-column,
- *            detail-column, view-mode, staged-detail
+ *            detail-column, view-mode, staged-detail, validation
  * LAYER    · ui/molecules
  * ──────────────────────────────────────────────────────────── */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -8,6 +8,7 @@ import type { BaseEntity, SelectionListDto } from '../../api';
 import type { ColumnDef } from '../../domain/columns/types';
 import type { FormMode } from '../../slices/types';
 import { normalizeValue } from '../../domain/columns/normalize';
+import { validateField } from '../../domain/validation';
 import { FormField } from '../atoms/FormField';
 import { DetailModalField } from '../atoms/DetailModalField';
 import { CrudRelationManagerModal } from '../organisms/CrudRelationManagerModal';
@@ -60,6 +61,8 @@ export function GenericCrudForm<TDto extends BaseEntity>({
 
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [asyncErrors, setAsyncErrors] = useState<Record<string, string>>({});
+  const [isValidating, setIsValidating] = useState(false);
   const [relationModal, setRelationModal] = useState<{ col: ColumnDef<TDto> } | null>(null);
   const [detailModal, setDetailModal] = useState<{ col: ColumnDef<TDto> } | null>(null);
   const [detailItems, setDetailItems] = useState<Record<string, any[]>>({});
@@ -90,10 +93,10 @@ export function GenericCrudForm<TDto extends BaseEntity>({
     });
     setValues(init);
     setTouched({});
+    setAsyncErrors({});
     setPendingDetails({});
   }, [initialValues, visibleColumns]);
 
-  // fetch detail items (edit/view only)
   useEffect(() => {
     if (mode !== 'edit' && mode !== 'view') {
       setDetailItems({});
@@ -120,50 +123,88 @@ export function GenericCrudForm<TDto extends BaseEntity>({
     ).then((results) => {
       if (cancelled) return;
       const next: Record<string, any[]> = {};
-      results.forEach((r) => {
-        next[r.colKey] = r.items;
-      });
+      results.forEach((r) => { next[r.colKey] = r.items; });
       setDetailItems(next);
     });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [mode, initialValues?.id, columns, detailRefreshTick]);
+
+  // ─── live sync validation ───
+  const syncErrors = useMemo<Record<string, string>>(() => {
+    const errs: Record<string, string> = {};
+    for (const col of visibleColumns) {
+      if (col.type === 'detail') continue;
+      const key = String(col.key);
+      if (fieldPermissions?.[key] === false) continue;
+      const err = validateField(col, values[key], values);
+      if (err) errs[key] = err;
+    }
+    return errs;
+  }, [visibleColumns, values, fieldPermissions]);
+
+  // combined: sync overrides async
+  const errors = useMemo(
+    () => ({ ...asyncErrors, ...syncErrors }),
+    [asyncErrors, syncErrors],
+  );
 
   const setField = (key: string, value: unknown) => {
     setValues((prev) => ({ ...prev, [key]: value }));
+    setTouched((prev) => ({ ...prev, [key]: true }));
+    if (key in asyncErrors) {
+      setAsyncErrors((prev) => {
+        const { [key]: _, ...rest } = prev;
+        return rest;
+      });
+    }
   };
 
-  const missingRequired = useMemo(() => {
-    return visibleColumns.filter((col) => {
-      if (col.type === 'detail') return false;
-      if (!col.required) return false;
-      const v = values[String(col.key)];
-      if (v == null) return true;
-      if (typeof v === 'string' && v.trim() === '') return true;
-      if (Array.isArray(v) && v.length === 0) return true;
-      return false;
-    });
-  }, [visibleColumns, values]);
-
-  const canSubmit = isViewMode || (missingRequired.length === 0 && !isSaving);
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isViewMode) {
       onCancel();
       return;
     }
+    if (isSaving || isValidating) return;
 
+    // touch all
     const allTouched: Record<string, boolean> = {};
     visibleColumns.forEach((c) => {
-      if (c.type === 'detail') return;
-      allTouched[String(c.key)] = true;
+      if (c.type !== 'detail') allTouched[String(c.key)] = true;
     });
     setTouched(allTouched);
-    if (!canSubmit) return;
 
+    // sync validation
+    if (Object.keys(syncErrors).length > 0) return;
+
+    // async validation (only if any column has customAsync)
+    const asyncCols = visibleColumns.filter(
+      (c) =>
+        c.type !== 'detail' &&
+        c.validation?.customAsync &&
+        fieldPermissions?.[String(c.key)] !== false,
+    );
+    if (asyncCols.length > 0) {
+      setIsValidating(true);
+      setAsyncErrors({});
+      const newErrors: Record<string, string> = {};
+      try {
+        for (const col of asyncCols) {
+          const key = String(col.key);
+          const err = await col.validation!.customAsync!(values[key], values);
+          if (err) newErrors[key] = err;
+        }
+      } finally {
+        setIsValidating(false);
+      }
+      if (Object.keys(newErrors).length > 0) {
+        setAsyncErrors(newErrors);
+        return;
+      }
+    }
+
+    // build payload
     const payload: Record<string, unknown> = { ...values };
     visibleColumns.forEach((col) => {
       if (col.type === 'detail') return;
@@ -177,6 +218,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
       isAddMode && Object.keys(pendingDetails).length > 0
         ? pendingDetails
         : undefined;
+
     onSubmit(payload, detailsToPass);
   };
 
@@ -227,15 +269,11 @@ export function GenericCrudForm<TDto extends BaseEntity>({
                       {col.formHint}
                     </p>
                   )}
-                  {!colEditable && !isViewMode && (
-                    <p className="text-xs text-gray-400">(فقط مشاهده)</p>
-                  )}
                 </div>
               );
             }
 
-            const isInvalid =
-              touched[key] && col.required && missingRequired.includes(col);
+            const isInvalid = touched[key] && !!errors[key];
 
             const fieldDisabled = isRelationModal
               ? isSaving
@@ -263,7 +301,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
                   </p>
                 )}
                 {isInvalid && (
-                  <p className="text-xs text-red-500">این فیلد الزامی است.</p>
+                  <p className="text-xs text-red-500">{errors[key]}</p>
                 )}
               </div>
             );
@@ -280,7 +318,7 @@ export function GenericCrudForm<TDto extends BaseEntity>({
           <button
             type="button"
             onClick={onCancel}
-            disabled={isSaving}
+            disabled={isSaving || isValidating}
             className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
           >
             {isViewMode ? 'بستن' : 'انصراف'}
@@ -288,20 +326,21 @@ export function GenericCrudForm<TDto extends BaseEntity>({
           {!isViewMode && (
             <button
               type="submit"
-              disabled={!canSubmit}
+              disabled={isSaving || isValidating}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
             >
               {isSaving
                 ? 'در حال ارسال...'
-                : mode === 'add'
-                  ? 'افزودن'
-                  : 'ذخیره تغییرات'}
+                : isValidating
+                  ? 'در حال بررسی...'
+                  : mode === 'add'
+                    ? 'افزودن'
+                    : 'ذخیره تغییرات'}
             </button>
           )}
         </div>
       </form>
 
-      {/* relation manager modal (staged) */}
       {relationModal && (() => {
         const colKey = String(relationModal.col.key);
         const currentIds = (values[colKey] as string[] | undefined) ?? [];
@@ -326,7 +365,6 @@ export function GenericCrudForm<TDto extends BaseEntity>({
         );
       })()}
 
-      {/* detail manager modal (staged for add, immediate for edit/view) */}
       {detailModal && (() => {
         const colKey = String(detailModal.col.key);
         const colEditable = !isViewMode && fieldPermissions?.[colKey] !== false;

@@ -118,8 +118,18 @@ const indicatorValueColumns: ColumnDef<IndicatorValueDto>[] = [
 ];
 // ─── Columns ─────────────────────────────────────────+
 const columns: ColumnDef<IndicatorDto>[] = [
-  { key: 'title', label: 'عنوان', type: 'text', required: true, minWidth: 220, sortable: true },
-  { key: 'code', label: 'کد', type: 'text', required: true, minWidth: 120, sortable: true },
+  { key: 'title', label: 'عنوان',
+     validation: {
+      minLength: 3,
+      maxLength: 200,
+    },
+    type: 'text', required: true, minWidth: 220, sortable: true },
+  { key: 'code', label: 'کد',
+     validation: {
+      pattern: /^[A-Z0-9-]+$/,
+      patternMessage: 'فقط حروف بزرگ انگلیسی، اعداد، و خط تیره مجاز است',
+    },
+    type: 'text', required: true, minWidth: 120, sortable: true },
   {
     key: 'type',
     label: 'نوع',
@@ -251,7 +261,17 @@ const columns: ColumnDef<IndicatorDto>[] = [
     type: 'date',
     required: true,
     minWidth: 130,
-    sortable: false,   // ← غیرفعال
+    sortable: false,  
+    validation: {
+      // cross-field: باید بعد از effectiveFrom باشد
+      customAsync: async (value, values) => {
+          if (!value || !values.effectiveFrom) return null;
+          if (new Date(String(value)) <= new Date(String(values.effectiveFrom))) {
+            return 'تا تاریخ باید بعد از از تاریخ باشد.';
+          }
+          return null;
+        }
+      }
   },
    {
     key: 'lkpForm',
