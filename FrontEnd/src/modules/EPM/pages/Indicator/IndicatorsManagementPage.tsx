@@ -27,7 +27,7 @@ import {
 import { enumToSelectionList } from "@/core/helpers/enumHelpers";
 import { useIndicatorManagement } from "../../hooks/useIndicatorManagement";
 import { SearchableSelect } from "@/core/components/Selection/SearchableSelect";
-import { getIndicatorValuesBatch, createIndicatorValueApi, IndicatorValueApi } from '../../api/indicatorValueApi';
+import { IndicatorValueApi } from '../../api/indicatorValueApi';
 import {
   IndicatorValueType,
   IndicatorValueTypeLabels,
@@ -135,9 +135,9 @@ const columns: ColumnDef<IndicatorDto>[] = [
   label: 'مقادیر',
   type: 'detail',
   required: false,
-  minWidth: 200,
+  minWidth: 200,    
   sortable: false,
-  detailConfig: {
+  detailConfig: {        
     detailApi: IndicatorValueApi,   // ← دقیقاً مثل associationApi
     columns: indicatorValueColumns,
     managerColumns: [
@@ -286,16 +286,13 @@ const pageFeatures: GenericCrudPageFeatures<IndicatorDto> = {
   enableRefreshButton: true,
   enableBulkDelete: true,
   guardUnsavedChanges: true,
-
   enableExcelImport: true,
   enableExcelExport: true,
   enableExcelTemplate: true,
   excelExportScope: 'filtered',
-
    enableView: true,
   viewPresentation: 'modal',
   rowDoubleClickAction: 'auto',
-
   serverFilterDefs: [
     {
       key: 'searchText',

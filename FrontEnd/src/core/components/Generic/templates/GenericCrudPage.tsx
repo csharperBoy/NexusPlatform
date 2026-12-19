@@ -227,6 +227,16 @@ const [relationModal, setRelationModal] = useState<{
     addRowInline, discardNewRow,
     editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
   } = useCrudEditing<TDto, any, any>();
+  const isRowUnlocked = useCallback(
+  (item: TDto) => {
+    return (
+      cellEditMode === 'open' ||
+      newItemIds.has(item.id) ||
+      editingRowId === item.id
+    );
+  },
+  [cellEditMode, newItemIds, editingRowId],
+);
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
     useEffect(() => {
     onSelectionChange?.(selectedIds);
@@ -573,12 +583,14 @@ const tableToolbar = (
     )}
     col={relationModal.col}
     selectionLists={selectionLists}
-    editable={canEditField(
-      relationModal.item,
-      relationModal.col,
-      permissionMode,
-      resourcePermissions,
-    )}
+    editable={
+      canEditField(
+        relationModal.item,
+        relationModal.col,
+        permissionMode,
+        resourcePermissions,
+      ) && isRowUnlocked(relationModal.item)
+    }
     parentId={relationModal.item.id}
     onSynced={refreshRelationData}
     onClose={() => setRelationModal(null)}
@@ -595,6 +607,14 @@ const tableToolbar = (
     )}
     col={detailModal.col}
     selectionLists={selectionLists}
+    editable={
+      canEditField(
+        detailModal.item,
+        detailModal.col,
+        permissionMode,
+        resourcePermissions,
+      ) && isRowUnlocked(detailModal.item)
+    }
     onClose={() => setDetailModal(null)}
     onChanged={() => refreshDetailData()}
   />
@@ -725,6 +745,8 @@ if (formMode !== 'closed' && formPresentation === 'page' && formCtx) {
             onCellDoubleClick={handleCellDoubleClick}
             
             onOpenRelationManager={handleOpenRelationManager}
+            
+    onOpenDetailManager={handleOpenDetailManager} 
             />
           )}
         />

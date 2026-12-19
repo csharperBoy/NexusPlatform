@@ -6,6 +6,7 @@ export { StatusBadge } from './atoms/StatusBadge';
 export { RelationInlineField } from './atoms/RelationInlineField';
 export { RelationModalField } from './atoms/RelationModalField';
 export { DetailCell } from './atoms/DetailCell';
+export { DetailModalField } from './atoms/DetailModalField';
 // Molecules
 export { GenericCrudForm } from './molecules/GenericCrudForm';
 export { CrudBanners } from './molecules/CrudBanners';

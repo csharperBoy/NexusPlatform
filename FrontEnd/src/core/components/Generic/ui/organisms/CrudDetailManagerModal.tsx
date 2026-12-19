@@ -3,7 +3,7 @@
  * LAYER    · ui/organisms
  * ──────────────────────────────────────────────────────────── */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { BaseEntity, SelectionListDto } from '../../api';
+import { scopeMasterDetailApi, type BaseEntity, type SelectionListDto } from '../../api';
 import type { ColumnDef } from '../../domain/columns/types';
 import { CrudFormModal } from './CrudFormModal';
 import { CrudDeleteModal } from './CrudDeleteModal';
@@ -14,6 +14,7 @@ interface CrudDetailManagerModalProps<T extends BaseEntity> {
   parentTitle: string;
   col: ColumnDef<T>;
   selectionLists: Record<string, SelectionListDto[]>;
+    editable?: boolean;  
   onClose: () => void;
   /** بعد از هر تغییر (add/edit/delete) - برای refresh useCrudDetailData */
   onChanged?: () => void;
@@ -30,14 +31,12 @@ export function CrudDetailManagerModal<T extends BaseEntity>({
   parentTitle,
   col,
   selectionLists,
+  editable = true,     
   onClose,
   onChanged,
 }: CrudDetailManagerModalProps<T>) {
   const cfg = col.detailConfig!;
-  import { scopeMasterDetailApi } from '../../api';
-
-// در بدنه:
-const api = useMemo(
+  const api = useMemo(
   () => scopeMasterDetailApi(cfg.detailApi, parentId),
   [cfg.detailApi, parentId],
 );
@@ -189,15 +188,17 @@ const api = useMemo(
                 {values.length} مورد
               </p>
             </div>
+           {editable && (
             <button
-              type="button"
-              onClick={handleOpenAdd}
-              disabled={loading || isSaving || isDeleting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                type="button"
+                onClick={handleOpenAdd}
+                disabled={loading || isSaving || isDeleting}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
             >
-              <span className="text-base leading-none">＋</span>
-              <span>افزودن</span>
+                <span className="text-base leading-none">＋</span>
+                <span>افزودن</span>
             </button>
+            )}
           </div>
 
           <div className="mx-6 mb-3 shrink-0">
@@ -233,7 +234,9 @@ const api = useMemo(
                           {c.label}
                         </th>
                       ))}
-                      <th className="p-2 w-20 text-center">عملیات</th>
+                      {editable && (
+                        <th className="p-2 w-20 text-center">عملیات</th>
+                        )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
@@ -247,6 +250,7 @@ const api = useMemo(
                             {String(v[c.key] ?? '—')}
                           </td>
                         ))}
+                        {editable && (
                         <td className="p-2 text-center">
                           <div className="inline-flex items-center gap-1">
                             <button
@@ -281,6 +285,7 @@ const api = useMemo(
                             </button>
                           </div>
                         </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

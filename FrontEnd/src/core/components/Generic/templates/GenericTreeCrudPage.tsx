@@ -224,6 +224,16 @@ const [detailModal, setDetailModal] = useState<{
     newItemIds, modifiedIds, setField, resetChanges,
     editingRowId, openRowEdit, commitRowEdit, cancelRowEdit,
   } = useCrudEditing<TDto, any, any>();
+  const isRowUnlocked = useCallback(
+  (item: TDto) => {
+    return (
+      cellEditMode === 'open' ||
+      newItemIds.has(item.id) ||
+      editingRowId === item.id
+    );
+  },
+  [cellEditMode, newItemIds, editingRowId],
+);
   const { selectedIds, lastSelectedId, toggleSelection, selectOnly, selectRange } = useCrudSelection<any, any>();
   const {
     globalSearch, columnFilters, serverFilterValues,
@@ -759,32 +769,42 @@ const tableToolbar = (
           )}
           col={relationModal.col}
           selectionLists={selectionLists}
-          editable={canEditField(
-            relationModal.item,
-            relationModal.col,
-            permissionMode,
-            resourcePermissions,
-          )}
+          editable={
+            canEditField(
+              relationModal.item,
+              relationModal.col,
+              permissionMode,
+              resourcePermissions,
+            ) && isRowUnlocked(relationModal.item)
+          }
           parentId={relationModal.item.id}
           onSynced={refreshRelationData}
           onClose={() => setRelationModal(null)}
         />
       )}
       {detailModal && (
-  <CrudDetailManagerModal<TDto>
-    open
-    parentId={detailModal.item.id}
-    parentTitle={String(
-      (detailModal.item as any).title ??
-        (detailModal.item as any).name ??
-        detailModal.item.id,
-    )}
-    col={detailModal.col}
-    selectionLists={selectionLists}
-    onClose={() => setDetailModal(null)}
-    onChanged={() => refreshDetailData()}
-  />
-)}
+        <CrudDetailManagerModal<TDto>
+          open
+          parentId={detailModal.item.id}
+          parentTitle={String(
+            (detailModal.item as any).title ??
+              (detailModal.item as any).name ??
+              detailModal.item.id,
+          )}
+          col={detailModal.col}
+          selectionLists={selectionLists}
+          editable={
+            canEditField(
+              detailModal.item,
+              detailModal.col,
+              permissionMode,
+              resourcePermissions,
+            ) && isRowUnlocked(detailModal.item)
+          }
+          onClose={() => setDetailModal(null)}
+          onChanged={() => refreshDetailData()}
+        />
+      )}
       <CrudBulkDeleteModal
         open={bulkDeleteOpen}
         count={selectedIds.size}
