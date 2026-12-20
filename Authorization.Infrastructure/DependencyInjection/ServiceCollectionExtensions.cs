@@ -84,7 +84,7 @@ namespace Authorization.Infrastructure.DependencyInjection
             services.AddHostedService<ModuleInitializer>();
             services.AddScoped<IPermissionInternalService, PermissionService>();
             services.AddScoped<IResourceInternalService, ResourceService>();
-           
+            services.AddScoped<IAuthorizationPublicService, AuthorizationService>();
             return services;
         }
         public static IServiceCollection Authorization_AddInfrastructure_InApp(this IServiceCollection services, IConfiguration configuration)

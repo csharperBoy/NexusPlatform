@@ -1,294 +1,233 @@
-﻿using Authorization.Application.DTOs;
-using Authorization.Application.DTOs.DataScopes;
-using Authorization.Application.DTOs.Permissions;
-using Authorization.Application.Interfaces;
-using Core.Application.Abstractions.Caching;
-using Core.Domain.Enums;
-using Core.Domain.Interfaces;
-using Core.Shared.Enums;
+﻿using Authorization.Domain.Entities;
+using Authorization.Infrastructure.Data;   // ← DbContext namespace خودت
+using Core.Application.Abstractions.Authorization.PublicService;
 using Core.Shared.Enums.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace Authorization.Infrastructure.Services
+namespace Authorization.Infrastructure.Services;
+
+public class AuthorizationService : IAuthorizationPublicService
 {
-    /// <summary>
-    /// پیاده‌سازی همزمان IAuthorizationService (کامل) و IAuthorizationChecker (سبک)
-    /// </summary>
-  /*  public class AuthorizationService : IAuthorizationService, IAuthorizationChecker
+    private readonly AuthorizationDbContext _db;
+    private readonly ILogger<AuthorizationService> _logger;
+
+    public AuthorizationService(
+        AuthorizationDbContext db,
+        ILogger<AuthorizationService> logger)
     {
-        private readonly IPermissionEvaluator _permissionEvaluator;
-        private readonly IDataScopeEvaluator _dataScopeEvaluator;
-        private readonly IResourceInternalService _resourceService;
-        private readonly ICurrentUserService _currentUserService;
-        private readonly ILogger<AuthorizationService> _logger;
-        private readonly ICacheService _cache;
-
-        public AuthorizationService(
-            IPermissionEvaluator permissionEvaluator,
-            IDataScopeEvaluator dataScopeEvaluator,
-             IResourceInternalService resourceService,
-            ICurrentUserService currentUserService,
-            ILogger<AuthorizationService> logger,
-            ICacheService cache)
-        {
-            _permissionEvaluator = permissionEvaluator;
-            _dataScopeEvaluator = dataScopeEvaluator;
-            _resourceService = resourceService;
-            _currentUserService = currentUserService;
-            _logger = logger;
-            _cache = cache;
-        }
-        public async Task<ScopeType> GetPermissionScopeAsync(Guid userId, string resourceKey, PermissionAction action)
-        {
-            try
-            {
-                // کلید کش شامل اکشن هم می‌شود
-                var cacheKey = $"auth:scope:{userId}:{resourceKey}:{action}";
-
-               
-
-                // 2. واگذاری محاسبه به Evaluator
-                // لاجیک پیچیده سلسله مراتب در اینجا صدا زده می‌شود
-                var scope = await _dataScopeEvaluator.EvaluateScopeAsync(resourceKey, action);
-
-                // 3. ذخیره در کش
-                await _cache.SetAsync(cacheKey, scope, TimeSpan.FromMinutes(10));
-
-                _logger.LogInformation(
-                    "Scope calculated for user  on {Resource}:{Action} = {Scope}",
-                     resourceKey, action, scope);
-
-                return scope;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating scope for user {UserId}", _currentUserService.UserId);
-                return ScopeType.None; // Fail Secure
-            }
-        }
-        public async Task<ScopeType> GetPermissionScopeAsync(Guid userId, Guid resourceId, PermissionAction action)
-        {
-            try
-            {
-                if (resourceId == Guid.Empty)
-                    return ScopeType.None;
-                string resourceKey = await _resourceService.GetKeyById(resourceId);
-                // کلید کش شامل اکشن هم می‌شود
-                var cacheKey = $"auth:scope:{userId}:{resourceKey}:{action}";
-
-
-                // 1. بررسی کش
-                var cached = await _cache.GetAsync<ScopeType?>(cacheKey);
-                if (cached.HasValue)
-                {
-                    _logger.LogDebug("Cache hit for scope check: {Key} -> {Scope}", cacheKey, cached.Value);
-                    return cached.Value;
-                }
-
-                // 2. واگذاری محاسبه به Evaluator
-                // لاجیک پیچیده سلسله مراتب در اینجا صدا زده می‌شود
-                var scope = await _dataScopeEvaluator.EvaluateScopeAsync(resourceKey, action);
-
-                // 3. ذخیره در کش
-                await _cache.SetAsync(cacheKey, scope, TimeSpan.FromMinutes(10));
-
-                _logger.LogInformation(
-                    "Scope calculated for user  on {Resource}:{Action} = {Scope}",
-                     resourceKey, action, scope);
-
-                return scope;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error calculating scope for user {UserId}", _currentUserService.UserId);
-                return ScopeType.None; // Fail Secure
-            }
-        }
-
-        // ================================================
-        // پیاده‌سازی IAuthorizationChecker (برای Core و ماژول‌های دیگر)
-        // ================================================
-
-        public async Task<bool> CheckAccessAsync(Guid userId, string resourceKey, string action)
-        {
-            var cacheKey = $"auth:access:{userId}:{resourceKey}:{action}";
-
-            try
-            {
-                // بررسی کش
-                var cached = await _cache.GetAsync<bool?>(cacheKey);
-                if (cached.HasValue)
-                {
-                    _logger.LogDebug("Cache hit for access check: {Key}", cacheKey);
-                    return cached.Value;
-                }
-
-                // ارزیابی دسترسی
-                var hasAccess = await _permissionEvaluator.HasPermissionAsync(userId, resourceKey, action);
-
-                // ذخیره در کش
-                await _cache.SetAsync(cacheKey, hasAccess, TimeSpan.FromMinutes(10));
-
-                _logger.LogInformation(
-                    "Access check for user {UserId} to {Resource}:{Action} = {Result}",
-                    userId, resourceKey, action, hasAccess ? "GRANTED" : "DENIED");
-
-                return hasAccess;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Error in access check for user {UserId} to {Resource}:{Action}",
-                    userId, resourceKey, action);
-                return false; // Fail secure
-            }
-        }
-
-        public async Task<bool> CheckAccessAsync(string resourceKey, string action)
-        {
-            var userId = _currentUserService.UserId;
-            if (userId == null || userId == Guid.Empty)
-            {
-                _logger.LogWarning("No current user found when checking access to {Resource}:{Action}",
-                    resourceKey, action);
-                return false;
-            }
-
-            return await CheckAccessAsync(userId.Value, resourceKey, action);
-        }
-
-        // ================================================
-        // پیاده‌سازی IAuthorizationService (کامل)
-        // ================================================
-
-        public async Task<AccessResult> CheckAccessAsync(AccessRequest request)
-        {
-            try
-            {
-                var hasAccess = await CheckAccessAsync(request.UserId, request.ResourceKey, request.Action);
-
-                if (hasAccess)
-                {
-                    _logger.LogDebug(
-                        "Advanced access check GRANTED for user {UserId} to {Resource}:{Action}",
-                        request.UserId, request.ResourceKey, request.Action);
-                    return AccessResult.Grant();
-                }
-
-                // بررسی جزئیات دلیل رد دسترسی
-                var permissions = await _permissionEvaluator.EvaluateUserPermissionsAsync(request.UserId, request.ResourceKey);
-                var dataScopes = await _dataScopeEvaluator.EvaluateDataScopeAsync(request.ResourceKey);
-
-                var denyReason = "User does not have required permissions";
-                var details = new Dictionary<string, object>
-                {
-                    ["UserId"] = request.UserId,
-                    ["ResourceKey"] = request.ResourceKey,
-                    ["Action"] = request.Action,
-                    ["HasPermissions"] = permissions != null,
-                    ["HasDataScopes"] = dataScopes != null,
-                    ["CheckedAt"] = DateTime.UtcNow
-                };
-
-                _logger.LogWarning(
-                    "Advanced access check DENIED for user {UserId} to {Resource}:{Action}. Reason: {Reason}",
-                    request.UserId, request.ResourceKey, request.Action, denyReason);
-
-                return AccessResult.Deny(denyReason);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Error in advanced access check for user {UserId} to {Resource}:{Action}",
-                    request.UserId, request.ResourceKey, request.Action);
-                return AccessResult.Deny("Authorization system error");
-            }
-        }
-
-        public async Task<UserAccessDto> GetUserEffectiveAccessAsync(Guid userId)
-        {
-            var cacheKey = $"auth:useraccess:{userId}";
-
-            try
-            {
-                // بررسی کش
-                var cached = await _cache.GetAsync<UserAccessDto>(cacheKey);
-                if (cached != null)
-                {
-                    _logger.LogDebug("Cache hit for user access: {Key}", cacheKey);
-                    return cached;
-                }
-
-                // محاسبه دسترسی‌های مؤثر
-                var permissions = await _permissionEvaluator.EvaluateAllUserPermissionsAsync(userId);
-                var dataScopes = await _dataScopeEvaluator.EvaluateAllDataScopesAsync();
-
-                var userAccess = new UserAccessDto
-                {
-                    UserId = userId,
-                    Permissions = permissions?.ToList() ?? new List<EffectivePermissionDto>(),
-                    DataScopes = dataScopes?.ToList() ?? new List<DataScopeDto>(),
-                };
-
-                // ذخیره در کش
-                await _cache.SetAsync(cacheKey, userAccess, TimeSpan.FromMinutes(5));
-
-                _logger.LogInformation(
-                    "Generated effective access for user {UserId} with {PermissionCount} permissions and {DataScopeCount} data scopes",
-                    userId, userAccess.Permissions.Count, userAccess.DataScopes.Count);
-
-                return userAccess;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error generating effective access for user {UserId}", userId);
-                throw;
-            }
-        }
-
-        public async Task<bool> CheckMultipleAccessAsync(Guid userId, IEnumerable<(string Resource, string Action)> permissions)
-        {
-            try
-            {
-                foreach (var (resource, action) in permissions)
-                {
-                    var hasAccess = await CheckAccessAsync(userId, resource, action);
-                    if (!hasAccess)
-                    {
-                        _logger.LogWarning(
-                            "Multiple access check FAILED: User {UserId} missing access to {Resource}:{Action}",
-                            userId, resource, action);
-                        return false;
-                    }
-                }
-
-                _logger.LogInformation(
-                    "Multiple access check PASSED: User {UserId} has all {PermissionCount} required permissions",
-                    userId, permissions.Count());
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error in multiple access check for user {UserId}", userId);
-                return false;
-            }
-        }
-
-        public async Task<List<ScopeType>> GetScopeForUser(Guid userId, string resourceKey)
-        {
-            try
-            {
-                var dataScopes = await _dataScopeEvaluator.EvaluateAllDataScopesAsync();
-                return dataScopes.Select(d => d.Scope).ToList();
-            }
-            catch (Exception ex)
-            {
-
-                throw;
-            }
-        }
+        _db = db;
+        _logger = logger;
     }
-*/
+
+    // ═══════════ Assignee ═══════════
+
+    public async Task<Guid> GetOrCreateAssigneeAsync(
+        AssigneeType type, Guid entityId, CancellationToken ct = default)
+    {
+        var existing = await _db.PermissionAssignees
+            .FirstOrDefaultAsync(a => a.Id == entityId && a.Type == type, ct);
+
+        if (existing != null) return existing.Id;
+
+        // ساخت جدید — Id = entityId (Assignee.Id همان Id موجودیت است)
+        var assignee = new PermissionAssignee(type);
+        // اگر Id قابل تنظیم نیست، این خطا می‌دهد → باید در BaseEntity/PermissionAssignee اجازه بدهیم
+        typeof(PermissionAssignee).GetProperty("Id")!.SetValue(assignee, entityId);
+
+        _db.PermissionAssignees.Add(assignee);
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Created PermissionAssignee for {Type}={Id}", type, entityId);
+        return assignee.Id;
+    }
+
+    // ═══════════ Resource ═══════════
+
+    public async Task<Guid?> GetResourceIdByKeyAsync(string key, CancellationToken ct = default)
+    {
+        return await _db.Resources
+            .Where(r => r.Key == key.Trim().ToLowerInvariant())
+            .Select(r => (Guid?)r.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    // ═══════════ Permission — Create ═══════════
+
+    public async Task<Guid> CreatePermissionAsync(
+        PublicCreatePermissionRequest req, CancellationToken ct = default)
+    {
+        var permission = new Permission(
+            resourceId: req.ResourceId,
+            permissionAssigneeId: req.AssigneeId,
+            action: req.Action,
+            effect: req.Effect,
+            effectiveFrom: req.EffectiveFrom,
+            expiresAt: req.ExpiresAt,
+            description: req.Description,
+            createdBy: req.CreatedBy);
+
+        if (!req.IsActive) permission.Deactivate();
+
+        if (req.Rules != null)
+        {
+            foreach (var r in req.Rules)
+            {
+                permission.Rules.Add(new PermissionRule(
+                    _PermissionId: permission.Id,
+                    _FieldName: r.FieldName,
+                    _Operator: r.Operator,
+                    _Value: r.Value,
+                    _LogicalOperator: r.LogicalOperator,
+                    _GroupOrder: r.GroupOrder,
+                    _JoinLocalKey: r.JoinLocalKey,
+                    _JoinForeignKey: r.JoinForeignKey,
+                    _JoinEntity: r.JoinEntity));
+            }
+        }
+
+        _db.Permissions.Add(permission);
+        await _db.SaveChangesAsync(ct);
+        return permission.Id;
+    }
+
+    // ═══════════ Permission — Update ═══════════
+
+    public async Task<bool> UpdatePermissionAsync(
+        PublicUpdatePermissionRequest req, CancellationToken ct = default)
+    {
+        var permission = await _db.Permissions
+            .Include(p => p.Rules)
+            .FirstOrDefaultAsync(p => p.Id == req.PermissionId, ct);
+
+        if (permission == null) return false;
+
+        permission.ApplyChange(
+            _effect: req.Effect,
+            _EffectiveFrom: req.EffectiveFrom,
+            _ExpiresAt: req.ExpiresAt,
+            _IsActive: req.IsActive,
+            _Description: req.Description);
+
+        if (req.ModifiedBy != null)
+        {
+            permission.ModifiedBy = req.ModifiedBy;
+            permission.ModifiedAt = DateTime.UtcNow;
+        }
+
+        // ─── replace rules اگر داده شده ───
+        if (req.Rules != null)
+        {
+            _db.PermissionRules.RemoveRange(permission.Rules);
+            permission.Rules.Clear();
+
+            foreach (var r in req.Rules)
+            {
+                permission.Rules.Add(new PermissionRule(
+                    _PermissionId: permission.Id,
+                    _FieldName: r.FieldName,
+                    _Operator: r.Operator,
+                    _Value: r.Value,
+                    _LogicalOperator: r.LogicalOperator,
+                    _GroupOrder: r.GroupOrder,
+                    _JoinLocalKey: r.JoinLocalKey,
+                    _JoinForeignKey: r.JoinForeignKey,
+                    _JoinEntity: r.JoinEntity));
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    // ═══════════ Permission — Delete ═══════════
+
+    public async Task<bool> DeletePermissionAsync(Guid permissionId, CancellationToken ct = default)
+    {
+        var permission = await _db.Permissions
+            .Include(p => p.Rules)
+            .FirstOrDefaultAsync(p => p.Id == permissionId, ct);
+
+        if (permission == null) return false;
+
+        _db.PermissionRules.RemoveRange(permission.Rules);
+        _db.Permissions.Remove(permission);
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    // ═══════════ Permission — Query ═══════════
+
+    public async Task<PublicPermissionDto?> GetPermissionByIdAsync(
+        Guid permissionId, CancellationToken ct = default)
+    {
+        var p = await _db.Permissions
+            .Include(x => x.Rules)
+            .Include(x => x.Resource)
+            .FirstOrDefaultAsync(x => x.Id == permissionId, ct);
+
+        return p == null ? null : MapPermission(p);
+    }
+
+    public async Task<PublicPagedResult<PublicPermissionDto>> GetPermissionsAsync(
+        PublicGetPermissionsQuery q, CancellationToken ct = default)
+    {
+        var query = _db.Permissions
+            .Include(x => x.Rules)
+            .Include(x => x.Resource)
+            .AsQueryable();
+
+        if (q.ResourceId.HasValue)
+            query = query.Where(p => p.FkResourceId == q.ResourceId.Value);
+
+        if (!string.IsNullOrEmpty(q.ResourceKey))
+        {
+            var key = q.ResourceKey.Trim().ToLowerInvariant();
+            query = query.Where(p => p.Resource.Key == key);
+        }
+
+        if (q.Action.HasValue)
+            query = query.Where(p => p.Action == q.Action.Value);
+
+        var total = await query.CountAsync(ct);
+
+        if (q.Skip.HasValue) query = query.Skip(q.Skip.Value);
+        if (q.Take.HasValue) query = query.Take(q.Take.Value);
+
+        var rows = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync(ct);
+
+        return new PublicPagedResult<PublicPermissionDto>(
+            rows.Select(MapPermission).ToList(), total);
+    }
+
+    // ═══════════ Mapper ═══════════
+
+    private static PublicPermissionDto MapPermission(Permission p) => new()
+    {
+        Id = p.Id,
+        ResourceId = p.FkResourceId,
+        ResourceKey = p.Resource?.Key ?? string.Empty,
+        AssigneeId = p.FkPermissionAssigneeId,
+        AssigneeType = p.PermissionAssignee?.Type ?? AssigneeType.User,
+        Action = p.Action,
+        Effect = p.Effect,
+        EffectiveFrom = p.EffectiveFrom,
+        ExpiresAt = p.ExpiresAt,
+        IsActive = p.IsActive,
+        Description = p.Description,
+        Rules = p.Rules.Select(r => new PublicRuleDto
+        {
+            FieldName = r.FieldName,
+            Operator = r.Operator,
+            Value = r.Value,
+            LogicalOperator = r.LogicalOperator,
+            GroupOrder = r.GroupOrder,
+            JoinLocalKey = r.JoinLocalKey,
+            JoinForeignKey = r.JoinForeignKey,
+            JoinEntity = r.JoinEntity,
+        }).ToList(),
+    };
 }

@@ -390,7 +390,7 @@ namespace Authorization.Infrastructure.Processor
             protected override Expression VisitParameter(ParameterExpression node) => node == _old ? _new : base.VisitParameter(node);
         }
         #endregion
-        private async Task<ScopeType> GetScopeForUser(List<PermissionDto> allPermissions, string resourceKey, PermissionAction action = PermissionAction.View)
+        private async Task<ScopeType> GetScopeForUser(List<PermissionDto> allPermissions, string resourceKey, PermissionAction action = PermissionAction.Read)
         {
             try
             {

@@ -9,10 +9,11 @@ namespace Core.Shared.Enums.Authorization
     public enum PermissionAction : byte
     {
         // CRUD پایه
-        View = 0,
-        Create = 1,
-        Edit = 2,
+        Read = 0,
+        Create =1,
+        Update = 2,
         Delete =3,
+
         Export = 4,
 
         // دسترسی کامل

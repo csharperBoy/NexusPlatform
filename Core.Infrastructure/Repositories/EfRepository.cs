@@ -232,7 +232,7 @@ namespace Core.Infrastructure.Repositories
 
         public virtual async Task UpdateAsync(TEntity entity)
         {
-            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Edit);
+            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Update);
             _dbSet.Update(entity);
         }
 
@@ -265,7 +265,7 @@ namespace Core.Infrastructure.Repositories
         {
             foreach (var entity in entities)
             {
-                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Edit);
+                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Update);
             }
             _dbSet.UpdateRange(entities);
         }
