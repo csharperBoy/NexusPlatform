@@ -6,6 +6,7 @@ using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.Categories;
 using EPM.Application.Abstractions.IndicatorCategories;
 using EPM.Application.Abstractions.Indicators;
+using EPM.Application.Abstractions.IndicatorValuePermissions;
 using EPM.Application.Abstractions.IndicatorValues;
 using EPM.Application.Commands.IndicatorValues;
 using EPM.Application.DTOs.Categories;
@@ -15,6 +16,7 @@ using EPM.Infrastructure.Data;
 using EPM.Infrastructure.Services.Categories;
 using EPM.Infrastructure.Services.IndicatorCategories;
 using EPM.Infrastructure.Services.Indicators;
+using EPM.Infrastructure.Services.IndicatorValuePermissions;
 using EPM.Infrastructure.Services.IndicatorValues;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -112,7 +114,8 @@ public static class ServiceCollectionExtensions
             sp => sp.GetRequiredService<IndicatorValueService>());
         services.AddScoped<IMasterDetailQueryService<IndicatorValue, IndicatorValueDto, Guid>>(
             sp => sp.GetRequiredService<IndicatorValueService>());
-
+        // -----IndicatorValue Permission ------
+        services.AddScoped<IIndicatorValuePermissionService , IndicatorValuePermissionService>();
         /* ═══════════ Generic GetByIdQuery handlers ═══════════ */
         // ⚠️ MediatR open generic handlerها را auto-register نمی‌کند.
         // پس هر (TEntity, TDto) که GetById دارد باید دستی ثبت شود.

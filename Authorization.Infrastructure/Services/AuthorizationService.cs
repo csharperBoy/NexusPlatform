@@ -175,6 +175,7 @@ public class AuthorizationService : IAuthorizationPublicService
     {
         var query = _db.Permissions
             .Include(x => x.Rules)
+            .Include(x=>x.PermissionAssignee)
             .Include(x => x.Resource)
             .AsQueryable();
 

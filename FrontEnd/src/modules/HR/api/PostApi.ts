@@ -4,7 +4,6 @@ import { SelectionListDto } from "@/core/models/SelectionListDto";
 import { PostInfoView } from "../models/postInfoView";
 import { CreatePostCommand, UpdatePostCommand } from "../models/postCommand";
 import { BatchResult, BatchResultWithoutData } from "@/core/models/apiResults";
-import { TreeSelectionListDto } from "@/core/models/TreeSelectionListDto";
 const API_MODULE = "hr";
 
 export const postApi = {
@@ -18,9 +17,9 @@ GetJobTitleSelectionList: async (): Promise<SelectionListDto[]> => {
     console.log(response)
     return response.data;
   },
-  GetGradeSelectionList: async (): Promise<TreeSelectionListDto[]> => {
+  GetGradeSelectionList: async (): Promise<SelectionListDto[]> => {
     const api = getAPI(API_MODULE);
-    const response = await api.get<TreeSelectionListDto[]>(
+    const response = await api.get<SelectionListDto[]>(
       "/api/hr/OrgChart/Grade/GetSelectionList",
       {  withCredentials: true }
     );
@@ -69,7 +68,7 @@ GetJobLevelSelectionList: async (): Promise<SelectionListDto[]> => {
     return response.data; 
   },
   
-  getSelectionList: async (): Promise<SelectionListDto[]> => {
+  GetSelectionList: async (): Promise<SelectionListDto[]> => {
     const api = getAPI(API_MODULE);
     const response = await api.get<SelectionListDto[]>(
       "/api/hr/OrgChart/GetSelectionList",

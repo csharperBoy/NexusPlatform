@@ -53,34 +53,14 @@ namespace EPM.Infrastructure.Data
                         },
                         new()
                         {
-                            Key = "epm.claimonindicator",
-                            Name = "claim on indicator",
+                            Key = "epm.indicatorvaluepermission",
+                            Name = "Permission on indicator",
                             Type = ResourceType.Data,
                             Category = ResourceCategory.System,
-                            Description = "claim on indicator management",
+                            Description = "Permission on indicator management",
                             DisplayOrder = 3003,
                             Icon = "list",
-                        },
-                        new()
-                        {
-                            Key = "epm.claimonsystem",
-                            Name = "claim on system",
-                            Type = ResourceType.Data,
-                            Category = ResourceCategory.System,
-                            Description = "claim on system management",
-                            DisplayOrder = 3004,
-                            Icon = "list",
-                        },
-                        new()
-                        {
-                            Key = "epm.user",
-                            Name = "user",
-                            Type = ResourceType.Data,
-                            Category = ResourceCategory.System,
-                            Description = "Epm user registry",
-                            DisplayOrder = 3005,
-                            Icon = "activity",
-                        },
+                        },                                            
                         new()
                         {
                             Key = "epm.indicatorvalue",
@@ -90,17 +70,6 @@ namespace EPM.Infrastructure.Data
                             Description = "indicator value",
                             DisplayOrder = 3006,
                             Icon = "play",
-                        },
-                        
-                        new()
-                        {
-                            Key = "epm.lookup",
-                            Name = "lookup",
-                            Type = ResourceType.Data,
-                            Category = ResourceCategory.System,
-                            Description = "lookup",
-                            DisplayOrder = 3007,
-                            Icon = "bar-chart",
                         },
                         new()
                         {
@@ -145,15 +114,12 @@ namespace EPM.Infrastructure.Data
 
             return new List<PermissionDto>
             {
-                FullAccess("epm.user", roleId, "Full access to user"),
                 FullAccess("epm.category", roleId, "Full access to category"),
                 FullAccess("epm.indicator", roleId, "Full access to indicator"),
                 FullAccess("epm.indicatorvalue", roleId, "Full access to indicatorvalue"),
                 FullAccess("epm.indicatorcategory", roleId, "Full access to indicatorcategory"),
-                FullAccess("epm.lookup", roleId, "Full access to lookup"),
                 FullAccess("epm.mapitem", roleId, "Full access to mapitem"),
-                FullAccess("epm.claimonsystem", roleId, "Full access claimonsystem"),
-                FullAccess("epm.claimonindicator", roleId, "Full access to claimonindicator"),
+                FullAccess("epm.indicatorvaluepermission", roleId, "Full access to indicatorvaluepermission"),
             };
         }
 
@@ -239,9 +205,9 @@ namespace EPM.Infrastructure.Data
                             Description = "مدیریت مجوزها",
                             Icon = Icon.Folder.GetIconString(),
                             Order = 103,
-                            Key = "epm.claim",
+                            Key = "epm.indicatorvaluepermission",
                             ParentKey = "epm",
-                            Path = "/epm/claim"
+                            Path = "/epm/indicatorvaluepermission"
                         },
                         new()
                         {

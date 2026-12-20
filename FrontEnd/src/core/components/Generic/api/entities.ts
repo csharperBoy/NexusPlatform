@@ -20,7 +20,7 @@ export interface PermissionedEntity extends BaseEntity {
 export interface SelectionListDto {
   value: string;
   label: string;
-  display: string;
+   display?: string | null;
   /** فقط برای درخت — اگر موجودیت سلسله‌مراتبی باشد */
   parentValue?: string | null;
 }
