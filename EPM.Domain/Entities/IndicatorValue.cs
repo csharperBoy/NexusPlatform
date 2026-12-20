@@ -2,6 +2,7 @@
 using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using Template.Domain.Abstractions;
 
 namespace EPM.Domain.Entities;
@@ -37,7 +38,11 @@ public partial class IndicatorValue
     #endregion
 
     public IndicatorValueType Type { get; set; }
+
+    [Display(Name = "شیفت")]
     public string LkpShift { get; set; } = null!;
+
+    [Display(Name = "تاریخ")]
     public DateTime DateTime { get; set; }
     public decimal Value { get; set; }
     public decimal ValueCumulative { get; set; }

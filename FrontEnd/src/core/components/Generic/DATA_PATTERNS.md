@@ -7,14 +7,19 @@
 
 ## ✅ پیاده‌شده (پایه)
 
-| الگو                                     | Variant                          | Status  |
-| ---------------------------------------- | -------------------------------- | ------- |
-| **Flat** (1:N ساده)                      | `GenericCrudPage`                | ✅ کامل |
-| **Tree** (سلسله‌مراتبی، 1:N با parent)   | `GenericTreeCrudPage`            | ✅ کامل |
-| **Master-Detail** (1:N با detail pane)   | `GenericMasterDetailPage`        | ✅ کامل |
-| **Association** (M:N خالص، link فقط)     | `relationConfig` با modal/inline | ✅ کامل |
-| **Detail Column** (1:N درون جدول master) | `type: 'detail'` با staged add   | ✅ کامل |
-| **Lookup / Reference**                   | همان Flat + `type: 'select'`     | ✅ ضمنی |
+| الگو                                     | Variant / Backend                                    | Frontend                        | Status          |
+| ---------------------------------------- | ---------------------------------------------------- | ------------------------------- | --------------- |
+| **Flat** (1:N ساده)                      | `FlatEntityController` + `FlatEntityServiceBase`     | `GenericCrudPage`               | ✅ کامل         |
+| **Tree** (سلسله‌مراتبی، 1:N با parent)   | `TreeEntityController` + `TreeEntityServiceBase`     | `GenericTreeCrudPage`           | ✅ کامل         |
+| **Master-Detail** (1:N با detail pane)   | `MasterDetailController` + `MasterDetailServiceBase` | `GenericMasterDetailPage`       | ✅ کامل         |
+| **Association** (M:N خالص، link فقط)     | `AssociationController` + `AssociationServiceBase`   | `relationConfig` (modal/inline) | ✅ کامل         |
+| **Detail Column** (1:N درون جدول master) | (از Master-Detail)                                   | `type: 'detail'` با staged add  | ✅ کامل         |
+| **Lookup / Reference**                   | همان Flat                                            | `type: 'select'`                | ✅ ضمنی         |
+| **Facade** (projection / composition)    | `BaseController` مستقیم (بدون Template)              | `GenericCrudPage` ✅ کامل       | ✅ کامل (فاز ۱) |
+
+این هفت پایه، ~۸۵٪ دنیای CRUD را پوشش می‌دهند.
+
+**نکته**: Facade تنها الگویی است که **Backend از Template استفاده نمی‌کند** — ولی **Frontend صد در صد از Generic استفاده می‌کند**. توضیح در بخش بعد.
 
 این شش پایه، ~۸۰٪ دنیای CRUD را پوشش می‌دهند.
 
@@ -349,6 +354,203 @@ pageFeatures: {
 
 ---
 
+---
+
+## 🟠 Facade — Projection / Composition (پیاده‌شده در فرانت، غیر-Template در بک)
+
+**چه چیزی**: موجودیتی که **جدول مستقیم در DB ندارد**. داده‌اش از یک یا چند سرویس دیگر composed/projected می‌شود.
+
+**مثال در EPM**: `IndicatorValuePermission`
+
+- جدول `IndicatorValuePermission` وجود ندارد
+- داده‌ها از: `Permission` + `PermissionRule` + `PermissionAssignee` + `Indicator` (در ماژول Authorization) composed می‌شود
+- Writer: `IAuthorizationPublicService` (public interface در Authorization)
+
+**مثال‌های دیگر** (بالقوه): `Report`, `Dashboard Summary`, `UserActivityLog` (projection از جدول‌های چندگانه)
+
+### تفاوت با Flat
+
+| جنبه              | Flat                           | Facade                                    |
+| ----------------- | ------------------------------ | ----------------------------------------- |
+| **جدول DB**       | ✅ `DbSet<TEntity>`            | ❌ ندارد                                  |
+| **Controller**    | `FlatEntityController`         | `BaseController` مستقیم                   |
+| **Service**       | `FlatEntityServiceBase`        | `IIndicatorValuePermissionService` مستقیم |
+| **Specs**         | `ISpecification<TEntity>`      | ندارد — query از سرویس دیگر               |
+| **Batch**         | ✅ (BatchCreate/Update/Delete) | ❌ (معمولاً غیرضروری)                     |
+| **SelectionList** | ✅                             | ❌ (بی‌معنی برای projection)              |
+| **Frontend**      | `GenericCrudPage`              | `GenericCrudPage` ✅ یکسان                |
+
+### چرا Backend از Template استفاده نمی‌کند
+
+سه blocker بنیادین:
+
+**۱. `FlatEntityServiceBase` نیاز به `IRepository<TDbContext, TEntity, TKey>` دارد** — یعنی `DbSet<TEntity>` در `DbContext`. `IndicatorValuePermission` جدول ندارد. اگر `TEntity = Permission` (موجود در Authorization) بدهیم، `EpmDbContext.Set<Permission>()` → crash (چون `Permission` در `AuthorizationDbContext` است).
+
+**۲. `ISpecification<TEntity>` نیاز به `IQueryable<TEntity>` دارد.** Specification روی `DbSet` کار می‌کند. منبع داده facade سرویس دیگری است، نه `DbSet`.
+
+**۳. `CreateEntity` و `ApplyChanges` روی entity کار می‌کنند** — ولی در Facade، ما `IAuthorizationPublicService.CreatePermissionAsync` صدا می‌زنیم، نه `Repository.AddAsync`. متدهای abstract `FlatEntityServiceBase` قابل پیاده‌سازی نیستند بدون دروغ.
+
+**فشار دادن facade در قالب Flat = abstraction دروغین.** کنترلری که ۴۰٪ contractش (SelectionList، Batch) همیشه خالی/Fail برمی‌گرداند — کاربر کد گیج می‌شود.
+
+### چرا Fake کردن Flat Controller را توصیه نمی‌کنیم
+
+اگر `IndicatorValuePermissionController` از `FlatEntityController` ارث می‌برد:
+
+- `GetSelectionList` همیشه `[]` برمی‌گرداند (بی‌معنی)
+- `BatchCreate/Update/Delete` همیشه `BatchResult.Fail("not supported")`
+- ۴ dummy type + ۲ rewite command (Update → `UpdateCommand<Guid>`، Delete → `DeleteCommand<Guid>`)
+
+**نتیجه**: کنترلر شبیه Flat است ولی ۴۰٪ دروغ است. فردا کسی `GetSelectionList` صدا می‌زند فکر می‌کند empty است.
+
+### چرا Real DB Entity + Sync را توصیه نمی‌کنیم
+
+اگر جدول واقعی `IndicatorValuePermission` در EPM بسازیم و sync کنیم:
+
+- **Duplicate source of truth** — اگر کسی در Authorization UI عوض کرد، اینجا out of sync
+- **Sync complexity** — هر عملیات باید ۲ جا انجام دهد (local + Auth) — تراکنش distribute
+- **Consistency** — اگر local موفق شد و Auth نه (یا برعکس)، چه؟
+
+### الگوی Facade (کد صادقانه)
+
+**Backend**:
+
+````csharp
+// Controller — BaseController مستقیم
+[ApiController]
+[Route("api/Epm/[controller]")]
+[ResourceKey("epm.indicatorvaluepermission")]
+public class IndicatorValuePermissionController : BaseController
+{
+    [HttpGet("GetList")]     // ← ۵ endpoint دستی
+    [HttpGet("{id:guid}")]
+    [HttpPost("Create")]
+    [HttpPut("{id:guid}")]
+    [HttpPost("delete/{id:guid}")]
+}
+
+// Service — بدون FlatEntityServiceBase
+public interface IIndicatorValuePermissionService
+{
+    Task<PagedResult<IndicatorValuePermissionDto>> GetListAsync(...);
+    Task<IndicatorValuePermissionDto?> GetByIdAsync(Guid id);
+    Task<Guid> CreateAsync(CreateIndicatorValuePermissionCommand cmd);
+    Task<bool> UpdateAsync(UpdateIndicatorValuePermissionCommand cmd);
+    Task<bool> DeleteAsync(Guid id);
+}
+
+// Implementation — wraps IAuthorizationPublicService
+public class IndicatorValuePermissionService : IIndicatorValuePermissionService
+{
+    private readonly IAuthorizationPublicService _auth;
+    private readonly IRepository<EpmDbContext, Indicator, Guid> _indicators;  // برای resolve title
+
+    // ─── Create ───
+    // 1. GetResourceIdByKeyAsync("epm.indicatorvalue")
+    // 2. GetOrCreateAssigneeAsync(type, assigneeId)
+    // 3. BuildRules (Direct = 1 rule, Conditional = 1 rule)
+    // 4. CreatePermissionAsync(Permission + Rules)
+
+    // ─── List ───
+    // 1. GetPermissionsAsync(resourceKey = "epm.indicatorvalue")
+    // 2. Parse Mode از rules (Direct/Conditional/Custom)
+    // 3. Resolve indicator titles برای Direct mode
+    // 4. Map به DTO
+}
+Frontend — صد در صد Template:
+
+IndicatorValuePermissionsManagementPage → GenericCrudPage
+
+ColumnDef[] با render, minWidth, cellDoubleClickModal
+
+pageFeatures با renderForm, enableView, paginationMode: 'server', stickyAction
+
+createCrudApi factory (generic)
+
+IndicatorValuePermissionForm → renderForm سطح ۱ (فرم سفارشی)
+
+چه چیزی Frontend ساده‌تر می‌کند
+Facade در backend، هیچ اثری روی UX فرانت ندارد:
+
+لیست: همان GenericCrudPage با pagination/sort/search
+
+Add/Edit: همان renderForm (فرم سفارشی)
+
+View: همان enableView: true
+
+Permission: همان permissionMode: 'full' + resourceKey
+
+Relation/Detail: اگر لازم شد، همان قابلیت‌های Generic
+
+قواعد Facade
+Controller: BaseController مستقیم (نه FlatEntityController)
+
+Service: interface مخصوص خودش، بدون وراثت از FlatEntityServiceBase
+
+Endpoints: حداقل ۵ (GetList, GetById, Create, Update, Delete). Batch/SelectionList اختیاری — فقط اگر معنی دارند
+
+UpdateCommand و DeleteCommand: می‌تواند از UpdateCommand<TKey> / DeleteCommand<TKey> ارث ببرد — این دو interface فقط Id می‌خواهند (بدون DB constraint). ساده‌تر
+
+GetListQuery: می‌تواند IFlatListQuery را پیاده کند (Search, Take, Skip, SortBy, SortDirection) — چون این فقط interface است
+
+در فرانت: صد در صد GenericCrudPage (یا GenericTreeCrudPage اگر facade درختی باشد)
+
+Resource: در Authorization باید تعریف شود (epm.indicatorvaluepermission) + [ResourceKey] روی controller
+
+آینده: FacadeController در Template
+اگر facades دیگری آمد (Report, Summary, Dashboard):
+
+یک FacadeController سبک در Template بساز (~۵۰ خط)
+
+۵ endpoint استاندارد: GetList, GetById, Create, Update, Delete
+
+بدون Batch، بدون SelectionList
+
+IndicatorValuePermissionController از آن ارث می‌برد
+
+صرفه‌جویی: ~۳۰ خط boilerplate در هر facade
+
+شرط: ۲+ facade موجود. تا ۱ facade، YAGNI.
+
+آینده: EntityPermissionFacade (اگر permission facadeها بیشتر شد)
+اگر برای epm.categorypermission, epm.reportpermission, ... هم facade بسازیم:
+
+یک EntityPermissionFacade<TDto, TCreateCmd, TUpdateCmd> در EPM.Application
+
+پارامترها: resourceKey, idField, lookup, conditionCatalog, mapper
+
+صرفه‌جویی: ~۸۰٪ کد service برای هر permission facade
+
+شرط: ۲+ permission facade. تا ۱، YAGNI.
+
+---
+
+## تغییر ۳ — بخش «خلاصه» (جایگزین)
+
+بخش `## خلاصه — کدام الگو به Generic اضافه می‌شود` را با این جایگزین کن:
+
+```markdown
+## خلاصه — کدام الگو به Generic اضافه می‌شود
+
+| الگو | نیاز به تغییر Generic | نیاز به Template (Backend) | نیاز به صفحه‌ی جدید |
+|---|---|---|---|
+| **Flat** | ✅ (موجود) | ✅ `FlatEntityController` (موجود) | — |
+| **Tree** | ✅ (موجود) | ✅ `TreeEntityController` (موجود) | — |
+| **Master-Detail** | ✅ (موجود) | ✅ `MasterDetailController` (موجود) | — |
+| **Association** | ✅ (موجود) | ✅ `AssociationController` (موجود) | — |
+| **Detail Column** | ✅ (موجود) | — | — |
+| **Facade** | ✅ `GenericCrudPage` (موجود) | ❌ `BaseController` مستقیم | — |
+| **M:N با Attributes** | ✅ `relationConfig.mode: 'modal-edit'` (آینده) | ✅ (آینده) | — |
+| **Nested Master-Detail** | ✅ recursive `GenericMasterDetailPage` (آینده) | ✅ (آینده) | ✅ (آینده) |
+| **State Machine** | ✅ `type: 'state'` (آینده) | ✅ backend endpoint (آینده) | — |
+| **Audit Trail** | ✅ `type: 'audit'` (آینده) | ✅ AuditLog table (آینده) | — |
+| **Ordered Details** | ✅ `detailConfig.reorderable` (آینده) | ✅ (آینده) | — |
+| **Aggregate/Computed** | ✅ `type: 'aggregate'` (آینده) | — | — |
+| **Soft-Delete Trash** | ✅ `pageFeatures.enableTrash` (آینده) | ✅ (آینده) | — |
+| **Lookup Entities** | ❌ (flat است) | ❌ (Flat) | ✅ `LookupManagementPage` |
+| **Localized** | ✅ `type: 'localized'` (آینده) | ✅ (آینده) | — |
+
+**۷ الگو** نیاز به کامپوننت جنریک دارند. **Facade** Generic مشترک را استفاده می‌کند (فقط backend متفاوت است).
+
 ## 🟢 الگوهایی که نیاز نداری (نادیده بگیر)
 
 | الگو                                                      | چرا skip                                                             |
@@ -412,6 +614,9 @@ pageFeatures: {
 
 | اصطلاح          | معنی                                                |
 | --------------- | --------------------------------------------------- |
+| **Facade** | Entity که جدول مستقیم ندارد — projection از چند سرویس دیگر |
+| **Projection** | نمای محاسبه‌شده از داده‌های دیگر (بدون persist) |
+| **Composition** | ترکیب چند منبع داده در یک DTO |
 | **Junction**    | جدول واسط M:N                                       |
 | **Metadata**    | داده‌ی اضافه روی junction (مثل Description)         |
 | **Transition**  | تغییر state در state machine                        |
@@ -426,6 +631,8 @@ pageFeatures: {
 
 **آخرین بروزرسانی**: [تاریخ]
 **نگه‌داری**: [تیم / شخص]
+
+````
 
 ```
 

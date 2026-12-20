@@ -3,6 +3,7 @@ using Core.Domain.Common.EntityProperties;
 using EPM.Domain.Enums;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using Template.Domain.Abstractions;
 
 namespace EPM.Domain.Entities;
@@ -54,8 +55,13 @@ public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISof
     }
     #endregion
 
+    [Display(Name = "کد")]
     public string Code { get; set; } = null!;
+
+    [Display(Name = "عنوان")]
     public string Title { get; set; } = null!;
+
+    [Display(Name = "نوع")]
     public IndicatorType Type { get; set; }
     public IndicatorManuality Manuality { get; set; }
     public IndicatorPeriod Period { get; set; }
