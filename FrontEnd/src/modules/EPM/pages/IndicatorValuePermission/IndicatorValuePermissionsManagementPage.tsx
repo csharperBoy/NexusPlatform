@@ -180,6 +180,56 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
       editable: false,
     },
     {
+        key: 'mode',
+        label: 'حالت',
+        minWidth: 140,
+        sortable: false,
+        editable: false,
+        render: (_, item) => (
+            <span
+            className={`inline-block text-xs px-2 py-0.5 rounded ${
+                item.mode === 'Direct'
+                ? 'bg-blue-100 text-blue-800'
+                : item.mode === 'Conditional'
+                    ? 'bg-amber-100 text-amber-800'
+                    : item.mode === 'ConditionalIndicator'
+                    ? 'bg-purple-100 text-purple-800'
+                    : 'bg-gray-100 text-gray-800'
+            }`}
+            >
+            {item.mode === 'Direct' ? 'مستقیم'
+                : item.mode === 'Conditional' ? 'مشروط (مقدار)'
+                : item.mode === 'ConditionalIndicator' ? 'مشروط (شناسنامه)'
+                : 'سفارشی'}
+            </span>
+        ),
+    },
+    {
+        key: 'target',
+        label: 'هدف',
+        minWidth: 220,
+        sortable: false,
+        editable: false,
+        render: (_, item) => {
+            if (item.mode === 'Direct') {
+            return (
+                <span className="text-sm">
+                {item.indicatorTitle || item.indicatorId || '—'}
+                </span>
+            );
+            }
+            if (item.mode === 'Conditional' || item.mode === 'ConditionalIndicator') {
+            return (
+                <span className="text-sm font-mono text-xs" dir="ltr">
+                {item.conditionJoin ? `${item.conditionJoin}.` : ''}
+                {item.conditionField} = {item.conditionValue}
+                </span>
+            );
+            }
+            return <span className="text-gray-400">—</span>;
+        },
+    },
+    {
       key: 'description',
       label: 'توضیحات',
       minWidth: 200,
@@ -207,6 +257,26 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
     cellEditMode: 'locked',
     enableAddInline: false,
     serverFilterMode: 'manual',
+    serverFilterDefs: [
+    {
+      key: 'indicatorIds',
+      label: 'شاخص',
+      type: 'multi-select',
+      selectionKey: 'indicators',
+    },
+    {
+      key: 'personIds',
+      label: 'شخص',
+      type: 'multi-select',
+      selectionKey: 'persons',
+    },
+    {
+      key: 'postIds',
+      label: 'پست سازمانی',
+      type: 'multi-select',
+      selectionKey: 'posts',
+    },
+  ],
     guardUnsavedChanges: true,
     enableView: true,
     viewPresentation: 'modal',

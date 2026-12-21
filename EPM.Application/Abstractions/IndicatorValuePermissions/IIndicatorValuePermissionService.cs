@@ -6,7 +6,13 @@ namespace EPM.Application.Abstractions.IndicatorValuePermissions;
 public interface IIndicatorValuePermissionService
 {
     Task<PagedResult<IndicatorValuePermissionDto>> GetListAsync(
-        string? searchText, int? take, int? skip, CancellationToken ct = default);
+     string? searchText,
+     IReadOnlyList<Guid>? indicatorIds,
+     IReadOnlyList<Guid>? personIds,
+     IReadOnlyList<Guid>? postIds,
+     int? take,
+     int? skip,
+     CancellationToken ct = default);
 
     Task<IndicatorValuePermissionDto?> GetByIdAsync(Guid id, CancellationToken ct = default);
 

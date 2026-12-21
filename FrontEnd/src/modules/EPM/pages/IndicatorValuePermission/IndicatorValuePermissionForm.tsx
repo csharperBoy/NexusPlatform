@@ -70,29 +70,30 @@ interface ConditionFieldDef {
   enumOptions?: SelectionListDto[];
 }
 
-const conditionFieldCatalog: ConditionFieldDef[] = [
-  // ─── Local fields (on IndicatorValue) ───
+// ─── Local fields (IndicatorValue) — Conditional mode ───
+const indicatorValueConditionFields: ConditionFieldDef[] = [
   { value: 'Type', label: 'نوع مقدار', join: null, fieldName: 'Type', type: 'enum', enumOptions: valueTypeOptions },
   { value: 'LkpShift', label: 'شیفت', join: null, fieldName: 'LkpShift', type: 'text' },
   { value: 'DateTime', label: 'تاریخ', join: null, fieldName: 'DateTime', type: 'date' },
   { value: 'Value', label: 'مقدار', join: null, fieldName: 'Value', type: 'number' },
   { value: 'ValueCumulative', label: 'مقدار تجمعی', join: null, fieldName: 'ValueCumulative', type: 'number' },
   { value: 'Description', label: 'توضیحات', join: null, fieldName: 'Description', type: 'text' },
-
-  // ─── Joined fields (on Indicator) ───
-  { value: 'Indicator.Type', label: 'نوع شاخص', join: 'Indicator', fieldName: 'Type', type: 'enum', enumOptions: indicatorTypeOptions },
-  { value: 'Indicator.Manuality', label: 'ماهیت شاخص', join: 'Indicator', fieldName: 'Manuality', type: 'enum', enumOptions: indicatorManualityOptions },
-  { value: 'Indicator.Period', label: 'دوره شاخص', join: 'Indicator', fieldName: 'Period', type: 'enum', enumOptions: indicatorPeriodOptions },
-  { value: 'Indicator.Measure', label: 'واحد شاخص', join: 'Indicator', fieldName: 'Measure', type: 'enum', enumOptions: indicatorMeasureOptions },
-  { value: 'Indicator.Desirability', label: 'مطلوبیت شاخص', join: 'Indicator', fieldName: 'Desirability', type: 'enum', enumOptions: indicatorDesirabilityOptions },
-  { value: 'Indicator.IsCurrent', label: 'شاخص فعلی', join: 'Indicator', fieldName: 'IsCurrent', type: 'bool' },
 ];
 
-const conditionFieldOptions: SelectionListDto[] = conditionFieldCatalog.map(f => ({
-  value: f.value,
-  label: f.label,
-  display: f.label,
-}));
+// ─── Joined fields (Indicator) — ConditionalIndicator mode ───
+const indicatorConditionFields: ConditionFieldDef[] = [
+  { value: 'Type', label: 'نوع شاخص', join: 'Indicator', fieldName: 'Type', type: 'enum', enumOptions: indicatorTypeOptions },
+  { value: 'Manuality', label: 'ماهیت شاخص', join: 'Indicator', fieldName: 'Manuality', type: 'enum', enumOptions: indicatorManualityOptions },
+  { value: 'Period', label: 'دوره شاخص', join: 'Indicator', fieldName: 'Period', type: 'enum', enumOptions: indicatorPeriodOptions },
+  { value: 'Measure', label: 'واحد شاخص', join: 'Indicator', fieldName: 'Measure', type: 'enum', enumOptions: indicatorMeasureOptions },
+  { value: 'Desirability', label: 'مطلوبیت شاخص', join: 'Indicator', fieldName: 'Desirability', type: 'enum', enumOptions: indicatorDesirabilityOptions },
+  { value: 'IsCurrent', label: 'شاخص فعلی', join: 'Indicator', fieldName: 'IsCurrent', type: 'bool' },
+];
+
+const toOptions = (catalog: ConditionFieldDef[]): SelectionListDto[] =>
+  catalog.map(f => ({ value: f.value, label: f.label, display: f.label }));
+
+
 
 // ─── Form Props ───
 export interface IndicatorValuePermissionFormProps {
@@ -129,9 +130,11 @@ export function IndicatorValuePermissionForm({
   const [effect, setEffect] = useState<PermissionEffect>(
     initialValues?.effect ?? PermissionEffect.Allow,
   );
-  const [modeVal, setModeVal] = useState<'Direct' | 'Conditional'>(
-    initialValues?.mode === 'Conditional' ? 'Conditional' : 'Direct',
-  );
+const [modeVal, setModeVal] = useState<'Direct' | 'Conditional' | 'ConditionalIndicator'>(() => {
+  if (initialValues?.mode === 'Conditional') return 'Conditional';
+  if (initialValues?.mode === 'ConditionalIndicator') return 'ConditionalIndicator';
+  return 'Direct';
+});
   const [indicatorId, setIndicatorId] = useState<string>(initialValues?.indicatorId ?? '');
   const [conditionFieldValue, setConditionFieldValue] = useState<string>(() => {
     if (initialValues?.conditionField) {
@@ -141,6 +144,21 @@ export function IndicatorValuePermissionForm({
     }
     return '';
   });
+  const currentFieldCatalog = useMemo(() => {
+  if (modeVal === 'Conditional') return indicatorValueConditionFields;
+  if (modeVal === 'ConditionalIndicator') return indicatorConditionFields;
+  return [];
+}, [modeVal]);
+
+const currentFieldOptions = useMemo(
+  () => toOptions(currentFieldCatalog),
+  [currentFieldCatalog],
+);
+
+const selectedFieldDef = useMemo(
+  () => currentFieldCatalog.find(f => f.value === conditionFieldValue) ?? null,
+  [currentFieldCatalog, conditionFieldValue],
+);
   const [conditionValue, setConditionValue] = useState<string>(initialValues?.conditionValue ?? '');
   const [effectiveFrom, setEffectiveFrom] = useState<string | null>(
     initialValues?.effectiveFrom ? String(initialValues.effectiveFrom).slice(0, 10) : null,
@@ -188,23 +206,19 @@ export function IndicatorValuePermissionForm({
 
   const indicatorOptions = selectionLists['indicators'] ?? [];
 
-  // ─── field def ───
-  const selectedFieldDef = useMemo(
-    () => conditionFieldCatalog.find(f => f.value === conditionFieldValue) ?? null,
-    [conditionFieldValue],
-  );
+ 
 
   // ─── validation ───
-  const errors = useMemo(() => {
+    const errors = useMemo(() => {
     const e: Record<string, string> = {};
     if (!assigneeId) e.assigneeId = 'گیرنده مجوز الزامی است';
     if (modeVal === 'Direct' && !indicatorId) e.indicatorId = 'شاخص الزامی است';
-    if (modeVal === 'Conditional') {
-      if (!conditionFieldValue) e.conditionField = 'فیلد شرط الزامی است';
-      if (selectedFieldDef && conditionValue === '') e.conditionValue = 'مقدار شرط الزامی است';
+    if (modeVal === 'Conditional' || modeVal === 'ConditionalIndicator') {
+        if (!conditionFieldValue) e.conditionField = 'فیلد شرط الزامی است';
+        if (selectedFieldDef && conditionValue === '') e.conditionValue = 'مقدار شرط الزامی است';
     }
     return e;
-  }, [assigneeId, modeVal, indicatorId, conditionFieldValue, conditionValue, selectedFieldDef]);
+    }, [assigneeId, modeVal, indicatorId, conditionFieldValue, conditionValue, selectedFieldDef]);
 
   const hasErrors = Object.keys(errors).length > 0;
 
@@ -215,22 +229,24 @@ export function IndicatorValuePermissionForm({
     if (hasErrors) return;
 
     const fieldDef = selectedFieldDef;
+    const isConditional = modeVal === 'Conditional' || modeVal === 'ConditionalIndicator';
+    const forceJoin = modeVal === 'ConditionalIndicator' ? 'Indicator' : null;
 
     const payload: Record<string, unknown> = {
-      assigneeType,
-      assigneeId,
-      action,
-      effect,
-      mode: modeVal,
-      indicatorId: modeVal === 'Direct' ? indicatorId : null,
-      conditionField: modeVal === 'Conditional' ? fieldDef?.fieldName ?? null : null,
-      conditionJoin: modeVal === 'Conditional' ? fieldDef?.join ?? null : null,
-      conditionOperator: modeVal === 'Conditional' ? 'Equal' : null,
-      conditionValue: modeVal === 'Conditional' ? conditionValue : null,
-      effectiveFrom: effectiveFrom ? `${effectiveFrom}T00:00:00` : null,
-      expiresAt: expiresAt ? `${expiresAt}T23:59:59` : null,
-      isActive,
-      description: description || null,
+    assigneeType,
+    assigneeId,
+    action,
+    effect,
+    mode: modeVal,
+    indicatorId: modeVal === 'Direct' ? indicatorId : null,
+    conditionField: isConditional ? fieldDef?.fieldName ?? null : null,
+    conditionJoin: isConditional ? forceJoin : null,
+    conditionOperator: isConditional ? 'Equal' : null,
+    conditionValue: isConditional ? conditionValue : null,
+    effectiveFrom: effectiveFrom ? `${effectiveFrom}T00:00:00` : null,
+    expiresAt: expiresAt ? `${expiresAt}T23:59:59` : null,
+    isActive,
+    description: description || null,
     };
 
     onSubmit(payload);
@@ -370,32 +386,44 @@ export function IndicatorValuePermissionForm({
         {/* ─── Mode ─── */}
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium">حالت مجوز *</label>
-          <div className="flex gap-3">
+          <div className="flex gap-2 flex-wrap">
             <button
-              type="button"
-              onClick={() => setModeVal('Direct')}
-              disabled={isView}
-              className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium ${
+                type="button"
+                onClick={() => { setModeVal('Direct'); setConditionFieldValue(''); setConditionValue(''); }}
+                disabled={isView}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium ${
                 modeVal === 'Direct'
-                  ? 'border-blue-500 bg-blue-50 text-blue-700'
-                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-              }`}
+                    ? 'border-blue-500 bg-blue-50 text-blue-700'
+                    : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                }`}
             >
-              مستقیم (یک شاخص خاص)
+                مستقیم
             </button>
             <button
-              type="button"
-              onClick={() => setModeVal('Conditional')}
-              disabled={isView}
-              className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium ${
+                type="button"
+                onClick={() => { setModeVal('Conditional'); setConditionFieldValue(''); setConditionValue(''); }}
+                disabled={isView}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium ${
                 modeVal === 'Conditional'
-                  ? 'border-blue-500 bg-blue-50 text-blue-700'
-                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
-              }`}
+                    ? 'border-blue-500 bg-blue-50 text-blue-700'
+                    : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                }`}
             >
-              مشروط (بر اساس شرط)
+                مشروط (بر مقدار)
             </button>
-          </div>
+            <button
+                type="button"
+                onClick={() => { setModeVal('ConditionalIndicator'); setConditionFieldValue(''); setConditionValue(''); }}
+                disabled={isView}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium ${
+                modeVal === 'ConditionalIndicator'
+                    ? 'border-blue-500 bg-blue-50 text-blue-700'
+                    : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                }`}
+            >
+                مشروط (بر شناسنامه)
+            </button>
+            </div>
         </div>
 
         {/* ─── Direct: Indicator picker ─── */}
@@ -416,34 +444,36 @@ export function IndicatorValuePermissionForm({
         )}
 
         {/* ─── Conditional: field + value ─── */}
-        {modeVal === 'Conditional' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium">فیلد شرط *</label>
-              <SearchableSelect
-                options={conditionFieldOptions}
-                value={conditionFieldValue}
-                onChange={(sel) => {
-                  setConditionFieldValue(sel?.value ?? '');
-                  setConditionValue('');
-                }}
-                placeholder="انتخاب فیلد..."
-                disabled={isView}
-              />
-              {submitAttempted && errors.conditionField && (
-                <p className="text-xs text-red-500">{errors.conditionField}</p>
-              )}
-            </div>
+        {(modeVal === 'Conditional' || modeVal === 'ConditionalIndicator') && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1">
+                <label className="text-sm font-medium">
+                    فیلد شرط {modeVal === 'ConditionalIndicator' ? '(از شناسنامه شاخص)' : '(از مقدار)'} *
+                </label>
+                <SearchableSelect
+                    options={currentFieldOptions}
+                    value={conditionFieldValue}
+                    onChange={(sel) => {
+                    setConditionFieldValue(sel?.value ?? '');
+                    setConditionValue('');
+                    }}
+                    placeholder="انتخاب فیلد..."
+                    disabled={isView}
+                />
+                {submitAttempted && errors.conditionField && (
+                    <p className="text-xs text-red-500">{errors.conditionField}</p>
+                )}
+                </div>
 
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium">مقدار شرط *</label>
-              {renderConditionValueInput()}
-              {submitAttempted && errors.conditionValue && (
-                <p className="text-xs text-red-500">{errors.conditionValue}</p>
-              )}
+                <div className="flex flex-col gap-1">
+                <label className="text-sm font-medium">مقدار شرط *</label>
+                {renderConditionValueInput()}
+                {submitAttempted && errors.conditionValue && (
+                    <p className="text-xs text-red-500">{errors.conditionValue}</p>
+                )}
+                </div>
             </div>
-          </div>
-        )}
+            )}
 
         {/* ─── Dates ─── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

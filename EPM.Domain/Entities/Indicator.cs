@@ -8,9 +8,41 @@ using Template.Domain.Abstractions;
 
 namespace EPM.Domain.Entities;
 
-public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISoftRemovable,
+public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISoftRemovable,IOwnerableEntity
     IHasCode, IHasTitle, IHasDescription
 {
+    #region impelement IOwnerableEntity
+
+    public Guid? OwnerOrganizationUnitId { get; protected set; }
+    public Guid? OwnerPositionId { get; protected set; }
+    public Guid? OwnerPersonId { get; protected set; }
+    public Guid? OwnerUserId { get; protected set; }
+
+    public void SetOwners(Guid? userId, Guid? personId, Guid? positiontId, Guid? orgUnitId)
+    {
+        OwnerUserId = userId;
+        OwnerPersonId = personId;
+        OwnerPositionId = positiontId;
+        OwnerOrganizationUnitId = orgUnitId;
+    }
+    public void SetPersonOwner(Guid personId)
+    {
+        OwnerPersonId = personId;
+    }
+    public void SetUserOwner(Guid userId)
+    {
+        OwnerUserId = userId;
+    }
+    public void SetPositionOwner(Guid positiontId)
+    {
+        OwnerPositionId = positiontId;
+    }
+    public void SetOrganizationUnitOwner(Guid orgUnitId)
+    {
+        OwnerOrganizationUnitId = orgUnitId;
+    }
+
+    #endregion
     #region IAuditableEntity
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? CreatedBy { get; set; }

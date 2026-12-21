@@ -8,6 +8,9 @@ namespace EPM.Application.Queries.IndicatorValuePermissions;
 
 public record GetIndicatorValuePermissionsQuery(
     string? SearchText = null,
+    IReadOnlyList<Guid>? IndicatorIds = null,
+    IReadOnlyList<Guid>? PersonIds = null,
+    IReadOnlyList<Guid>? PostIds = null,
     int? Take = null,
     int? Skip = null
 ) : IRequest<Result<PagedResult<IndicatorValuePermissionDto>>>;
@@ -32,7 +35,13 @@ public class GetIndicatorValuePermissionsQueryHandler
         try
         {
             var result = await _service.GetListAsync(
-                request.SearchText, request.Take, request.Skip, ct);
+                request.SearchText,
+                request.IndicatorIds,
+                request.PersonIds,
+                request.PostIds,
+                request.Take,
+                request.Skip,
+                ct);
             return Result<PagedResult<IndicatorValuePermissionDto>>.Ok(result);
         }
         catch (Exception ex)

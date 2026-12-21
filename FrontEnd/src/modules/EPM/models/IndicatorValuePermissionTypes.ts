@@ -21,7 +21,11 @@ export enum PermissionEffect {
   Deny = 1,
 }
 
-export type IndicatorValuePermissionMode = 'Direct' | 'Conditional' | 'Custom';
+export type IndicatorValuePermissionMode =
+  | 'Direct'
+  | 'Conditional'
+  | 'ConditionalIndicator'
+  | 'Custom';
 
 export interface IndicatorValuePermissionDto {
   id: string;
@@ -52,7 +56,7 @@ export interface CreateIndicatorValuePermissionCommand {
   assigneeId: string;
   action: PermissionAction;
   effect: PermissionEffect;
-  mode: 'Direct' | 'Conditional';
+  mode: 'Direct' | 'Conditional' | 'ConditionalIndicator';
   indicatorId?: string | null;
   conditionField?: string | null;
   conditionJoin?: string | null;
@@ -66,7 +70,7 @@ export interface CreateIndicatorValuePermissionCommand {
 
 export interface UpdateIndicatorValuePermissionCommand {
   effect: PermissionEffect;
-  mode: 'Direct' | 'Conditional';
+  mode: 'Direct' | 'Conditional' | 'ConditionalIndicator';
   indicatorId?: string | null;
   conditionField?: string | null;
   conditionJoin?: string | null;

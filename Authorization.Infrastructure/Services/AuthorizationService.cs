@@ -169,14 +169,13 @@ public class AuthorizationService : IAuthorizationPublicService
 
         return p == null ? null : MapPermission(p);
     }
-
     public async Task<PublicPagedResult<PublicPermissionDto>> GetPermissionsAsync(
-        PublicGetPermissionsQuery q, CancellationToken ct = default)
+    PublicGetPermissionsQuery q, CancellationToken ct = default)
     {
         var query = _db.Permissions
             .Include(x => x.Rules)
-            .Include(x=>x.PermissionAssignee)
             .Include(x => x.Resource)
+            .Include(x => x.PermissionAssignee)   // ← برای AssigneeType در mapper
             .AsQueryable();
 
         if (q.ResourceId.HasValue)
@@ -190,6 +189,22 @@ public class AuthorizationService : IAuthorizationPublicService
 
         if (q.Action.HasValue)
             query = query.Where(p => p.Action == q.Action.Value);
+
+        // ─── AssigneeIds (OR semantics: matches any of these IDs) ───
+        if (q.AssigneeIds?.Count > 0)
+        {
+            var ids = q.AssigneeIds;
+            query = query.Where(p => ids.Contains(p.FkPermissionAssigneeId));
+        }
+
+        // ─── Rule field filter (AND semantics with other filters) ───
+        if (!string.IsNullOrEmpty(q.RuleFieldName) && q.RuleFieldValues?.Count > 0)
+        {
+            var fieldName = q.RuleFieldName;
+            var values = q.RuleFieldValues;
+            query = query.Where(p =>
+                p.Rules.Any(r => r.FieldName == fieldName && values.Contains(r.Value!)));
+        }
 
         var total = await query.CountAsync(ct);
 

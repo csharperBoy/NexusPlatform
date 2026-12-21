@@ -8,6 +8,8 @@ import type {
 import { IndicatorValuePermissionApi } from '../api/indicatorValuePermissionApi';
 import { IndicatorApi } from '../api/indicatorApi';
 import { CategoryApi } from '../api/categoryApi';
+import { personApi } from '@/modules/HR/api/personApi';
+import { postApi } from '@/modules/HR';
 
 export function useIndicatorValuePermissionManagement() {
   const storeConfig = useMemo(
@@ -16,17 +18,22 @@ export function useIndicatorValuePermissionManagement() {
       permissionMode: 'full' as const,
 
       // ─── selection lists برای فرم ───
-      selectionApis: {
+        selectionApis: {
         indicators: () => IndicatorApi.getSelectionList!(),
-        categories: () => CategoryApi.getSelectionList!(),
-      },
+        persons: () => personApi.GetSelectionList(),
+        posts: () => postApi.GetSelectionList(),
+        },
 
       mapToCreate: (e: IndicatorValuePermissionDto): CreateIndicatorValuePermissionCommand => ({
         assigneeType: e.assigneeType,
         assigneeId: e.assigneeId,
         action: e.action,
         effect: e.effect,
-        mode: e.mode === 'Conditional' ? 'Conditional' : 'Direct',
+        mode: (
+                e.mode === 'Conditional' ? 'Conditional' :
+                e.mode === 'ConditionalIndicator' ? 'ConditionalIndicator' :
+                'Direct'
+            ) as 'Direct' | 'Conditional' | 'ConditionalIndicator',
         indicatorId: e.indicatorId ?? null,
         conditionField: e.conditionField ?? null,
         conditionJoin: e.conditionJoin ?? null,
@@ -40,7 +47,11 @@ export function useIndicatorValuePermissionManagement() {
 
       mapToUpdate: (e: IndicatorValuePermissionDto): UpdateIndicatorValuePermissionCommand => ({
         effect: e.effect,
-        mode: e.mode === 'Conditional' ? 'Conditional' : 'Direct',
+                mode: (
+                e.mode === 'Conditional' ? 'Conditional' :
+                e.mode === 'ConditionalIndicator' ? 'ConditionalIndicator' :
+                'Direct'
+            ) as 'Direct' | 'Conditional' | 'ConditionalIndicator',
         indicatorId: e.indicatorId ?? null,
         conditionField: e.conditionField ?? null,
         conditionJoin: e.conditionJoin ?? null,

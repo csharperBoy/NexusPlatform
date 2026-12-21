@@ -71,6 +71,9 @@ namespace Core.Application.Abstractions.Authorization.PublicService
         string? ResourceKey = null,
         Guid? ResourceId = null,
         PermissionAction? Action = null,
+        IReadOnlyList<Guid>? AssigneeIds = null,
+        string? RuleFieldName = null,
+        IReadOnlyList<string>? RuleFieldValues = null,
         int? Take = null,
         int? Skip = null,
         string? SearchText = null);
