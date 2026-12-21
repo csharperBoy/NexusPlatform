@@ -58,4 +58,30 @@ public class IndicatorValuePermissionController : BaseController
         var result = await Mediator.Send(new DeleteIndicatorValuePermissionCommand(id));
         return HandleResult(result);
     }
+    [HttpPost("Batch")]
+    [AuthorizeResourceByKey("Create")]
+    public async Task<IActionResult> BatchCreate(
+    [FromBody] BatchCreateIndicatorValuePermissionsCommand command)
+    {
+        var result = await Mediator.Send(command);
+        return HandleBatchResult(result);
+    }
+
+    [HttpPut("Batch")]
+    [AuthorizeResourceByKey("Edit")]
+    public async Task<IActionResult> BatchUpdate(
+        [FromBody] BatchUpdateIndicatorValuePermissionsCommand command)
+    {
+        var result = await Mediator.Send(command);
+        return HandleBatchResult(result);
+    }
+
+    [HttpPost("delete/Batch")]
+    [AuthorizeResourceByKey("Delete")]
+    public async Task<IActionResult> BatchDelete(
+        [FromBody] BatchDeleteIndicatorValuePermissionsCommand command)
+    {
+        var result = await Mediator.Send(command);
+        return HandleBatchResult(result);
+    }
 }

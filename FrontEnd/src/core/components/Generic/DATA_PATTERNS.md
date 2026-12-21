@@ -410,6 +410,85 @@ pageFeatures: {
 - **Sync complexity** — هر عملیات باید ۲ جا انجام دهد (local + Auth) — تراکنش distribute
 - **Consistency** — اگر local موفق شد و Auth نه (یا برعکس)، چه؟
 
+### Facade و Batch
+
+**توصیه: Facade باید batch هم داشته باشد** (حتی اگر فعلاً استفاده نشود). دلایل:
+
+1. **فرانت `CrudApi` interface همه‌ی سه batch را مجبور می‌کند** (`batchCreate`, `batchUpdate`, `batchDelete`) — TypeScript اجازه نمی‌دهد facade از آن‌ها فرار کند
+2. **`GenericCrudPage` زیرساخت (bulk delete, save strategy) batch صدا می‌زند**:
+   - bulk delete → `batchDelete` (همیشه، اگر `enableBulkDelete: true`)
+   - دکمه «ذخیره تغییرات» → `batchCreate`/`batchUpdate`/`batchDelete` (اگر `hasChanges`)
+   - inline add/edit → `batchCreate`/`batchUpdate`
+3. **ارزان است** — batch برای Facade فقط یک loop روی عملیات تکی است (بدون topological sort، بدون `tempToReal` چون parent-child ندارد)
+
+**پیاده‌سازی**: loop دستی در handler (نه `BatchCreateCommandHandler` Template).
+
+چرا از Template استفاده نمی‌کنیم:
+
+- `BatchCreateCommandHandler` نیاز به `IFlatCommandService<TEntity, ...>` دارد — `TEntity : BaseEntity`
+- برای Facade، entity واقعی نداریم (`Permission` در `Authorization.Domain` است، EPM به آن reference ندارد)
+- `PrepareCommandsAsync` (topological sort) برای tree است، برای Facade بی‌معنی
+
+**الگوی loop**:
+
+`````csharp
+foreach (var cmd in request.Commands)
+{
+    try
+    {
+        var id = await _service.CreateAsync(cmd, ct);
+        if (!string.IsNullOrEmpty(cmd.ClientTempId))
+            itemResults[cmd.ClientTempId] = id.ToString();
+    }
+    catch (Exception ex)
+    {
+        errors.Add(ex.Message);
+        if (!string.IsNullOrEmpty(cmd.ClientTempId))
+            itemErrors[cmd.ClientTempId] = ex.Message;
+    }
+}
+return new BatchResult<string>(...);
+ClientTempId در command: CreateIndicatorValuePermissionCommand باید string? ClientTempId = null داشته باشد (فرانت خودکار در batch اضافه می‌کند، در single نمی‌فرستد).
+
+---
+
+## چک‌لیست
+
+### Backend:
+1. `CreateIndicatorValuePermissionCommand` — یک فیلد `ClientTempId`
+2. `BatchIndicatorValuePermissionCommands.cs` — ۳ batch command + handler
+3. `IndicatorValuePermissionController.cs` — ۳ endpoint + import
+
+### مستندات:
+4. `DATA_PATTERNS.md` — بخش «Facade و Batch»
+
+### تست:
+1. `pnpm tsc --noEmit` (فرانت تغییری نکرده ولی مطمئن شو)
+2. Build backend
+3. **تست bulk delete**:
+   - صفحه IndicatorValuePermission → چند ردیف را انتخاب کن (Ctrl+Click)
+   - دکمه «حذف (N)» در toolbar → تأیید
+   - Network: `POST /api/epm/IndicatorValuePermission/delete/Batch` با `{ commands: [{ id }, ...] }`
+   - Response: `{ succeeded: true, itemResults: { "guid1": true, ... } }`
+   - لیست refresh → ردیف‌ها حذف شوند
+   - در Authorization: Permissionها هم حذف شوند (چون `_service.DeleteAsync` → `_auth.DeletePermissionAsync`)
+
+4. **تست batchCreate** (اگر inline add یا Excel را روزی فعال کردی):
+   - فعلاً غیرممکن چون `enableAddInline: false` و `enableExcelImport: false`
+   - ولی endpoint آماده است
+
+---
+
+## نکته‌ی مهم: `DeleteIndicatorValuePermissionCommand` چه شکلی است؟
+
+فرانت `batchDelete` این را می‌فرستد:
+```json
+{ "commands": [{ "id": "guid1" }, { "id": "guid2" }] }
+پس DeleteIndicatorValuePermissionCommand باید حداقل Id را داشته باشد (دارد — public record DeleteIndicatorValuePermissionCommand(Guid Id)).
+
+اگر فیلد Title یا Description برای لاگ هم دارد، از فرانت نمی‌آید — optional است.
+
+
 ### الگوی Facade (کد صادقانه)
 
 **Backend**:
@@ -632,7 +711,7 @@ IndicatorValuePermissionController از آن ارث می‌برد
 **آخرین بروزرسانی**: [تاریخ]
 **نگه‌داری**: [تیم / شخص]
 
-````
+`````
 
 ```
 

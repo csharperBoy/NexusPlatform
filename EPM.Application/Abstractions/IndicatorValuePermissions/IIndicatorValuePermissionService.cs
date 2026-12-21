@@ -35,7 +35,8 @@ public record CreateIndicatorValuePermissionCommand(
     DateTime? EffectiveFrom = null,
     DateTime? ExpiresAt = null,
     bool IsActive = true,
-    string? Description = null
+    string? Description = null,
+    string? ClientTempId = null
 ) : MediatR.IRequest<Result<Guid>>;
 
 public record UpdateIndicatorValuePermissionCommand(
