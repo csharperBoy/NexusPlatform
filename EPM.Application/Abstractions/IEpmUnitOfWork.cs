@@ -13,7 +13,6 @@ public interface IEpmUnitOfWork<TDbContext> : IUnitOfWork<TDbContext>
     IRepository<TDbContext, IndicatorEntity, Guid> Indicators { get; }
     IRepository<TDbContext, IndicatorCategory, Guid> IndicatorCategories { get; }
     IRepository<TDbContext, IndicatorValue, Guid> IndicatorValues { get; }
-    IRepository<TDbContext, ClaimUserOnIndicator, Guid> ClaimUserOnIndicators { get; }
     IRepository<TDbContext, MapItem, Guid> MapItems { get; }
 
 
@@ -22,7 +21,6 @@ public interface IEpmUnitOfWork<TDbContext> : IUnitOfWork<TDbContext>
     ISpecificationRepository<IndicatorEntity, Guid> IndicatorSpecs { get; }
     ISpecificationRepository<IndicatorCategory, Guid> IndicatorCategorySpecs { get; }
     ISpecificationRepository<IndicatorValue, Guid> IndicatorValueSpecs { get; }
-    ISpecificationRepository<ClaimUserOnIndicator, Guid> ClaimUserOnIndicatorSpecs { get; }
     ISpecificationRepository<MapItem, Guid> MapItemSpecs { get; }
    
 }

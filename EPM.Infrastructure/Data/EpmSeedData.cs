@@ -205,9 +205,32 @@ namespace EPM.Infrastructure.Data
                             Description = "مدیریت مجوزها",
                             Icon = Icon.Folder.GetIconString(),
                             Order = 103,
-                            Key = "epm.indicatorvaluepermission",
+                            Key = "epm.permission",
                             ParentKey = "epm",
-                            Path = "/epm/indicatorvaluepermission"
+                            Path = "/epm/permission",
+                            Children = new List<MenuDto>
+                            {
+                                new()
+                                {
+                                    Title = "استعلام مجوز",
+                                    Description = "استعلام مجوز",
+                                    Icon = Icon.Folder.GetIconString(),
+                                    Order = 10301,
+                                    Key = "epm.permission.accessinquiry",
+                                    ParentKey = "epm.permission",
+                                    Path = "/epm/permission/accessinquiry"
+                                }, new()
+                                {
+                                    Title = "مجوز‌های شاخص",
+                                    Description = "مدیریت مجوز‌های شاخص",
+                                    Icon = Icon.Folder.GetIconString(),
+                                    Order = 10302,
+                                    Key = "epm.permission.indicatorvaluepermission",
+                                    ParentKey = "epm.permission",
+                                    Path = "/epm/permission/indicatorvaluepermission"
+                                },
+                            }
+                            
                         },
                         new()
                         {

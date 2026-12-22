@@ -59,12 +59,26 @@ namespace Core.Application.Abstractions
        where TEntity : class
        where TKey : IEquatable<TKey>
     {
-        //Task<TEntity?> GetByIdAsync(TKey id);
+        /// <summary>
+        /// دریافت بدون اعمال فیلترهای امنیتی (RowLevelSecurity).
+        /// برای سناریوهای «استعلام مجوز» که ادمین باید رکورد را ببیند صرف‌نظر از دسترسی خودش.
+        /// </summary>
+        Task<TEntity?> GetByIdUnfilteredAsync(TKey id);
+
+        /// <summary>IQueryable بدون فیلتر امنیتی</summary>
+        IQueryable<TEntity> AsQueryableUnfiltered();
+        /// <summary>
+        /// دریافت با شناسه
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="includes"></param>
+        /// <returns></returns>
         Task<TEntity?> GetByIdAsync(TKey id, params Expression<Func<TEntity, object>>[] includes);
         /// <summary>
         /// دریافت همه
         /// </summary>
         /// <returns></returns>
+        /// 
         Task<IEnumerable<TEntity>> GetAllAsync();
         /// <summary>
         /// await GetAllAsync(i => i.Post, i => i.Employment)

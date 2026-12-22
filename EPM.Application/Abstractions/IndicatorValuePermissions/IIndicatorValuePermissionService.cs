@@ -1,4 +1,6 @@
-﻿using Core.Shared.Results;
+﻿using Core.Shared.DTOs.Authorization;
+using Core.Shared.Enums.Authorization;
+using Core.Shared.Results;
 using EPM.Application.DTOs.IndicatorValuePermissions;
 
 namespace EPM.Application.Abstractions.IndicatorValuePermissions;
@@ -23,6 +25,15 @@ public interface IIndicatorValuePermissionService
         UpdateIndicatorValuePermissionCommand cmd, CancellationToken ct = default);
 
     Task<bool> DeleteAsync(Guid id, CancellationToken ct = default);
+    /// <summary>
+    /// بررسی این‌که آیا کاربر روی مقادیر یک شاخص خاص دسترسی دارد یا نه.
+    /// - action: null → همه‌ی actionها (Read, Create, Update, Delete, Export)
+    /// </summary>
+    Task<AccessInquiryResult> CheckAccessAsync(
+        Guid userId,
+        Guid indicatorId,
+        PermissionAction? action,
+        CancellationToken ct = default);
 }
 
 // ─── Commands ───

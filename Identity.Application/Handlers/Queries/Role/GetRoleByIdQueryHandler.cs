@@ -49,6 +49,7 @@ namespace Identity.Application.Handlers.Queries.Role
                    Id = Role.Id,
                    OrderNum = Role.OrderNum,
                    Name = Role.Name,
+                   FkPermissionAssigneeId = Role.FkPermissionAssigneeId
                 };
                 return Result<RoleDto>.Ok(result);
             }

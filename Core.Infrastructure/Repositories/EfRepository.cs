@@ -79,7 +79,15 @@ namespace Core.Infrastructure.Repositories
             _authorizationProcessor = authorizationProcessor;
              }
 
-       
+        public virtual async Task<TEntity?> GetByIdUnfilteredAsync(TKey id)
+        {
+            return await _dbSet.FindAsync(id);
+        }
+
+        public virtual IQueryable<TEntity> AsQueryableUnfiltered()
+        {
+            return _dbSet.AsQueryable();
+        }
         public virtual async Task<TEntity?> GetByIdAsync(TKey id,
                                                          params Expression<Func<TEntity, object>>[] includes)
         {

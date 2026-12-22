@@ -104,3 +104,42 @@ export const PermissionEffectLabels: Record<PermissionEffect, string> = {
   [PermissionEffect.Allow]: 'مجاز',
   [PermissionEffect.Deny]: 'غیرمجاز',
 };
+
+// ═══════════════════════════════════════════════════════════
+//  Access Inquiry
+// ═══════════════════════════════════════════════════════════
+
+export type AccessDecision = 'Allow' | 'Deny' | 'Conditional' | 'NoPermission';
+
+export interface ActionDecision {
+  action: PermissionAction;
+  decision: AccessDecision;
+  isUnconditional: boolean;
+  conditions: string[];
+}
+
+export interface AppliedPermission {
+  permissionId: string;
+  assigneeType: AssigneeType;
+  assigneeId: string;
+  action: PermissionAction;
+  effect: PermissionEffect;
+  mode: string;
+  rulesMatch: boolean;
+  scopeMatch: boolean;
+  isEffective: boolean;
+  failureReason?: string | null;
+}
+
+export interface AccessInquiryResult {
+  userId: string;
+  resourceKey: string;
+  decisions: ActionDecision[];
+  appliedPermissions: AppliedPermission[];
+}
+
+export interface CheckAccessRequest {
+  userId: string;
+  indicatorId: string;
+  action?: PermissionAction | null;
+}

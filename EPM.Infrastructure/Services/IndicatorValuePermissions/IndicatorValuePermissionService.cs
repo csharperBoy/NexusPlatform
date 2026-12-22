@@ -1,11 +1,12 @@
-﻿using Core.Application.Abstractions;
-using Core.Application.Abstractions.Authorization.PublicService;
+﻿using Core.Application.Abstractions.Authorization.PublicService;
+using Core.Shared.DTOs.Authorization;
 using Core.Shared.Enums.Authorization;
 using Core.Shared.Results;
+using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.IndicatorValuePermissions;
 using EPM.Application.DTOs.IndicatorValuePermissions;
 using EPM.Domain.Entities;
-using EPM.Infrastructure.Data;
+using EPM.Infrastructure.Data;   // ← برای EpmUnitOfWork (نام namespace را مطابق پروژه‌ات تطبیق بده)
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -16,16 +17,19 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
     private const string ResourceKey = "epm.indicatorvalue";
 
     private readonly IAuthorizationPublicService _auth;
-    private readonly IRepository<EpmDbContext, Indicator, Guid> _indicators;
+    private readonly IAccessInquiryService _accessInquiry;
+    private readonly IEpmUnitOfWork<EpmDbContext> _uow;
     private readonly ILogger<IndicatorValuePermissionService> _logger;
 
     public IndicatorValuePermissionService(
         IAuthorizationPublicService auth,
-        IRepository<EpmDbContext, Indicator, Guid> indicators,
+        IAccessInquiryService accessInquiry,
+        IEpmUnitOfWork<EpmDbContext> uow,
         ILogger<IndicatorValuePermissionService> logger)
     {
         _auth = auth;
-        _indicators = indicators;
+        _accessInquiry = accessInquiry;
+        _uow = uow;
         _logger = logger;
     }
 
@@ -40,13 +44,11 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         int? skip,
         CancellationToken ct = default)
     {
-        // ─── ترکیب person + post در assigneeIds ───
         var assigneeIds = new List<Guid>();
         if (personIds?.Count > 0) assigneeIds.AddRange(personIds);
         if (postIds?.Count > 0) assigneeIds.AddRange(postIds);
         assigneeIds = assigneeIds.Distinct().ToList();
 
-        // ─── فیلتر rule: IndicatorIds → RuleFieldName=FkIndicatorId ───
         string? ruleFieldName = null;
         IReadOnlyList<string>? ruleFieldValues = null;
         if (indicatorIds?.Count > 0)
@@ -66,7 +68,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                 Skip: skip),
             ct);
 
-        // ─── resolve indicator titles ───
+        // ─── resolve indicator titles — از UoW، unfiltered ───
         var directIndicatorIds = result.Items
             .Where(p => p.Rules.Count == 1
                         && string.IsNullOrEmpty(p.Rules[0].JoinEntity)
@@ -79,11 +81,11 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         var indicatorTitles = new Dictionary<Guid, string>();
         if (directIndicatorIds.Any())
         {
-            var q = await _indicators.AsQueryable();
-            var list = await q
+            var query = _uow.Indicators.AsQueryableUnfiltered()
                 .Where(i => directIndicatorIds.Contains(i.Id))
-                .Select(i => new { i.Id, i.Title })
-                .ToListAsync(ct);
+                .Select(i => new { i.Id, i.Title });
+
+            var list = await query.ToListAsync(ct);
             foreach (var i in list)
                 indicatorTitles[i.Id] = i.Title ?? string.Empty;
         }
@@ -106,8 +108,10 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             && p.Rules[0].FieldName == "FkIndicatorId"
             && Guid.TryParse(p.Rules[0].Value, out var indId))
         {
-            var q = await _indicators.AsQueryable();
-            var found = await q.Where(i => i.Id == indId).Select(i => i.Title).FirstOrDefaultAsync(ct);
+            var found = await _uow.Indicators.AsQueryableUnfiltered()
+                .Where(i => i.Id == indId)
+                .Select(i => i.Title)
+                .FirstOrDefaultAsync(ct);
             if (found != null) indicatorTitles[indId] = found;
         }
 
@@ -168,6 +172,64 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
 
     public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default) =>
         _auth.DeletePermissionAsync(id, ct);
+
+    // ═══════════ CheckAccess ═══════════
+
+    public async Task<AccessInquiryResult> CheckAccessAsync(
+        Guid userId,
+        Guid indicatorId,
+        PermissionAction? action,
+        CancellationToken ct = default)
+    {
+        // ─── indicator را بگیر — unfiltered (ادمین باید بتواند هر شاخصی را استعلام کند) ───
+        var indicator = await _uow.Indicators.GetByIdUnfilteredAsync(indicatorId);
+        if (indicator == null)
+            throw new KeyNotFoundException($"شاخص «{indicatorId}» پیدا نشد.");
+
+        // ─── context values ───
+        var contextValues = BuildContextValues(indicator);
+
+        // ─── inquiry ───
+        var actions = action.HasValue
+            ? new List<PermissionAction> { action.Value }
+            : null;
+
+        return await _accessInquiry.EvaluateAsync(
+            userId, ResourceKey, actions, contextValues, ct);
+    }
+
+    // ═══════════ Helpers ═══════════
+
+    private static Dictionary<string, object?> BuildContextValues(Indicator i)
+    {
+        return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            // Direct
+            ["FkIndicatorId"] = i.Id,
+
+            // Indicator fields (ConditionalIndicator)
+            ["Indicator.Id"] = i.Id,
+            ["Indicator.Code"] = i.Code,
+            ["Indicator.Title"] = i.Title,
+            ["Indicator.Description"] = i.Description,
+            ["Indicator.Type"] = i.Type,
+            ["Indicator.Manuality"] = i.Manuality,
+            ["Indicator.Period"] = i.Period,
+            ["Indicator.Measure"] = i.Measure,
+            ["Indicator.Desirability"] = i.Desirability,
+            ["Indicator.IsCurrent"] = i.IsCurrent,
+            ["Indicator.LkpForm"] = i.LkpForm,
+            ["Indicator.Formula"] = i.Formula,
+            ["Indicator.EffectiveFrom"] = i.EffectiveFrom,
+            ["Indicator.EffectiveTo"] = i.EffectiveTo,
+
+            // Owner fields (Scope join on Indicator)
+            ["Indicator.OwnerOrganizationUnitId"] = i.OwnerOrganizationUnitId,
+            ["Indicator.OwnerPersonId"] = i.OwnerPersonId,
+            ["Indicator.OwnerPositionId"] = i.OwnerPositionId,
+            ["Indicator.OwnerUserId"] = i.OwnerUserId,
+        };
+    }
 
     // ═══════════ Mapping ═══════════
 

@@ -85,6 +85,8 @@ namespace Authorization.Infrastructure.DependencyInjection
             services.AddScoped<IPermissionInternalService, PermissionService>();
             services.AddScoped<IResourceInternalService, ResourceService>();
             services.AddScoped<IAuthorizationPublicService, AuthorizationService>();
+            services.AddSingleton<IPermissionEvaluator, PermissionEvaluator>();
+            services.AddScoped<IAccessInquiryService, AccessInquiryService>();
             return services;
         }
         public static IServiceCollection Authorization_AddInfrastructure_InApp(this IServiceCollection services, IConfiguration configuration)

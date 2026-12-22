@@ -84,4 +84,13 @@ public class IndicatorValuePermissionController : BaseController
         var result = await Mediator.Send(command);
         return HandleBatchResult(result);
     }
+
+    [HttpPost("CheckAccess")]
+    [AuthorizeResourceByKey("View")]
+    public async Task<IActionResult> CheckAccess(
+    [FromBody] CheckIndicatorValueAccessQuery command)
+    {
+        var result = await Mediator.Send(command);
+        return HandleResult(result);
+    }
 }
