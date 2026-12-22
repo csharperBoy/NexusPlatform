@@ -48,7 +48,7 @@ public class BatchCreateIndicatorValuePermissionsCommandHandler
                         itemResults[tempKey] = id.ToString();
 
                     successMessages.Add(
-                        $"✅ مجوز برای گیرنده {cmd.AssigneeId} ثبت شد.");
+                        $"✅ مجوز برای گیرنده {cmd.EntityId} ثبت شد.");
                 }
                 catch (Exception ex)
                 {

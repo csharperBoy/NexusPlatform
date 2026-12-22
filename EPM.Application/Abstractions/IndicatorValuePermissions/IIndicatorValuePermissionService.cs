@@ -40,7 +40,7 @@ public interface IIndicatorValuePermissionService
 
 public record CreateIndicatorValuePermissionCommand(
     Core.Shared.Enums.Authorization.AssigneeType AssigneeType,
-    Guid AssigneeId,
+    Guid EntityId,
     Core.Shared.Enums.Authorization.PermissionAction Action,
     Core.Shared.Enums.Authorization.PermissionEffect Effect,
     string Mode,   // "Direct" | "Conditional"

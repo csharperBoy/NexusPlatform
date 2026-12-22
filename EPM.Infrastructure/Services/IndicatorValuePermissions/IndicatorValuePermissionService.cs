@@ -152,7 +152,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                 $"Resource «{ResourceKey}» در ماژول Authorization تعریف نشده است.");
 
         var assigneeId = await _auth.GetAssigneeAsync(
-            cmd.AssigneeType, cmd.AssigneeId, ct);
+            cmd.AssigneeType, cmd.EntityId, ct);
 
         var rules = BuildRulesForMode(
             cmd.Mode, cmd.IndicatorId,

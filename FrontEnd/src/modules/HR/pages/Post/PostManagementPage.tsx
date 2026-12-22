@@ -140,14 +140,14 @@ const crudOptions: UseGenericTreeCrudOptions<
   tableFeatures: {
     enableExcelImport: false,
     enableDragDrop: true,
-    enableInlineAddChild: false,
+    enableInlineAddChild: true,
     enableMultiSelect: true,
     enableColumnFilter: true,
     enableStatusColumn: true,
     enableDelete: true,
   },
   pageFeatures: {
-    enableAddAsRoot: false,
+    enableAddAsRoot: true,
   },
 };
 
