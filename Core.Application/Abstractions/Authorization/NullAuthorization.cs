@@ -4,6 +4,7 @@ using Core.Application.Abstractions.Identity;
 using Core.Application.Context;
 using Core.Shared.DTOs.Authorization;
 using Core.Shared.Enums.Authorization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -83,6 +84,11 @@ namespace Core.Application.Abstractions.Authorization
 
 
         public Task CheckPermissionAsync(TEntity entity, PermissionAction action)
+        {
+            return Task.CompletedTask;
+        }
+
+        public Task CheckPermissionAsync(TEntity entity, PermissionAction action, DbContext? dbContext = null)
         {
             return Task.CompletedTask;
         }

@@ -261,11 +261,11 @@ namespace Authorization.Infrastructure.Services
         {
             if (scopes?.Count > 0)
             {
-                List<Scope> newList = scopes.Select(s => new Scope
-                {
-                    scope = s,
-                    PermissionId = permissionId
-                }).ToList();
+                List<Scope> newList = scopes.Select(s => new Scope(
+                
+                     permissionId,
+                     s
+                )).ToList();
                 await _scopeRepository.AddRangeAsync(newList);
             }
         }
@@ -660,8 +660,12 @@ namespace Authorization.Infrastructure.Services
                 Description = permission.Description,
                 Scopes = permission.Scopes?.Select(p => new ScopeDto
                 {
+                    Id = p.Id,
                     scope = p.scope,
-                    PermissionId = permission.Id
+                    PermissionId = permission.Id,
+                    JoinEntity = p.JoinEntity,
+                    JoinForeignKey = p.JoinForeignKey,
+                    JoinLocalKey = p.JoinLocalKey
                 }).ToList(),
                 rules = permission.Rules?.Select(r => new PermissionRuleDto
                 {

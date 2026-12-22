@@ -373,6 +373,15 @@ namespace Authorization.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<string>("JoinEntity")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("JoinForeignKey")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("JoinLocalKey")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 

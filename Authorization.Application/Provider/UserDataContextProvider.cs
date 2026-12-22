@@ -89,7 +89,7 @@ public class UserDataContextProvider : IUserDataContextProvider
         List<Guid>? postIds = null;
         List<Guid>? postPermissionAssigneeIds = null;
         List<Guid?>? orgIds = null;
-
+        List<Guid?>? orgIdsWithDescendants = null;
         /* ─── People ─── */
         if (ModuleHelper.IsActive(ModuleEnum.People))
         {
@@ -132,6 +132,10 @@ public class UserDataContextProvider : IUserDataContextProvider
                     postPermissionAssigneeIds =
                         await _positionService.GetEmploymentPostsPermissionAssigneeId(employmentId);
                     orgIds = await _positionService.GetEmploymentOrganizeId(employmentId);
+                    // ─── TODO: expand to descendants via org chart service ───
+                    // وقتی IOrgChartService آماده شد، اینجا صدا بزن تا descendants جمع شوند.
+                    // فعلاً fallback: همان direct units
+                    orgIdsWithDescendants = orgIds;
                 }
             }
             catch (Exception ex)
@@ -195,8 +199,9 @@ public class UserDataContextProvider : IUserDataContextProvider
             postPermissionAssigneeIds: postPermissionAssigneeIds,
             roleIds: roleIds,
             rolePermissionAssigneeIds: rolePermissionAssigneeIds,
-            permissions: allPermissions);
-    }
+            permissions: allPermissions,
+            organizationUnitIdsWithDescendants: orgIdsWithDescendants);
+            }
     /// <summary>
     /// Snapshot کامل کاربر جاری از HttpContext.
     /// برای استفاده در Command/Query Handlerها.

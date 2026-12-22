@@ -41,7 +41,7 @@ namespace Authorization.Infrastructure.Services
         }
         public async Task UpdateScopeOfPermission(Guid permissionId, List<ScopeType>? newScopes)
         {
-           var existScopeList = await GetPermissionScopesList( permissionId );
+            var existScopeList = await GetPermissionScopesList(permissionId);
             //bool isEqual = await _scopeProcessor.compareTwoScopeList(existScopeList.Select(s => s.scope).ToList(), newScopes);
             if (!existScopeList.Equals(newScopes))
             {
@@ -55,18 +55,14 @@ namespace Authorization.Infrastructure.Services
 
         public async Task AddScopesToPermission(Guid permissionId, List<ScopeType>? scopes)
         {
-            List<Scope> newList = scopes.Select(s=>new Scope
-            {
-                scope = s,
-                PermissionId = permissionId
-            }).ToList();
+            List<Scope> newList = scopes.Select(s => new Scope(permissionId, s)).ToList();
             await _scopeRepository.AddRangeAsync(newList);
         }
 
 
         private async Task<List<Scope>> GetPermissionScopesList(Guid permissionId)
         {
-          var list = await _scopeSpecRepository.ListBySpecAsync(new GetScopesByPermissionIdSpec(permissionId));
+            var list = await _scopeSpecRepository.ListBySpecAsync(new GetScopesByPermissionIdSpec(permissionId));
             return list.ToList();
         }
     }

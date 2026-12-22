@@ -215,7 +215,7 @@ namespace Core.Infrastructure.Repositories
             await _authorizationProcessor.SetOwnerDefaults(entity);
             // فقط زمانی که میزبانی روشن است، مجوز چک می‌شود
 
-            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Create);
+            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Create, _dbContext);
 
             await _dbSet.AddAsync(entity);
         }
@@ -225,14 +225,14 @@ namespace Core.Infrastructure.Repositories
             foreach (var entity in entities)
             {
                 await _authorizationProcessor.SetOwnerDefaults(entity);
-                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Create);
+                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Create, _dbContext);
             }
             await _dbSet.AddRangeAsync(entities);
         }
 
         public virtual async Task UpdateAsync(TEntity entity)
         {
-            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Update);
+            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Update, _dbContext);
             _dbSet.Update(entity);
         }
 
@@ -241,13 +241,13 @@ namespace Core.Infrastructure.Repositories
             var entity = await _dbSet.FindAsync(id);
             if (entity == null) return;
 
-            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Delete);
+            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Delete, _dbContext);
             _dbSet.Remove(entity);
         }
 
         public virtual async Task DeleteAsync(TEntity entity)
         {
-            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Delete);
+            await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Delete, _dbContext);
             if (_dbContext.Entry(entity).State == EntityState.Detached)
                 _dbSet.Attach(entity);
             _dbSet.Remove(entity);
@@ -257,7 +257,7 @@ namespace Core.Infrastructure.Repositories
         {
             foreach (var entity in entities)
             {
-                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Delete);
+                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Delete, _dbContext);
             }
             _dbSet.RemoveRange(entities);
         }
@@ -265,7 +265,7 @@ namespace Core.Infrastructure.Repositories
         {
             foreach (var entity in entities)
             {
-                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Update);
+                await _authorizationProcessor.CheckPermissionAsync(entity, PermissionAction.Update, _dbContext);
             }
             _dbSet.UpdateRange(entities);
         }

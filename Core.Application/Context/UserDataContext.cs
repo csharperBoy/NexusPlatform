@@ -10,6 +10,9 @@ public sealed class UserDataContext
     public Guid? PartyId { get; private set; }
     public Guid? PartyPermissionAssigneeId { get; private set; }
     public IReadOnlySet<Guid?>? OrganizationUnitIds { get; private set; }
+    public IReadOnlySet<Guid?>? OrganizationUnitIdsWithDescendants { get; private set; }
+
+
     public IReadOnlySet<Guid>? PostIds { get; private set; }
     public IReadOnlySet<Guid>? PostPermissionAssigneeIds { get; private set; }
     public IReadOnlySet<Guid>? RoleIds { get; private set; }
@@ -32,7 +35,8 @@ public sealed class UserDataContext
      IEnumerable<Guid>? postPermissionAssigneeIds,
      IEnumerable<Guid>? roleIds,
      IEnumerable<Guid>? rolePermissionAssigneeIds,
-     IEnumerable<PermissionDto>? permissions)   // ← nullable
+     IEnumerable<PermissionDto>? permissions,
+    IEnumerable<Guid?>? organizationUnitIdsWithDescendants = null)
     {
         return new UserDataContext
         {
@@ -42,6 +46,7 @@ public sealed class UserDataContext
             PartyId = partyId,
             PartyPermissionAssigneeId = partyPermissionAssigneeId,
             OrganizationUnitIds = organizationUnitIds?.ToHashSet() ?? new HashSet<Guid?>(),
+            OrganizationUnitIdsWithDescendants = (organizationUnitIdsWithDescendants ?? organizationUnitIds)?.ToHashSet() ?? new HashSet<Guid?>(),
             PostIds = postIds?.ToHashSet() ?? new HashSet<Guid>(),
             PostPermissionAssigneeIds = postPermissionAssigneeIds?.ToHashSet() ?? new HashSet<Guid>(),
             RoleIds = roleIds?.ToHashSet() ?? new HashSet<Guid>(),
@@ -72,6 +77,8 @@ public sealed class UserDataContext
         PartyId = source.PartyId;
         PartyPermissionAssigneeId = source.PartyPermissionAssigneeId;
         OrganizationUnitIds = source.OrganizationUnitIds;
+
+        OrganizationUnitIdsWithDescendants = source.OrganizationUnitIdsWithDescendants;
         PostIds = source.PostIds;
         PostPermissionAssigneeIds = source.PostPermissionAssigneeIds;
         RoleIds = source.RoleIds;

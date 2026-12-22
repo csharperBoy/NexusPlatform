@@ -9,8 +9,11 @@ namespace Core.Shared.DTOs.Authorization
 {
     public class ScopeDto
     {
-        public Guid PermissionId { get;  set; }
+        public Guid Id { get; set; }
+        public Guid PermissionId { get; set; }
         public ScopeType scope { get; set; }
-
+        public string? JoinEntity { get; set; }
+        public string? JoinLocalKey { get; set; }
+        public string? JoinForeignKey { get; set; }
     }
 }

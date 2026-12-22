@@ -8,7 +8,7 @@ using Template.Domain.Abstractions;
 
 namespace EPM.Domain.Entities;
 
-public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISoftRemovable,IOwnerableEntity
+public class Indicator : BaseEntity, IAuditableEntity, IHasEffectivePeriod, ISoftRemovable,IOwnerableEntity,
     IHasCode, IHasTitle, IHasDescription
 {
     #region impelement IOwnerableEntity

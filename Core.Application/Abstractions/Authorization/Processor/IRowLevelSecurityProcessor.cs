@@ -2,6 +2,7 @@
 using Core.Domain.Enums;
 using Core.Domain.Interfaces;
 using Core.Shared.Enums.Authorization;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace Core.Application.Abstractions.Authorization.Processor
 
         Task<IQueryable<TEntity>> ApplyFilter(IQueryable<TEntity> query) ;
 
-        Task CheckPermissionAsync(TEntity entity, PermissionAction action);
+        Task CheckPermissionAsync(TEntity entity, PermissionAction action, DbContext? dbContext = null);
         Task SetOwnerDefaults(TEntity entity) ;
 
     }
