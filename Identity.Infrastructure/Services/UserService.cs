@@ -8,6 +8,7 @@ using Core.Application.Abstractions.People;
 using Core.Application.Context;
 using Core.Application.Helper;
 using Core.Shared.Enums.Authorization;
+using DocumentFormat.OpenXml.Spreadsheet;
 using Identity.Application.Commands.User;
 using Identity.Application.DTOs;
 using Identity.Application.Interfaces;
@@ -19,6 +20,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Services
 {
+
+
     internal class UserService : IUserInternalService, IUserPublicService
     {
         private readonly IRepository<IdentityDbContext, ApplicationUser, Guid> _userRepository;
@@ -165,10 +168,29 @@ namespace Identity.Infrastructure.Services
 
         public async Task<Guid> GetUserPermissionAssigneeIdAsync(Guid userId)
         {
-            var usr = await _userRepository.GetByIdAsync(userId);
-            return usr.FkPermissionAssigneeId;
+            var user = await _userManager.FindByIdAsync(userId.ToString());
+
+            if (user == null)
+            {
+                throw new Exception($"user with name '{userId}' not found.");
+            }
+
+            return user.FkPermissionAssigneeId;
         }
 
+        public async Task<Guid?> ResolveUserPermissionAssigneeIdAsync(Guid assigneeId, CancellationToken ct = default)
+        {
+            var user = await _userRepository
+                                 .AsQueryableUnfiltered()
+                                 .FirstOrDefaultAsync(x => x.FkPermissionAssigneeId == assigneeId, ct)
+                                 ?? throw new KeyNotFoundException(
+                                     $"user with FkPermissionAssigneeId '{assigneeId}' not found.");
+
+
+            return user.Id;
+        }
+
+       
         public async Task<Guid?> GetPartyId(Guid userId)
         {
             if (!ModuleHelper.IsActive(Core.Domain.Enums.ModuleEnum.Identity))
@@ -183,7 +205,7 @@ namespace Identity.Infrastructure.Services
 
             return user.FkPartyId;
         }
-        
+       
         public async Task<Guid> GetUserId(string userName)
         {
             var user = await _userManager.FindByNameAsync(userName);
@@ -271,6 +293,5 @@ namespace Identity.Infrastructure.Services
             await _cache.RemoveByPatternAsync($"{baseCacheKey}:*");
         }
 
-        
     }
 }

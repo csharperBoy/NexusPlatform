@@ -43,6 +43,21 @@ namespace Core.Application.Abstractions.HR
         {
             return null;
         }
+
+        public Task<Guid> GetPostPermissionAssigneeIdAsync(Guid postId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Guid?> ResolvePostPermissionAssigneeIdAsync(Guid asigneeId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Guid?> ResolvePostPermissionAssigneeIdAsync(Guid assigneeId, CancellationToken ct = default)
+        {
+            throw new NotImplementedException();
+        }
     }
     public class NullEmploymentService : IEmploymentPublicService
     {

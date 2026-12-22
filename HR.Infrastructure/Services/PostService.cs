@@ -19,6 +19,7 @@ using HR.Domain.Events.Location;
 using HR.Domain.Events.Post;
 using HR.Domain.Specifications;
 using HR.Infrastructure.Data;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System;
@@ -594,6 +595,29 @@ namespace HR.Infrastructure.Services
 
             }).ToList();
             return result;
+        }
+        public async Task<Guid> GetPostPermissionAssigneeIdAsync(Guid postId)
+        {
+            var post = await _postRepository.GetByIdAsync(postId);
+
+            if (post == null)
+            {
+                throw new Exception($"post with name '{postId}' not found.");
+            }
+
+            return post.FkPermissionAssigneeId;
+        }
+
+        public async Task<Guid?> ResolvePostPermissionAssigneeIdAsync(Guid assigneeId, CancellationToken ct = default)
+        {
+            var post = await _postRepository
+                                 .AsQueryableUnfiltered()
+                                 .FirstOrDefaultAsync(x => x.FkPermissionAssigneeId == assigneeId, ct)
+                                 ?? throw new KeyNotFoundException(
+                                     $"post with FkPermissionAssigneeId '{assigneeId}' not found.");
+
+
+            return post.Id;
         }
     }
 }

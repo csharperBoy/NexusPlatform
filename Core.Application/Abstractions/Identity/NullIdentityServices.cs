@@ -21,6 +21,8 @@ namespace Core.Application.Abstractions.Identity
             return services;
         }
     }
+
+
     public class NullRoleService : IRolePublicService
     {
         public Task<Guid> GetAdminRoleIdAsync(CancellationToken cancellationToken = default)
@@ -43,9 +45,24 @@ namespace Core.Application.Abstractions.Identity
             throw new NotImplementedException();
         }
 
+        public Task<Guid> GetRolePermissionAssigneeIdAsync(Guid roleId)
+        {
+            throw new NotImplementedException();
+        }
+
         public Task<IList<string>> GetUserRolesAsync(Guid userId)
         {
             return null;
+        }
+
+        public Task<Guid?> ResolveRolePermissionAssigneeIdAsync(Guid asigneeId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Guid?> ResolveRolePermissionAssigneeIdAsync(Guid asigneeId, CancellationToken ct = default)
+        {
+            throw new NotImplementedException();
         }
     }
     public class NullUserService : IUserPublicService
@@ -78,6 +95,16 @@ namespace Core.Application.Abstractions.Identity
         public Task<Guid> GetUserPermissionAssigneeIdAsync(Guid userId)
         {
             return null;
+        }
+
+        public Task<Guid?> ResolveUserPermissionAssigneeIdAsync(Guid asigneeId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Guid?> ResolveUserPermissionAssigneeIdAsync(Guid asigneeId, CancellationToken ct = default)
+        {
+            throw new NotImplementedException();
         }
     }
 

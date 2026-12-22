@@ -30,7 +30,7 @@ export type IndicatorValuePermissionMode =
 export interface IndicatorValuePermissionDto {
   id: string;
   assigneeType: AssigneeType;
-  assigneeId: string;
+  entityId: string;
   effect: PermissionEffect;
   action: PermissionAction;
   mode: IndicatorValuePermissionMode;
@@ -53,7 +53,7 @@ export interface IndicatorValuePermissionDto {
 
 export interface CreateIndicatorValuePermissionCommand {
   assigneeType: AssigneeType;
-  assigneeId: string;
+  entityId: string;
   action: PermissionAction;
   effect: PermissionEffect;
   mode: 'Direct' | 'Conditional' | 'ConditionalIndicator';
@@ -121,7 +121,7 @@ export interface ActionDecision {
 export interface AppliedPermission {
   permissionId: string;
   assigneeType: AssigneeType;
-  assigneeId: string;
+  entityId: string;
   action: PermissionAction;
   effect: PermissionEffect;
   mode: string;

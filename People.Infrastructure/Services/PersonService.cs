@@ -10,7 +10,7 @@ using Core.Infrastructure.Repositories;
 using Core.Shared.Enums.Authorization;
 using Core.Shared.Enums.Contact;
 using Core.Shared.Enums.HR;
-
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using People.Application.Interfaces;
 using People.Domain.Entities;
@@ -132,7 +132,24 @@ namespace People.Infrastructure.Services
             var party = await _partyRepository.GetByIdAsync(partyId ?? Guid.Empty);
             return party?.FkPermissionAssigneeId;
         }
+        public async Task<Guid?> ResolvePersonPermissionAssigneeIdAsync(Guid? assigneeId, CancellationToken ct = default)
+        {
+            var person = await _naturalPersonRepository.GetAllAsync(x=>x.Party.FkPermissionAssigneeId == assigneeId);
+            return person?.FirstOrDefault()?.Id;
+        }
 
+        public async Task<Guid?> ResolvePartyPermissionAssigneeIdAsync(Guid? assigneeId, CancellationToken ct = default)
+        {
+
+            var party = await _partyRepository
+                                 .AsQueryableUnfiltered()
+                                 .FirstOrDefaultAsync(x => x.FkPermissionAssigneeId == assigneeId, ct)
+                                 ?? throw new KeyNotFoundException(
+                                     $"party with FkPermissionAssigneeId '{assigneeId}' not found.");
+
+
+            return party.Id;
+        }
         public async Task<Guid?> GetNaturalPersonIdAsync(Guid? partyId)
         {
             GetNaturalPersonByPartyId spec = new GetNaturalPersonByPartyId(partyId);
@@ -211,5 +228,7 @@ namespace People.Infrastructure.Services
                 person.AddDomainEvent(new ChangeNaturalPersonEvent(person.Id));
             return hasChange;
         }
+
+        
     }
 }

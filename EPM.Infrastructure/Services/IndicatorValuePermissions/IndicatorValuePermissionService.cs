@@ -68,7 +68,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                 Skip: skip),
             ct);
 
-        // ─── resolve indicator titles — از UoW، unfiltered ───
+        // ─── indicator titles ───
         var directIndicatorIds = result.Items
             .Where(p => p.Rules.Count == 1
                         && string.IsNullOrEmpty(p.Rules[0].JoinEntity)
@@ -78,23 +78,45 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             .Distinct()
             .ToList();
 
-        var indicatorTitles = new Dictionary<Guid, string>();
-        if (directIndicatorIds.Any())
-        {
-            var query = _uow.Indicators.AsQueryableUnfiltered()
-                .Where(i => directIndicatorIds.Contains(i.Id))
-                .Select(i => new { i.Id, i.Title });
+        var indicatorTitles = await LoadIndicatorTitlesAsync(directIndicatorIds, ct);
 
-            var list = await query.ToListAsync(ct);
-            foreach (var i in list)
-                indicatorTitles[i.Id] = i.Title ?? string.Empty;
-        }
+        // ─── assignee entityIds (deduped) ───
+        var assigneeEntityIds = await ResolveAssigneeEntityIdsAsync(result.Items, ct);
 
         var dtos = result.Items
-            .Select(p => MapToDto(p, indicatorTitles))
+            .Select(p => MapToDto(p, indicatorTitles, assigneeEntityIds))
             .ToList();
 
         return new PagedResult<IndicatorValuePermissionDto>(dtos, result.TotalCount);
+    }
+    private async Task<Dictionary<Guid, Guid>> ResolveAssigneeEntityIdsAsync(
+    IReadOnlyList<PublicPermissionDto> items, CancellationToken ct)
+    {
+        // چون AssigneeId کلید جدول PermissionAssignees است، type هم per-Id یکتاست
+        var byId = items
+            .GroupBy(p => p.AssigneeId)
+            .ToDictionary(g => g.Key, g => g.First().AssigneeType);
+
+        var map = new Dictionary<Guid, Guid>(byId.Count);
+        foreach (var (assigneeId, type) in byId)
+        {
+            // sequential — DbContext thread-safe نیست (پایین توضیح دادم)
+            map[assigneeId] = await _auth.ResolveAssigneeIdAsync(type, assigneeId, ct);
+        }
+        return map;
+    }
+    private async Task<Dictionary<Guid, string>> LoadIndicatorTitlesAsync(
+    IEnumerable<Guid> indicatorIds, CancellationToken ct)
+    {
+        var ids = indicatorIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, string>();
+
+        var list = await _uow.Indicators.AsQueryableUnfiltered()
+            .Where(i => ids.Contains(i.Id))
+            .Select(i => new { i.Id, i.Title })
+            .ToListAsync(ct);
+
+        return list.ToDictionary(x => x.Id, x => x.Title ?? string.Empty);
     }
 
     public async Task<IndicatorValuePermissionDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -108,14 +130,15 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             && p.Rules[0].FieldName == "FkIndicatorId"
             && Guid.TryParse(p.Rules[0].Value, out var indId))
         {
-            var found = await _uow.Indicators.AsQueryableUnfiltered()
-                .Where(i => i.Id == indId)
-                .Select(i => i.Title)
-                .FirstOrDefaultAsync(ct);
-            if (found != null) indicatorTitles[indId] = found;
+            indicatorTitles = await LoadIndicatorTitlesAsync(new[] { indId }, ct);
         }
 
-        return MapToDto(p, indicatorTitles);
+        var assigneeEntityIds = new Dictionary<Guid, Guid>
+        {
+            [p.AssigneeId] = await _auth.ResolveAssigneeIdAsync(p.AssigneeType, p.AssigneeId, ct),
+        };
+
+        return MapToDto(p, indicatorTitles, assigneeEntityIds);
     }
 
     // ═══════════ Create ═══════════
@@ -128,7 +151,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             throw new InvalidOperationException(
                 $"Resource «{ResourceKey}» در ماژول Authorization تعریف نشده است.");
 
-        var assigneeId = await _auth.GetOrCreateAssigneeAsync(
+        var assigneeId = await _auth.GetAssigneeAsync(
             cmd.AssigneeType, cmd.AssigneeId, ct);
 
         var rules = BuildRulesForMode(
@@ -234,14 +257,15 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
     // ═══════════ Mapping ═══════════
 
     private static IndicatorValuePermissionDto MapToDto(
-        PublicPermissionDto p,
-        Dictionary<Guid, string> indicatorTitles)
+    PublicPermissionDto p,
+    Dictionary<Guid, string> indicatorTitles,
+    Dictionary<Guid, Guid> assigneeEntityIds)
     {
         var dto = new IndicatorValuePermissionDto
         {
             Id = p.Id,
             AssigneeType = p.AssigneeType,
-            AssigneeId = p.AssigneeId,
+            EntityId = assigneeEntityIds.TryGetValue(p.AssigneeId, out var eid) ? eid : Guid.Empty,
             Effect = p.Effect,
             Action = p.Action,
             IsActive = p.IsActive,

@@ -21,7 +21,9 @@ namespace Core.Application.Abstractions.People
         List<Email>? Email = null,
         List<PhoneNumber>? Mobile = null, string? createBy = null);
         Task<Guid?> GetPersonPermissionAssigneeIdAsync(Guid? personId);
+        Task<Guid?> ResolvePersonPermissionAssigneeIdAsync(Guid? assigneeId, CancellationToken ct = default);
         Task<Guid?> GetPartyPermissionAssigneeIdAsync(Guid? partyId);
+        Task<Guid?> ResolvePartyPermissionAssigneeIdAsync(Guid? assigneeId, CancellationToken ct = default);
         Task SaveAsync();
         Task<Guid?> GetNaturalPersonIdAsync(Guid? partyId);
         Task<bool> UpdatePersonAsync(Guid id,

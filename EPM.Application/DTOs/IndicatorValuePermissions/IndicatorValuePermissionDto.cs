@@ -11,7 +11,7 @@ public class IndicatorValuePermissionDto
 {
     public Guid Id { get; set; }                    // Permission.Id
     public AssigneeType AssigneeType { get; set; }
-    public Guid AssigneeId { get; set; }
+    public Guid EntityId { get; set; }
 
     public PermissionEffect Effect { get; set; }
     public PermissionAction Action { get; set; }

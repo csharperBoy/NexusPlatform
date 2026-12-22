@@ -11,8 +11,10 @@ namespace Core.Application.Abstractions.Authorization.PublicService
     public interface IAuthorizationPublicService
     {
         // ─── Assignee ───
-        Task<Guid> GetOrCreateAssigneeAsync(
+        Task<Guid> GetAssigneeAsync(
             AssigneeType type, Guid entityId, CancellationToken ct = default);
+        Task<Guid> ResolveAssigneeIdAsync(
+           AssigneeType type, Guid assigneeId, CancellationToken ct = default);
 
         // ─── Resource ───
         Task<Guid?> GetResourceIdByKeyAsync(string key, CancellationToken ct = default);

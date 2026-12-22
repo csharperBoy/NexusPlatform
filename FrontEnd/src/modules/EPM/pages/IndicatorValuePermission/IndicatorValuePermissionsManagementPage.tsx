@@ -51,7 +51,7 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
   // ─── columns ───
   const columns = useMemo<ColumnDef<IndicatorValuePermissionDto>[]>(() => [
     {
-      key: 'assigneeId',
+      key: 'entityId',
       label: 'گیرنده',
       minWidth: 200,
       sortable: false,
@@ -62,7 +62,7 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
             {AssigneeTypeLabels[item.assigneeType]}
           </span>
           <span className="text-sm font-medium">
-            {getAssigneeDisplay(item.assigneeType, item.assigneeId)}
+            {getAssigneeDisplay(item.assigneeType, item.entityId)}
           </span>
         </div>
       ),

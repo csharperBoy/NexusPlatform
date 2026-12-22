@@ -57,6 +57,26 @@ namespace Core.Application.Abstractions.People
             return null;
         }
 
+        public Task<Guid?> ResolvePartyPermissionAssigneeIdAsync(Guid? assigneeId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Guid?> ResolvePartyPermissionAssigneeIdAsync(Guid? assigneeId, CancellationToken ct = default)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Guid?> ResolvePersonPermissionAssigneeIdAsync(Guid? assigneeId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public Task<Guid?> ResolvePersonPermissionAssigneeIdAsync(Guid? assigneeId, CancellationToken ct = default)
+        {
+            throw new NotImplementedException();
+        }
+
         public async Task SaveAsync()
         {
             await Task.CompletedTask;

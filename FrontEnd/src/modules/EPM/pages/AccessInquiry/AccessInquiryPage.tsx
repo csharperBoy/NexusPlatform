@@ -249,7 +249,7 @@ export const AccessInquiryPage: React.FC = () => {
                               {AssigneeTypeLabels[p.assigneeType]}
                             </div>
                             <div className="font-mono text-[10px] text-gray-400" dir="ltr">
-                              {String(p.assigneeId).slice(0, 8)}
+                              {String(p.entityId).slice(0, 8)}
                             </div>
                           </td>
                           <td className="p-2 text-xs">

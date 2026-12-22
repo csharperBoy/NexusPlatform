@@ -264,6 +264,29 @@ namespace Identity.Infrastructure.Services
             }
             return RolesPermissionAssigneeId;
         }
+        public async Task<Guid> GetRolePermissionAssigneeIdAsync(Guid roleId)
+        {
+            var role = await _roleManager.FindByIdAsync(roleId.ToString());
+
+            if (role == null)
+            {
+                throw new Exception($"role with name '{roleId}' not found.");
+            }
+
+            return role.FkPermissionAssigneeId;
+        }
+
+        public async Task<Guid?> ResolveRolePermissionAssigneeIdAsync(Guid assigneeId, CancellationToken ct = default)
+        {
+            var role = await _roleRepository
+                                 .AsQueryableUnfiltered()
+                                 .FirstOrDefaultAsync(x => x.FkPermissionAssigneeId == assigneeId, ct)
+                                 ?? throw new KeyNotFoundException(
+                                     $"Role with FkPermissionAssigneeId '{assigneeId}' not found.");
+           
+
+            return role.Id;
+        }
     }
 
 }

@@ -26,7 +26,7 @@ export function useIndicatorValuePermissionManagement() {
 
       mapToCreate: (e: IndicatorValuePermissionDto): CreateIndicatorValuePermissionCommand => ({
         assigneeType: e.assigneeType,
-        assigneeId: e.assigneeId,
+        entityId: e.entityId,
         action: e.action,
         effect: e.effect,
         mode: (

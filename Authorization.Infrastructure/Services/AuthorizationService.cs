@@ -1,6 +1,9 @@
 ﻿using Authorization.Domain.Entities;
 using Authorization.Infrastructure.Data;   // ← DbContext namespace خودت
 using Core.Application.Abstractions.Authorization.PublicService;
+using Core.Application.Abstractions.HR;
+using Core.Application.Abstractions.Identity.PublicService;
+using Core.Application.Abstractions.People;
 using Core.Shared.Enums.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -11,38 +14,84 @@ public class AuthorizationService : IAuthorizationPublicService
 {
     private readonly AuthorizationDbContext _db;
     private readonly ILogger<AuthorizationService> _logger;
-
+    private readonly IUserPublicService _userService;
+    private readonly IRolePublicService _roleService;
+    private readonly IPostPublicService _postService;
+    private readonly IPersonPublicService _personService;
     public AuthorizationService(
         AuthorizationDbContext db,
+        IUserPublicService userService,
+        IRolePublicService roleService,
+        IPostPublicService postService,
+        IPersonPublicService personService,
         ILogger<AuthorizationService> logger)
     {
         _db = db;
         _logger = logger;
+        _personService = personService;
+        _postService = postService;
+        _roleService = roleService;
+        _userService = userService;
     }
 
     // ═══════════ Assignee ═══════════
 
-    public async Task<Guid> GetOrCreateAssigneeAsync(
+    public async Task<Guid> GetAssigneeAsync(
         AssigneeType type, Guid entityId, CancellationToken ct = default)
     {
+        Guid? assigneeId = null;
+        switch (type)
+        {
+            case AssigneeType.Party:
+                assigneeId = await _personService.GetPartyPermissionAssigneeIdAsync(entityId);
+                break;
+            case AssigneeType.Post:
+                assigneeId = await _postService.GetPostPermissionAssigneeIdAsync(entityId);
+                break;
+            case AssigneeType.Role:
+                assigneeId = await _roleService.GetRolePermissionAssigneeIdAsync(entityId);
+                break;
+            case AssigneeType.User:
+                assigneeId = await _userService.GetUserPermissionAssigneeIdAsync(entityId);
+                break;
+            default:
+                break;
+        }
         var existing = await _db.PermissionAssignees
-            .FirstOrDefaultAsync(a => a.Id == entityId && a.Type == type, ct);
+            .FirstOrDefaultAsync(a => a.Id == assigneeId , ct);
 
-        if (existing != null) return existing.Id;
+        if (existing == null)
+            throw new Exception("PermissionAssignees NotFound!!!");
 
-        // ساخت جدید — Id = entityId (Assignee.Id همان Id موجودیت است)
-        var assignee = new PermissionAssignee(type);
-        // اگر Id قابل تنظیم نیست، این خطا می‌دهد → باید در BaseEntity/PermissionAssignee اجازه بدهیم
-        typeof(PermissionAssignee).GetProperty("Id")!.SetValue(assignee, entityId);
-
-        _db.PermissionAssignees.Add(assignee);
-        await _db.SaveChangesAsync(ct);
-
-        _logger.LogInformation(
-            "Created PermissionAssignee for {Type}={Id}", type, entityId);
-        return assignee.Id;
+        return existing.Id;
     }
 
+    public async Task<Guid> ResolveAssigneeIdAsync(AssigneeType type, Guid assigneeId, CancellationToken ct = default)
+    {
+        Guid? entityId = null;
+        switch (type)
+        {
+            case AssigneeType.Party:
+                entityId = await _personService.ResolvePartyPermissionAssigneeIdAsync(assigneeId);
+                break;
+            case AssigneeType.Post:
+                entityId = await _postService.ResolvePostPermissionAssigneeIdAsync(assigneeId);
+                break;
+            case AssigneeType.Role:
+                entityId = await _roleService.ResolveRolePermissionAssigneeIdAsync(assigneeId);
+                break;
+            case AssigneeType.User:
+                entityId = await _userService.ResolveUserPermissionAssigneeIdAsync(assigneeId);
+                break;
+            default:
+                break;
+        }
+       
+        if (entityId == null)
+            throw new Exception("PermissionAssignees NotFound!!!");
+
+        return (Guid)entityId;
+    }
     // ═══════════ Resource ═══════════
 
     public async Task<Guid?> GetResourceIdByKeyAsync(string key, CancellationToken ct = default)
@@ -246,4 +295,5 @@ public class AuthorizationService : IAuthorizationPublicService
             JoinEntity = r.JoinEntity,
         }).ToList(),
     };
+
 }

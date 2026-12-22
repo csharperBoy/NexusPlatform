@@ -14,5 +14,7 @@ namespace Core.Application.Abstractions.Identity.PublicService
         //Task<UserDataContext> GetInitializerUserContext();
         Task<string?> GetUserName(Guid userId);
         Task<Guid> GetUserPermissionAssigneeIdAsync(Guid userId);
+
+        Task<Guid?> ResolveUserPermissionAssigneeIdAsync(Guid asigneeId, CancellationToken ct = default);
     }
 }

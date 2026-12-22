@@ -13,7 +13,9 @@ namespace Core.Application.Abstractions.Identity.PublicService
         Task<List<Guid>> GetAllUserRolesPermissionAssigneeId(Guid id);
         Task<Guid> GetAdminRoleIdAsync(CancellationToken cancellationToken = default);
         Task<List<Guid>> GetAllUserRolesId(Guid userId);
+        Task<Guid> GetRolePermissionAssigneeIdAsync(Guid roleId);
 
+        Task<Guid?> ResolveRolePermissionAssigneeIdAsync(Guid asigneeId, CancellationToken ct = default);
         // 📌 دریافت نقش‌های کاربر بر اساس UserId
         //Task<IList<string>> GetUserRolesAsync(Guid userId); 
 

@@ -13,5 +13,7 @@ namespace Core.Application.Abstractions.HR
         Task<List<Guid?>?> GetEmploymentOrganizeId(Guid? employmentId);
         Task<List<Guid>?> GetEmploymentPostsId(Guid? employmentId);
         Task<List<Guid>?> GetEmploymentPostsPermissionAssigneeId(Guid? employmentId);
+        Task<Guid> GetPostPermissionAssigneeIdAsync(Guid postId);
+        Task<Guid?> ResolvePostPermissionAssigneeIdAsync(Guid assigneeId, CancellationToken ct = default);
     }
 }

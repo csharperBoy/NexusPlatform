@@ -123,7 +123,7 @@ export function IndicatorValuePermissionForm({
   const [assigneeType, setAssigneeType] = useState<AssigneeType>(
     initialValues?.assigneeType ?? AssigneeType.User,
   );
-  const [assigneeId, setAssigneeId] = useState<string>(initialValues?.assigneeId ?? '');
+  const [entityId, setEntityId] = useState<string>(initialValues?.entityId ?? '');
   const [action, setAction] = useState<PermissionAction>(
     initialValues?.action ?? PermissionAction.Create,
   );
@@ -211,14 +211,14 @@ const selectedFieldDef = useMemo(
   // ─── validation ───
     const errors = useMemo(() => {
     const e: Record<string, string> = {};
-    if (!assigneeId) e.assigneeId = 'گیرنده مجوز الزامی است';
+    if (!entityId) e.entityId = 'گیرنده مجوز الزامی است';
     if (modeVal === 'Direct' && !indicatorId) e.indicatorId = 'شاخص الزامی است';
     if (modeVal === 'Conditional' || modeVal === 'ConditionalIndicator') {
         if (!conditionFieldValue) e.conditionField = 'فیلد شرط الزامی است';
         if (selectedFieldDef && conditionValue === '') e.conditionValue = 'مقدار شرط الزامی است';
     }
     return e;
-    }, [assigneeId, modeVal, indicatorId, conditionFieldValue, conditionValue, selectedFieldDef]);
+    }, [entityId, modeVal, indicatorId, conditionFieldValue, conditionValue, selectedFieldDef]);
 
   const hasErrors = Object.keys(errors).length > 0;
 
@@ -234,7 +234,7 @@ const selectedFieldDef = useMemo(
 
     const payload: Record<string, unknown> = {
     assigneeType,
-    assigneeId,
+    entityId,
     action,
     effect,
     mode: modeVal,
@@ -339,7 +339,7 @@ const selectedFieldDef = useMemo(
               onChange={(sel) => {
                 const v = Number(sel?.value ?? 0) as AssigneeType;
                 setAssigneeType(v);
-                setAssigneeId('');
+                setEntityId('');
               }}
               disabled={isView || isEdit}
             />
@@ -349,13 +349,13 @@ const selectedFieldDef = useMemo(
             <label className="text-sm font-medium">گیرنده *</label>
             <SearchableSelect
               options={assigneeOptions}
-              value={assigneeId}
-              onChange={(sel) => setAssigneeId(sel?.value ?? '')}
+              value={entityId}
+              onChange={(sel) => setEntityId(sel?.value ?? '')}
               placeholder={assigneeLoading ? 'در حال بارگذاری...' : 'انتخاب گیرنده...'}
               disabled={isView || isEdit || assigneeLoading}
             />
-            {submitAttempted && errors.assigneeId && (
-              <p className="text-xs text-red-500">{errors.assigneeId}</p>
+            {submitAttempted && errors.entityId && (
+              <p className="text-xs text-red-500">{errors.entityId}</p>
             )}
           </div>
         </div>
