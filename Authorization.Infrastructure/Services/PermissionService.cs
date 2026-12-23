@@ -37,7 +37,6 @@ namespace Authorization.Infrastructure.Services
 
         private readonly IRepository<AuthorizationDbContext, Scope, Guid> _scopeRepository;
         private readonly ISpecificationRepository<Scope, Guid> _scopeSpecRepository;
-        private readonly IScopeProcessor _scopeProcessor;
 
         private readonly IRepository<AuthorizationDbContext, PermissionRule, Guid> _permissionRuleRepository;
         private readonly ISpecificationRepository<PermissionRule, Guid> _permissionRuleSpecRepository;
@@ -55,7 +54,6 @@ namespace Authorization.Infrastructure.Services
             ILogger<PermissionService> logger,
             UserDataContext currentUserContext,
             ICachePublicService cache,
-            IScopeProcessor scopeProcessor,
             IRepository<AuthorizationDbContext, Scope, Guid> scopeRepository,
             ISpecificationRepository<Scope, Guid> scopeSpecRepository,
             IRepository<AuthorizationDbContext, PermissionRule, Guid> permissionRuleRepository,
@@ -72,7 +70,6 @@ namespace Authorization.Infrastructure.Services
             _logger = logger;
             _currentUserContext = currentUserContext;
             _cache = cache;
-            _scopeProcessor = scopeProcessor;
             _scopeRepository = scopeRepository;
             _scopeSpecRepository = scopeSpecRepository;
             _permissionRuleRepository = permissionRuleRepository;
@@ -80,131 +77,6 @@ namespace Authorization.Infrastructure.Services
 
         }
         #region Rule
-     /*
-        private async Task DeletePermissionRuleAsync(Guid id)
-        {
-            try
-            {
-                _logger.LogInformation("Starting permissionRule Delete : {id}", id);
-
-                await _permissionRuleRepository.DeleteAsync(id);
-
-                // ذخیره تغییرات
-                await _unitOfWork.SaveChangesAsync();
-
-                // پاک کردن کش
-                await InvalidatePermissionCachesAsync();
-
-                _logger.LogInformation("Permission Rule Delete successfully: {id}", id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed Permission Rule Delete : {id}", id);
-                throw;
-            }
-        }
-
-        private async Task<PermissionRuleDto?> PermissionRuleGetById(Guid id)
-        {
-            try
-            {
-                var permission = await _permissionRuleRepository.GetByIdAsync(id);
-
-                if (permission == null)
-                {
-                    _logger.LogWarning("PermissionRule not found: {id}", id);
-                    return null;
-                }
-
-                PermissionRuleDto dto = MapToDto(permission);
-                _logger.LogDebug("Retrieved permissionRule: {id}", id);
-
-                return dto;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving permission: {id}", id);
-                throw;
-            }
-        }
-        
-        private PermissionRuleDto MapToDto(PermissionRule model)
-        {
-
-            return new PermissionRuleDto()
-            {
-                Id = model.Id,
-                PermissionId = model.PermissionId,
-                FieldName = model.FieldName,
-                GroupOrder = model.GroupOrder,
-                Operator = model.Operator,
-                LogicalOperator = model.LogicalOperator,
-                Value = model.Value,
-                JoinEntity = model.JoinEntity,
-                JoinForeignKey = model.JoinForeignKey,
-                JoinLocalKey = model.JoinLocalKey,
-            };
-
-        }
-        
-        private async Task<IReadOnlyList<PermissionRuleDto>> GetPermissionRules(Guid? permissionId)
-        {
-            var cacheKey = $"{baseCacheKey}:full";
-            var cached = await _cache.GetAsync<IReadOnlyList<PermissionRuleDto>>(cacheKey);
-            if (cached != null)
-            {
-                _logger.LogDebug("Cache hit for full resource tree");
-                return cached;
-            }
-            var spec = new GetPermissionRulesSpec(permissionId);
-            var permissions = await _permissionRuleSpecRepository.ListBySpecAsync(spec);
-
-
-            var result = permissions.Select(MapToDto).ToList();
-
-
-            await _cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(30));
-            return result;
-        }
-
-        private async Task UpdatePermissionRuleAsync(Guid id, Guid? permissionId, string? fieldName, ComparisonOperator? comparisonOperator, string? value, LogicalOperator? logicalOperator, int? groupOrder,
-             string? joinLocalKey,
-            string? joinForeignKey,
-            string? joinEntity)
-        {
-            try
-            {
-                _logger.LogInformation(
-                    "Starting permission rule update");
-
-                var permissionRule = await _permissionRuleRepository.GetByIdAsync(id);
-                if (permissionRule == null)
-                {
-                    throw new ArgumentException($"Permission with ID {id} not found");
-                }
-                permissionRule.ApplyChange(permissionId, fieldName, comparisonOperator, value, logicalOperator, groupOrder,
-                     joinLocalKey,
-                    joinForeignKey,
-                    joinEntity
-
-                    );
-                // انتشار ایونت
-                //permissionRule.AddDomainEvent(new PermissionChangedEvent((Guid)AssigneeId, (Guid)ResourceId));
-                await _permissionRuleRepository.UpdateAsync(permissionRule);
-                await _unitOfWork.SaveChangesAsync();
-                await InvalidatePermissionCachesAsync();
-
-                _logger.LogInformation("Permission rule update successfully");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Failed to update permission rule");
-                throw;
-            }
-        }
-       */
         private async Task AddRulesToPermission(Guid permissionId, List<PermissionRuleCreateDto>? rules)
         {
             List<PermissionRule> newList = rules.Select(r =>
@@ -363,43 +235,6 @@ namespace Authorization.Infrastructure.Services
             }
         }
 
-      /*  public async Task RevokePermissionAsync(Guid permissionId)
-        {
-            try
-            {
-                _logger.LogInformation("Starting permission revocation: {PermissionId}", permissionId);
-
-                var permission = await _permissionRepository.GetByIdAsync(permissionId);
-                if (permission == null)
-                {
-                    throw new ArgumentException($"Permission with ID {permissionId} not found");
-                }
-
-                var assigneeId = permission.FkPermissionAssigneeId;
-                var resourceId = permission.FkResourceId;
-
-                // غیرفعال کردن Permission
-                permission.Deactivate();
-
-                // انتشار ایونت
-                permission.AddDomainEvent(new PermissionChangedEvent(assigneeId, resourceId));
-
-                // ذخیره تغییرات
-                await _unitOfWork.SaveChangesAsync();
-
-                // پاک کردن کش
-                await InvalidatePermissionCachesAsync(assigneeId, resourceId);
-                await InvalidatePermissionCachesAsync();
-
-                _logger.LogInformation("Permission revoked successfully: {PermissionId}", permissionId);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to revoke permission: {PermissionId}", permissionId);
-                throw;
-            }
-        }
-*/
         public async Task DeletePermissionAsync(Guid permissionId)
         {
             try
@@ -559,72 +394,6 @@ namespace Authorization.Infrastructure.Services
             }
         }
 
-      /*  public async Task ResolvePermissionConflictsAsync(Guid userId, string resourceKey)
-        {
-            try
-            {
-                _logger.LogInformation(
-                    "Starting permission conflict resolution for user {UserId} on resource {Resource}",
-                    userId, resourceKey);
-
-                // دریافت Resource برای گرفتن ID
-                var resource = await _resourceSpecRepository.GetBySpecAsync(new ResourceByKeySpec(resourceKey));
-                if (resource == null)
-                {
-                    _logger.LogWarning("Resource not found: {ResourceKey}", resourceKey);
-                    return;
-                }
-
-                // دریافت تمام دسترسی‌های کاربر برای این منبع
-                var userPermissionsSpec = new PermissionsByUserSpec(userId);
-                var allUserPermissions = await _permissionSpecRepository.ListBySpecAsync(userPermissionsSpec);
-
-                var userPermissions = allUserPermissions
-                    .Where(p => p.FkResourceId == resource.Id && p.IsValid)
-                    .ToList();
-
-                if (!userPermissions.Any())
-                {
-                    _logger.LogInformation("No permissions found for conflict resolution");
-                    return;
-                }
-
-                // گروه‌بندی بر اساس Action و اعمال منطق اولویت
-                var groupedByAction = userPermissions.GroupBy(p => p.Action);
-
-                foreach (var group in groupedByAction)
-                {
-                    var permissions = group.ToList();
-                    if (permissions.Count <= 1) continue;
-
-
-
-                    _logger.LogInformation(
-                        "Resolved conflicts for action {Action} on resource {Resource}, keeping permission {PermissionId}",
-                        group.Key, resourceKey);
-                }
-
-                // ذخیره تغییرات
-                await _unitOfWork.SaveChangesAsync();
-
-                // پاک کردن کش
-                await InvalidatePermissionCachesAsync(userId, resource.Id);
-                await InvalidatePermissionCachesAsync();
-
-                _logger.LogInformation(
-                    "Permission conflicts resolved successfully for user {UserId} on resource {Resource}",
-                    userId, resourceKey);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Failed to resolve permission conflicts for user {UserId} on resource {Resource}",
-                    userId, resourceKey);
-                throw;
-            }
-        }
-        */
         private async Task InvalidatePermissionCachesAsync(Guid assigneeId, Guid resourceId)
         {
             try
@@ -728,75 +497,6 @@ namespace Authorization.Infrastructure.Services
                 throw;
             }
         }
-        /*
-        public async Task<IReadOnlyList<PermissionDto>> GetRolePermissionsAsync(List<Guid>? roleIds)
-        {
-            try
-            {
-                var spec = new PermissionsByRolesSpec(roleIds);
-                var permissions = await _permissionSpecRepository.ListBySpecAsync(spec);
-
-                var dtos = permissions.Select(MapToDto).ToList();
-
-                _logger.LogDebug(
-                    "Retrieved {Count} permissions for roles {roleIds}",
-                    dtos.Count, roleIds);
-
-                return dtos;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving permissions for roles {roleIds}", roleIds);
-                throw;
-            }
-        }
-
-        public async Task<IReadOnlyList<PermissionDto>> GetPersonPermissionsAsync(Guid? personId)
-        {
-            try
-            {
-                if (personId == null)
-                    return null;
-                var spec = new PermissionsByPersonSpec((Guid)personId);
-                var permissions = await _permissionSpecRepository.ListBySpecAsync(spec);
-
-                var dtos = permissions.Select(MapToDto).ToList();
-
-                _logger.LogDebug(
-                    "Retrieved {Count} permissions for person {personId}",
-                    dtos.Count, personId);
-
-                return dtos;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving permissions for person {personId}", personId);
-                throw;
-            }
-        }
-
-        public async Task<IReadOnlyList<PermissionDto>> GetPositionPermissionsAsync(List<Guid>? positionIds)
-        {
-            try
-            {
-                var spec = new PermissionsByPositionsSpec(positionIds);
-                var permissions = await _permissionSpecRepository.ListBySpecAsync(spec);
-
-                var dtos = permissions.Select(MapToDto).ToList();
-
-                _logger.LogDebug(
-                    "Retrieved {Count} permissions for Position {UsepositionIdsrId}",
-                    dtos.Count, positionIds);
-
-                return dtos;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error retrieving permissions for position {positionIds}", positionIds);
-                throw;
-            }
-        }
-        */
         public async Task<IReadOnlyList<PermissionDto>> GetUserAllPermissionsAsync(Guid userId, Guid? partyId, List<Guid>? postIds, List<Guid> roleIds)
         {
             try

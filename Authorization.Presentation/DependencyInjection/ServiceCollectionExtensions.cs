@@ -1,6 +1,5 @@
 ﻿using Authorization.Presentation.Controllers;
 using Authorization.Presentation.Controllers.Admin;
-using Authorization.Presentation.Controllers.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 

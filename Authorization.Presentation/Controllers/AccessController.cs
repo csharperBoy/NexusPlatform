@@ -13,7 +13,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 //using IAuthorizationService = Authorization.Application.Interfaces.IAuthorizationService;
-namespace Authorization.Presentation.Controllers.Client
+namespace Authorization.Presentation.Controllers
 {
     [ApiController]
     [Route("api/access")]

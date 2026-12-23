@@ -17,4 +17,13 @@
     <ProjectReference Include="..\Core.Shared\Core.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Attributes\" />
+    <Folder Include="Commands\PermissionRule\" />
+    <Folder Include="DTOs\Resource\Extensions\" />
+    <Folder Include="Handlers\Commands\PermissionRule\" />
+    <Folder Include="Handlers\Queries\PermissionRule\" />
+    <Folder Include="Queries\PermissionRule\" />
+  </ItemGroup>
+
 </Project>
