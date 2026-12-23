@@ -56,7 +56,9 @@ const effectOptions: SelectionListDto[] = [
 
 const actionOptions: SelectionListDto[] = [
   { value: String(PermissionAction.Create), label: PermissionActionLabels[PermissionAction.Create], display: PermissionActionLabels[PermissionAction.Create] },
+  { value: String(PermissionAction.Read), label: PermissionActionLabels[PermissionAction.Read], display: PermissionActionLabels[PermissionAction.Read] },
   { value: String(PermissionAction.Update), label: PermissionActionLabels[PermissionAction.Update], display: PermissionActionLabels[PermissionAction.Update] },
+  { value: String(PermissionAction.Delete), label: PermissionActionLabels[PermissionAction.Delete], display: PermissionActionLabels[PermissionAction.Delete] },
 ];
 
 // ─── Condition field catalogs ───

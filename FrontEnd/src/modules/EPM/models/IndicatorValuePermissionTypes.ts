@@ -92,6 +92,8 @@ export type AccessDecision = 'Allow' | 'Deny' | 'Conditional' | 'NoPermission';
 
 export interface ActionDecision {
   action: PermissionAction;
+  valueType?: number | null;
+  valueTypeLabel?: string | null;
   decision: AccessDecision;
   isUnconditional: boolean;
   conditions: string[];
@@ -111,6 +113,14 @@ export interface AppliedPermission {
   scopeMatch: boolean;
   isEffective: boolean;
   failureReason?: string | null;
+  valueType?: number | null;
+
+  // NEW: display config
+  indicatorIds?: string[] | null;
+  valueTypes?: number[] | null;
+  conditionField?: string | null;
+  conditionJoin?: string | null;
+  conditionValue?: string | null;
 }
 
 export interface AccessInquiryResult {

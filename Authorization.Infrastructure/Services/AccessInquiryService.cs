@@ -1,78 +1,85 @@
 ﻿using Core.Application.Abstractions.Authorization.PublicService;
+using Core.Application.Context;
 using Core.Application.Provider;
 using Core.Shared.DTOs.Authorization;
 using Core.Shared.Enums.Authorization;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace Authorization.Infrastructure.Services
+namespace Authorization.Infrastructure.Services;
+
+public class AccessInquiryService : IAccessInquiryService
 {
-    
-    public class AccessInquiryService : IAccessInquiryService
+    private static readonly PermissionAction[] DefaultActions =
     {
-        private readonly IUserDataContextProvider _provider;
-        private readonly IPermissionEvaluator _evaluator;
+        PermissionAction.Read,
+        PermissionAction.Create,
+        PermissionAction.Update,
+        PermissionAction.Delete,
+        PermissionAction.Export,
+    };
 
-        public AccessInquiryService(
-            IUserDataContextProvider provider,
-            IPermissionEvaluator evaluator)
+    private readonly IUserDataContextProvider _provider;
+    private readonly IPermissionEvaluator _evaluator;
+
+    public AccessInquiryService(
+        IUserDataContextProvider provider,
+        IPermissionEvaluator evaluator)
+    {
+        _provider = provider;
+        _evaluator = evaluator;
+    }
+
+    public async Task<UserDataContext> BuildUserContextAsync(
+        Guid userId, CancellationToken ct = default)
+    {
+        return await _provider.BuildAsync(userId, ct);
+    }
+
+    public AccessInquiryResult Evaluate(
+        UserDataContext context,
+        string resourceKey,
+        IReadOnlyList<PermissionAction>? actions,
+        IReadOnlyDictionary<string, object?> contextValues)
+    {
+        var actionsToCheck = actions ?? DefaultActions;
+        var decisions = new List<ActionDecision>();
+        var allApplied = new Dictionary<Guid, AppliedPermission>();
+
+        foreach (var action in actionsToCheck)
         {
-            _provider = provider;
-            _evaluator = evaluator;
-        }
+            var evaluation = _evaluator.Evaluate(context, resourceKey, action, contextValues);
 
-        public async Task<AccessInquiryResult> EvaluateAsync(
-            Guid userId,
-            string resourceKey,
-            IReadOnlyList<PermissionAction>? actions,
-            IReadOnlyDictionary<string, object?> contextValues,
-            CancellationToken ct = default)
-        {
-            // ─── Build context for the user ───
-            var context = await _provider.BuildAsync(userId, ct);
-
-            var actionsToCheck = actions ?? new List<PermissionAction>
-        {
-            PermissionAction.Read,
-            PermissionAction.Create,
-            PermissionAction.Update,
-            PermissionAction.Delete,
-            PermissionAction.Export,
-        };
-
-            var allApplied = new Dictionary<Guid, AppliedPermission>();
-            var decisions = new List<ActionDecision>();
-
-            foreach (var action in actionsToCheck)
+            decisions.Add(new ActionDecision
             {
-                var evaluation = _evaluator.Evaluate(context, resourceKey, action, contextValues);
+                Action = action,
+                Decision = evaluation.Decision,
+                IsUnconditional = evaluation.IsUnconditional,
+                Conditions = evaluation.Conditions.ToList(),
+            });
 
-                decisions.Add(new ActionDecision
-                {
-                    Action = action,
-                    Decision = evaluation.Decision,
-                    IsUnconditional = evaluation.IsUnconditional,
-                    Conditions = evaluation.Conditions.ToList(),
-                });
-
-                foreach (var ap in evaluation.AppliedPermissions)
-                {
-                    // dedupe by permissionId — merge AppliedPermissions from multiple actions
-                    if (!allApplied.ContainsKey(ap.PermissionId))
-                        allApplied[ap.PermissionId] = ap;
-                }
+            foreach (var ap in evaluation.AppliedPermissions)
+            {
+                if (!allApplied.ContainsKey(ap.PermissionId))
+                    allApplied[ap.PermissionId] = ap;
             }
-
-            return new AccessInquiryResult
-            {
-                UserId = userId,
-                ResourceKey = resourceKey,
-                Decisions = decisions,
-                AppliedPermissions = allApplied.Values.ToList(),
-            };
         }
+
+        return new AccessInquiryResult
+        {
+            UserId = context.UserId,
+            ResourceKey = resourceKey,
+            Decisions = decisions,
+            AppliedPermissions = allApplied.Values.ToList(),
+        };
+    }
+
+    public async Task<AccessInquiryResult> EvaluateAsync(
+        Guid userId,
+        string resourceKey,
+        IReadOnlyList<PermissionAction>? actions,
+        IReadOnlyDictionary<string, object?> contextValues,
+        CancellationToken ct = default)
+    {
+        var context = await BuildUserContextAsync(userId, ct);
+        return Evaluate(context, resourceKey, actions, contextValues);
     }
 }

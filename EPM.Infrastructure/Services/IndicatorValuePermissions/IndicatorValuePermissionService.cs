@@ -10,6 +10,7 @@ using EPM.Domain.Enums;
 using EPM.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Resources;
 
 namespace EPM.Infrastructure.Services.IndicatorValuePermissions;
 
@@ -172,15 +173,54 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         if (indicator == null)
             throw new KeyNotFoundException($"شاخص «{indicatorId}» پیدا نشد.");
 
-        var contextValues = BuildContextValues(indicator);
-        var actions = action.HasValue ? new List<PermissionAction> { action.Value } : null;
+        var baseContext = BuildContextValues(indicator);
+        var actions = action.HasValue
+            ? new List<PermissionAction> { action.Value }
+            : null;
 
-        var result = await _accessInquiry.EvaluateAsync(
-            userId, ResourceKey, actions, contextValues, ct);
+        // ─── build user context ONCE ───
+        var userContext = await _accessInquiry.BuildUserContextAsync(userId, ct);
 
-        // ─── populate EntityId برای هر AppliedPermission ───
+        var allDecisions = new List<ActionDecision>();
+        var allApplied = new Dictionary<(Guid PermissionId, int? ValueType), AppliedPermission>();
+
+        // ─── evaluate for each IndicatorValueType ───
+        foreach (var vt in Enum.GetValues<IndicatorValueType>())
+        {
+            var ctxWithType = new Dictionary<string, object?>(baseContext, StringComparer.OrdinalIgnoreCase)
+            {
+                ["Type"] = vt,
+            };
+
+            var result = _accessInquiry.Evaluate(userContext, ResourceKey, actions, ctxWithType);
+
+            foreach (var d in result.Decisions)
+            {
+                allDecisions.Add(new ActionDecision
+                {
+                    Action = d.Action,
+                    ValueType = (int)vt,
+                    ValueTypeLabel = GetValueTypeLabel(vt),
+                    Decision = d.Decision,
+                    IsUnconditional = d.IsUnconditional,
+                    Conditions = d.Conditions,
+                });
+            }
+
+            foreach (var ap in result.AppliedPermissions)
+            {
+                var key = (ap.PermissionId, (int?)vt);
+                if (!allApplied.ContainsKey(key))
+                {
+                    ap.ValueType = (int)vt;
+                    allApplied[key] = ap;
+                }
+            }
+        }
+
+        // ─── populate EntityId ───
         var fkToEntityCache = new Dictionary<(AssigneeType, Guid), Guid?>();
-        foreach (var ap in result.AppliedPermissions)
+        foreach (var ap in allApplied.Values)
         {
             var key = (ap.AssigneeType, ap.AssigneeId);
             if (!fkToEntityCache.TryGetValue(key, out var entityId))
@@ -200,13 +240,27 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             ap.EntityId = entityId;
         }
 
-        return result;
+        return new AccessInquiryResult
+        {
+            UserId = userId,
+            ResourceKey = ResourceKey,
+            Decisions = allDecisions,
+            AppliedPermissions = allApplied.Values.ToList(),
+        };
     }
 
+    private static string GetValueTypeLabel(IndicatorValueType vt) => vt switch
+    {
+        IndicatorValueType.Nothing => "بدون نوع",
+        IndicatorValueType.Foresight => "پیش‌بینی",
+        IndicatorValueType.Target => "هدف",
+        IndicatorValueType.Performance => "عملکرد",
+        _ => vt.ToString(),
+    };
     // ═══════════ Helpers ═══════════
 
     private async Task<Dictionary<Guid, Guid>> ResolveAssigneeEntityIdsAsync(
-        IReadOnlyList<PublicPermissionDto> items, CancellationToken ct)
+            IReadOnlyList<PublicPermissionDto> items, CancellationToken ct)
     {
         var byId = items
             .GroupBy(p => p.AssigneeId)
@@ -395,7 +449,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                     FieldName: "FkIndicatorId",
                     Operator: ComparisonOperator.Equal,
                     Value: id.ToString(),
-                    LogicalOperator: null, GroupOrder: 1,
+                    LogicalOperator: LogicalOperator.OR, GroupOrder: 1,
                     JoinLocalKey: null, JoinForeignKey: null, JoinEntity: null));
             }
 
@@ -414,7 +468,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                             FieldName: "Type",
                             Operator: ComparisonOperator.Equal,
                             Value: vt.ToString(),
-                            LogicalOperator: null, GroupOrder: 2,
+                            LogicalOperator: LogicalOperator.OR, GroupOrder: 2,
                             JoinLocalKey: null, JoinForeignKey: null, JoinEntity: null));
                     }
                 }

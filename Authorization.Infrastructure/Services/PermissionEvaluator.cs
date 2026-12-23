@@ -56,10 +56,18 @@ public class PermissionEvaluator : IPermissionEvaluator
                 PermissionId = p.Id,
                 AssigneeType = p.AssigneeType,
                 AssigneeId = p.AssigneeId,
-                EntityId = null,   // populated by caller (EPM) via ResolveAssigneeIdAsync
+                EntityId = null,
                 Action = p.Action,
                 Effect = p.Effect,
                 Mode = DetermineMode(p.rules),
+
+                // ─── NEW: display config ───
+                IndicatorIds = ExtractIndicatorIds(p.rules),
+                ValueTypes = ExtractValueTypes(p.rules),
+                ConditionField = ExtractConditionField(p.rules),
+                ConditionJoin = ExtractConditionJoin(p.rules),
+                ConditionValue = ExtractConditionValue(p.rules),
+
                 RulesMatch = rulesMatch,
                 ScopeMatch = scopeMatch,
                 IsEffective = isEffective,
@@ -99,7 +107,49 @@ public class PermissionEvaluator : IPermissionEvaluator
     }
 
     // ═══════════════ Helpers ═══════════════
+    private static List<Guid>? ExtractIndicatorIds(List<PermissionRuleDto>? rules)
+    {
+        if (rules == null) return null;
+        var ids = rules
+            .Where(r => string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "FkIndicatorId")
+            .Where(r => Guid.TryParse(r.Value, out _))
+            .Select(r => Guid.Parse(r.Value!))
+            .ToList();
+        return ids.Count > 0 ? ids : null;
+    }
 
+    private static List<int>? ExtractValueTypes(List<PermissionRuleDto>? rules)
+    {
+        if (rules == null) return null;
+        var types = rules
+            .Where(r => string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "Type")
+            .Where(r => int.TryParse(r.Value, out _))
+            .Select(r => int.Parse(r.Value!))
+            .ToList();
+        return types.Count > 0 ? types : null;
+    }
+
+    private static string? ExtractConditionField(List<PermissionRuleDto>? rules)
+    {
+        if (rules == null || rules.Count != 1) return null;
+        var r = rules[0];
+        if (string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "FkIndicatorId") return null;
+        return r.FieldName;
+    }
+
+    private static string? ExtractConditionJoin(List<PermissionRuleDto>? rules)
+    {
+        if (rules == null || rules.Count != 1) return null;
+        return rules[0].JoinEntity;
+    }
+
+    private static string? ExtractConditionValue(List<PermissionRuleDto>? rules)
+    {
+        if (rules == null || rules.Count != 1) return null;
+        var r = rules[0];
+        if (string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "FkIndicatorId") return null;
+        return r.Value;
+    }
     private static bool IsEffective(PermissionDto p)
     {
         var now = DateTime.UtcNow;
@@ -166,8 +216,8 @@ public class PermissionEvaluator : IPermissionEvaluator
     /// - value-level rules (کلید در context نیست): گروه‌بندی بر اساس (JoinEntity, FieldName) → به condition تبدیل
     /// </summary>
     private static (bool match, List<string> conditions) EvaluateRules(
-        PermissionDto p,
-        IReadOnlyDictionary<string, object?> values)
+    PermissionDto p,
+    IReadOnlyDictionary<string, object?> values)
     {
         if (p.rules == null || p.rules.Count == 0)
             return (true, new List<string>());
@@ -194,26 +244,39 @@ public class PermissionEvaluator : IPermissionEvaluator
             }
         }
 
-        // ─── Context rules: group by GroupOrder → OR within, AND between ───
+        // ─── Context rules: within group using LogicalOperator, AND between groups ───
         if (contextRules.Count > 0)
         {
-            var groups = contextRules.GroupBy(r => r.GroupOrder ?? 0);
+            var groups = contextRules.GroupBy(r => r.GroupOrder ?? 0).OrderBy(g => g.Key);
             foreach (var group in groups)
             {
-                bool groupMatch = false;
-                foreach (var r in group)
+                var ruleList = group.ToList();
+                bool groupMatch = true;
+                bool firstEvaluated = false;
+
+                foreach (var r in ruleList)
                 {
                     var key = !string.IsNullOrEmpty(r.JoinEntity)
                         ? $"{r.JoinEntity}.{r.FieldName}"
                         : r.FieldName!;
-                    if (MatchRule(values[key], r.Value, r.Operator))
+                    var ruleMatch = MatchRule(values[key], r.Value, r.Operator);
+
+                    if (!firstEvaluated)
                     {
-                        groupMatch = true;
-                        break;
+                        groupMatch = ruleMatch;
+                        firstEvaluated = true;
+                    }
+                    else
+                    {
+                        var op = r.LogicalOperator ?? LogicalOperator.OR;
+                        if (op == LogicalOperator.OR)
+                            groupMatch = groupMatch || ruleMatch;
+                        else
+                            groupMatch = groupMatch && ruleMatch;
                     }
                 }
-                if (!groupMatch)
-                    return (false, new List<string>());
+
+                if (!groupMatch) return (false, new List<string>());
             }
         }
 
@@ -236,7 +299,6 @@ public class PermissionEvaluator : IPermissionEvaluator
 
         return (true, conditions);
     }
-
     private static bool MatchRule(object? actual, string? expected, ComparisonOperator op)
     {
         if (actual == null && expected == null) return true;

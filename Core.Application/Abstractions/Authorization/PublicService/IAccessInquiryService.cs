@@ -1,29 +1,38 @@
-﻿using Core.Shared.DTOs.Authorization;
+﻿using Core.Application.Context;
+using Core.Shared.DTOs.Authorization;
+using Core.Shared.Enums.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Core.Application.Abstractions.Authorization.PublicService
+namespace Core.Application.Abstractions.Authorization.PublicService;
+
+public interface IAccessInquiryService
 {
-   
     /// <summary>
-    /// ارزیابی کامل مجوزهای یک کاربر روی یک resource در یک context مشخص.
-    /// برای صفحه‌ی «استعلام دسترسی» استفاده می‌شود.
+    /// Build user context برای user دلخواه — یک‌بار. برای batch evaluation استفاده شود.
     /// </summary>
-    public interface IAccessInquiryService
-    {
-        /// <summary>
-        /// ارزیابی مجوزهای یک user روی یک resource در context داده‌شده.
-        /// - actions: null → همه‌ی actionها (Read, Create, Update, Delete, Export)
-        /// - contextValues: کلید/مقدار برای rule evaluation (مثل Indicator fields)
-        /// </summary>
-        Task<AccessInquiryResult> EvaluateAsync(
-            Guid userId,
-            string resourceKey,
-            IReadOnlyList<Core.Shared.Enums.Authorization.PermissionAction>? actions,
-            IReadOnlyDictionary<string, object?> contextValues,
-            CancellationToken ct = default);
-    }
+    Task<UserDataContext> BuildUserContextAsync(
+        Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// pure evaluation — بدون I/O. caller می‌تواند یک context را چند بار evaluate کند.
+    /// </summary>
+    AccessInquiryResult Evaluate(
+        UserDataContext context,
+        string resourceKey,
+        IReadOnlyList<PermissionAction>? actions,
+        IReadOnlyDictionary<string, object?> contextValues);
+
+    /// <summary>
+    /// convenience — build user context + evaluate (یک‌بار).
+    /// </summary>
+    Task<AccessInquiryResult> EvaluateAsync(
+        Guid userId,
+        string resourceKey,
+        IReadOnlyList<PermissionAction>? actions,
+        IReadOnlyDictionary<string, object?> contextValues,
+        CancellationToken ct = default);
 }

@@ -84,7 +84,7 @@ namespace Identity.Infrastructure.Services
                 
         public async Task<Guid> CreateUserAsync(CreateUserCommand command)
         {
-            Guid perAssignId = await _permissionService.CreatePermissionAssigneeAsync(AssigneeType.Role);
+            Guid perAssignId = await _permissionService.CreatePermissionAssigneeAsync(AssigneeType.User);
             var user = new ApplicationUser(
                 command.UserName,
                 command.Email,
@@ -96,11 +96,11 @@ namespace Identity.Infrastructure.Services
             var createRes = await _userManager.CreateAsync(user, command.Password);
             if (!createRes.Succeeded)
                 throw new Exception(createRes.Errors.FirstOrDefault().Description);
+            await _permissionService.SaveAsync();
 
             var addToRolesRes = await _userManager.AddToRolesAsync(user, command.roles);
             if (!addToRolesRes.Succeeded)
                 throw new Exception(addToRolesRes.Errors.FirstOrDefault().Description);
-
 
 
             //await _unitOfWork.SaveChangesAsync();

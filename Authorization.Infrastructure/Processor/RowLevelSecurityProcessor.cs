@@ -563,30 +563,44 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
     // ═══════════════════════════════════════════════════════
 
     private Expression<Func<TEntity, bool>> BuildFilterExpression<TEntity>(
-        List<PermissionRuleDto> rules, ResourceMetadataDto metadata)
+    List<PermissionRuleDto> rules, ResourceMetadataDto metadata)
     {
         if (!rules.Any()) return null!;
 
-        var groups = rules.GroupBy(r => r.GroupOrder).OrderBy(g => g.Key);
+        var groups = rules.GroupBy(r => r.GroupOrder ?? 0).OrderBy(g => g.Key);
         Expression<Func<TEntity, bool>>? combined = null;
 
         foreach (var group in groups)
         {
+            var ruleList = group.ToList();
             Expression<Func<TEntity, bool>>? groupExpr = null;
-            foreach (var rule in group)
+            bool firstEvaluated = false;
+
+            foreach (var rule in ruleList)
             {
                 var singleExpr = BuildSingleRuleExpression<TEntity>(rule, metadata);
                 if (singleExpr == null) continue;
-                if (groupExpr == null)
+
+                if (!firstEvaluated)
+                {
                     groupExpr = singleExpr;
+                    firstEvaluated = true;
+                }
                 else
-                    groupExpr = CombineExpressions(groupExpr, singleExpr, Expression.AndAlso);
+                {
+                    var op = rule.LogicalOperator ?? LogicalOperator.OR;
+                    groupExpr = CombineExpressions(
+                        groupExpr!,
+                        singleExpr,
+                        op == LogicalOperator.OR ? Expression.OrElse : Expression.AndAlso);
+                }
             }
+
             if (groupExpr == null) continue;
             if (combined == null)
                 combined = groupExpr;
             else
-                combined = CombineExpressions(combined, groupExpr, Expression.OrElse);
+                combined = CombineExpressions(combined, groupExpr, Expression.AndAlso);  // AND between groups
         }
         return combined!;
     }

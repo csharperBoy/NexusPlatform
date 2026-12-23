@@ -1,6 +1,10 @@
 // src/modules/EPM/pages/IndicatorValuePermission/IndicatorValuePermissionsManagementPage.tsx
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  IndicatorValueType,
+  IndicatorValueTypeLabels,
+} from '../../models/IndicatorValueTypes';
+import {
   GenericCrudPage,
   type ColumnDef,
   type GenericCrudPageFeatures,
@@ -120,42 +124,89 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
         </span>
       ),
     },
-    {
-  key: 'target',
-  label: 'هدف',
-  minWidth: 260,
+    // ─── شاخص‌ها (Direct mode) ───
+{
+  key: 'indicatorTitles',
+  label: 'شاخص‌ها',
+  minWidth: 240,
   sortable: false,
   editable: false,
   render: (_, item) => {
-    if (item.mode === 'Direct') {
-      const ids = item.indicatorIds ?? [];
-      const titles = item.indicatorTitles ?? [];
-      const typesCount = item.valueTypes?.length ?? 0;
+    if (item.mode !== 'Direct') return <span className="text-gray-400">—</span>;
 
-      if (ids.length === 0) return <span className="text-gray-400">—</span>;
+    const titles = item.indicatorTitles ?? [];
+    const ids = item.indicatorIds ?? [];
+    const total = Math.max(titles.length, ids.length);
+    if (total === 0) return <span className="text-gray-400">—</span>;
 
-      const first = titles[0] || ids[0];
-      const more = ids.length > 1 ? ` و ${ids.length - 1} دیگر` : '';
-      return (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-sm">{first}{more}</span>
-          {typesCount > 0 && (
-            <span className="text-[10px] text-amber-700">
-              {typesCount} نوع مقدار فیلتر شده
-            </span>
-          )}
-        </div>
-      );
+    const limit = 3;
+    const shown = titles.slice(0, limit);
+    const shownIds = ids.slice(0, limit);
+    const hidden = total - limit;
+
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {shown.map((t, idx) => (
+          <span
+            key={idx}
+            className="inline-flex items-center px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded text-xs font-medium"
+          >
+            {t || shownIds[idx]}
+          </span>
+        ))}
+        {hidden > 0 && (
+          <span className="text-xs text-blue-600 font-medium">+{hidden}</span>
+        )}
+      </div>
+    );
+  },
+},
+// ─── نوع مقدار (Direct mode) ───
+{
+  key: 'valueTypes',
+  label: 'نوع مقدار',
+  minWidth: 180,
+  sortable: false,
+  editable: false,
+  render: (_, item) => {
+    if (item.mode !== 'Direct') return <span className="text-gray-400">—</span>;
+
+    const types = item.valueTypes ?? [];
+    if (types.length === 0) {
+      return <span className="text-gray-500 text-xs">همه</span>;
     }
-    if (item.mode === 'Conditional' || item.mode === 'ConditionalIndicator') {
-      return (
-        <span className="text-sm font-mono text-xs" dir="ltr">
-          {item.conditionJoin ? `${item.conditionJoin}.` : ''}
-          {item.conditionField} = {item.conditionValue}
-        </span>
-      );
+
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {types.map((t) => (
+          <span
+            key={t}
+            className="inline-flex items-center px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded text-xs font-medium"
+          >
+            {IndicatorValueTypeLabels[t as IndicatorValueType] ?? t}
+          </span>
+        ))}
+      </div>
+    );
+  },
+},
+// ─── شرط (Conditional / ConditionalIndicator mode) ───
+{
+  key: 'condition',
+  label: 'شرط',
+  minWidth: 200,
+  sortable: false,
+  editable: false,
+  render: (_, item) => {
+    if (item.mode !== 'Conditional' && item.mode !== 'ConditionalIndicator') {
+      return <span className="text-gray-400">—</span>;
     }
-    return <span className="text-gray-400">—</span>;
+    return (
+      <span className="text-sm font-mono text-xs" dir="ltr">
+        {item.conditionJoin ? `${item.conditionJoin}.` : ''}
+        {item.conditionField} = {item.conditionValue}
+      </span>
+    );
   },
 },
     {
@@ -217,31 +268,7 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
             </span>
         ),
     },
-    {
-        key: 'target',
-        label: 'هدف',
-        minWidth: 220,
-        sortable: false,
-        editable: false,
-        render: (_, item) => {
-            if (item.mode === 'Direct') {
-            return (
-                <span className="text-sm">
-                {item.indicatorTitles || item.indicatorIds || '—'}
-                </span>
-            );
-            }
-            if (item.mode === 'Conditional' || item.mode === 'ConditionalIndicator') {
-            return (
-                <span className="text-sm font-mono text-xs" dir="ltr">
-                {item.conditionJoin ? `${item.conditionJoin}.` : ''}
-                {item.conditionField} = {item.conditionValue}
-                </span>
-            );
-            }
-            return <span className="text-gray-400">—</span>;
-        },
-    },
+    
     {
       key: 'description',
       label: 'توضیحات',
