@@ -1,20 +1,30 @@
 ﻿<#
 .SYNOPSIS
     ابزار جامع صادرسازی ساختار و کد پروژه (بک‌اند + فرانت‌اند)
-    با گزینه‌های بهینه‌سازی حجم خروجی (حذف using / کامنت / میگریشن / region)
+    با گزینه‌های بهینه‌سازی حجم خروجی + لیست استثنا برای فولدرها و فایل‌ها
 .DESCRIPTION
     علاوه بر ۴ کار اصلی، امکان کاهش حجم خروجی برای مصرف در چت‌بات‌ها:
       - حذف using directive ها (نگه‌داشتن using statement ها)
       - حذف کامنت‌های // و /* */ (با حفظ رشته‌ها)
       - حذف فایل‌های Migration (*Designer.cs, *ModelSnapshot.cs, پوشه Migrations)
       - حذف #region / #endregion
+      - استثنا کردن فولدرها (اصلاً داخلشون نمی‌رود)
+      - استثنا کردن فایل‌ها (در خروجی نمی‌آیند)
 .EXAMPLE
     # خروجی بهینه (پیش‌فرض) - بدون using، بدون کامنت، بدون migration
     .\Export-All.ps1 -RootPath "C:\MyProject"
 
 .EXAMPLE
-    # فقط حذف using و کامنت، migration ها بمونن
-    .\Export-All.ps1 -IncludeMigrations $true
+    # فولدرهای Test و OldCode کاملاً نادیده گرفته شوند
+    .\Export-All.ps1 -ExcludedFolderNames "Test","OldCode"
+
+.EXAMPLE
+    # فایل‌های Program.cs و appsettings.Development.json حذف شوند
+    .\Export-All.ps1 -ExcludedFileNames "Program.cs","appsettings.Development.json"
+
+.EXAMPLE
+    # با wildcard
+    .\Export-All.ps1 -ExcludedFolderNames "*Test*","Legacy_*" -ExcludedFileNames "*.Designer.cs","*.g.cs"
 
 .EXAMPLE
     # برگشت به رفتار قبلی (همه چیز شامل)
@@ -36,6 +46,10 @@ param(
     [bool]$IncludeComments   = $false,   # true = کامنت‌ها بیان، false = حذف
     [bool]$IncludeMigrations = $false,   # true = migration ها بیان، false = حذف
     [bool]$StripRegions      = $true,    # true = #region ها حذف
+
+    # ---------- استثناهای کاربر (پیش‌فرض خالی) ----------
+    [string[]]$ExcludedFolderNames = @(), # نام/الگوی فولدرهایی که اصلاً داخلشون نمیریم
+    [string[]]$ExcludedFileNames   = @(), # نام/الگوی فایل‌هایی که در خروجی نمیان
 
     # میان‌بر برای برگشت به خروجی کامل (رفتار اسکریپت قبلی)
     [switch]$FullOutput
@@ -69,6 +83,45 @@ function Read-FileContent {
 function Write-FileContent {
     param([string]$Path, [string]$Content)
     [System.IO.File]::WriteAllText($Path, $Content, $script:Utf8Bom)
+}
+
+# =========================================================
+# استثناها (فولدر و فایل)
+# =========================================================
+function Test-IsExcludedFolderName {
+    param([string]$Name)
+    if ($ExcludedFolderNames.Count -eq 0) { return $false }
+    foreach ($p in $ExcludedFolderNames) {
+        if ($Name -like $p) { return $true }
+    }
+    return $false
+}
+
+# آیا مسیر داده‌شده از داخل یکی از فولدرهای استثنا رد می‌شود؟
+function Test-PathContainsExcludedFolder {
+    param([string]$FullPath)
+    if ($ExcludedFolderNames.Count -eq 0) { return $false }
+    $dir = [System.IO.Path]::GetDirectoryName($FullPath)
+    if ([string]::IsNullOrEmpty($dir)) { return $false }
+    $parts = $dir -split '[\\/]'
+    foreach ($part in $parts) {
+        foreach ($p in $ExcludedFolderNames) {
+            if ($part -like $p) { return $true }
+        }
+    }
+    return $false
+}
+
+# هم روی نام فایل (با پسوند) و هم روی مسیر کامل match می‌کند
+function Test-IsExcludedFile {
+    param([string]$FullPath)
+    if ($ExcludedFileNames.Count -eq 0) { return $false }
+    $name = [System.IO.Path]::GetFileName($FullPath)
+    foreach ($p in $ExcludedFileNames) {
+        if ($name    -like $p) { return $true }
+        if ($FullPath -like $p) { return $true }
+    }
+    return $false
 }
 
 # =========================================================
@@ -175,7 +228,6 @@ function Remove-UsingDirectives {
     $lineEnd = if ($Code.Contains("`r`n")) { "`r`n" } else { "`n" }
     $lines   = $Code -split "`r?`n"
 
-    # الگو: using directive (نه using statement)
     $usingPattern = '^\s*(global\s+)?using\s+(?!\(|var\s|await\s)(static\s+)?[A-Za-z_][\w.:]*(\s*=\s*[^;]+)?\s*;\s*(//.*)?$'
 
     $kept = foreach ($line in $lines) {
@@ -222,7 +274,9 @@ function Get-ImportantFiles {
              ($_.Extension -eq ".json" -and $_.BaseName -like "appsettings*")) -and
             $_.FullName -notmatch "\\bin\\" -and
             $_.FullName -notmatch "\\obj\\" -and
-            $_.FullName -notmatch "\\node_modules\\"
+            $_.FullName -notmatch "\\node_modules\\" -and
+            -not (Test-PathContainsExcludedFolder -FullPath $_.FullName) -and
+            -not (Test-IsExcludedFile -FullPath $_.FullName)
         }
     if (-not $IncludeMigrations) {
         $files = $files | Where-Object { -not (Test-IsMigrationFile -Path $_.FullName) }
@@ -243,7 +297,9 @@ function Get-FrontEndFiles {
             $excludeNames -notcontains $_.Name -and
             $_.FullName -notmatch "\\node_modules\\" -and
             $_.FullName -notmatch "\\dist\\" -and
-            $_.FullName -notmatch "\\build\\"
+            $_.FullName -notmatch "\\build\\" -and
+            -not (Test-PathContainsExcludedFolder -FullPath $_.FullName) -and
+            -not (Test-IsExcludedFile -FullPath $_.FullName)
         }
 }
 
@@ -252,9 +308,16 @@ function Get-FrontEndFiles {
 # =========================================================
 function Add-TreeLines {
     param([string]$Path, [string]$Prefix, [System.Text.StringBuilder]$Sb)
+    # فولدرها: هم ExcludedFolders ثابت، هم ExcludedFolderNames کاربر
     $folders = @(Get-ChildItem -Path $Path -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $ExcludedFolders -notcontains $_.Name } | Sort-Object Name)
-    $files = @(Get-ChildItem -Path $Path -File -ErrorAction SilentlyContinue | Sort-Object Name)
+        Where-Object {
+            $ExcludedFolders -notcontains $_.Name -and
+            -not (Test-IsExcludedFolderName -Name $_.Name)
+        } | Sort-Object Name)
+    # فایل‌ها: ExcludedFileNames کاربر
+    $files = @(Get-ChildItem -Path $Path -File -ErrorAction SilentlyContinue |
+        Where-Object { -not (Test-IsExcludedFile -FullPath $_.FullName) } |
+        Sort-Object Name)
     $all = @($folders) + @($files)
     $count = $all.Count
     for ($i = 0; $i -lt $count; $i++) {
@@ -304,8 +367,13 @@ if (-not $SkipTree) {
     Write-Host "[OK] Directory tree saved: $TreeOutput"
 }
 
+# لیست پروژه‌های بک‌اند (با احترام به هر دو نوع استثنای فولدر)
 $projects = @(Get-ChildItem -Path $RootPath -Directory -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -ne $ExportFolder -and $ExcludedFolders -notcontains $_.Name })
+    Where-Object {
+        $_.Name -ne $ExportFolder -and
+        $ExcludedFolders -notcontains $_.Name -and
+        -not (Test-IsExcludedFolderName -Name $_.Name)
+    })
 
 # =========================================================
 # 2) AllProjects.cs
@@ -383,7 +451,8 @@ if (-not $SkipModules) {
 if (-not $SkipFront) {
     $frontModulesPath = Join-Path $RootPath "FrontEnd\src\modules"
     if (Test-Path $frontModulesPath) {
-        $frontModules = @(Get-ChildItem -Path $frontModulesPath -Directory -ErrorAction SilentlyContinue)
+        $frontModules = @(Get-ChildItem -Path $frontModulesPath -Directory -ErrorAction SilentlyContinue |
+            Where-Object { -not (Test-IsExcludedFolderName -Name $_.Name) })
         foreach ($mod in $frontModules) {
             $moduleName = $mod.Name
             $outFile    = Join-Path $ExportPath "$moduleName.Front.txt"
