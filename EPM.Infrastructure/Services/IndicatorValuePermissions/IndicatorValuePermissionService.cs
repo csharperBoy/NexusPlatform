@@ -6,7 +6,8 @@ using EPM.Application.Abstractions;
 using EPM.Application.Abstractions.IndicatorValuePermissions;
 using EPM.Application.DTOs.IndicatorValuePermissions;
 using EPM.Domain.Entities;
-using EPM.Infrastructure.Data;   // ← برای EpmUnitOfWork (نام namespace را مطابق پروژه‌ات تطبیق بده)
+using EPM.Domain.Enums;
+using EPM.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -24,7 +25,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
     public IndicatorValuePermissionService(
         IAuthorizationPublicService auth,
         IAccessInquiryService accessInquiry,
-        IEpmUnitOfWork<EpmDbContext> uow,
+         IEpmUnitOfWork<EpmDbContext> uow,
         ILogger<IndicatorValuePermissionService> logger)
     {
         _auth = auth;
@@ -68,19 +69,17 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                 Skip: skip),
             ct);
 
-        // ─── indicator titles ───
+        // ─── جمع‌آوری همه‌ی indicatorIds از تمام FkIndicatorId rules (multi-rule Direct) ───
         var directIndicatorIds = result.Items
-            .Where(p => p.Rules.Count == 1
-                        && string.IsNullOrEmpty(p.Rules[0].JoinEntity)
-                        && p.Rules[0].FieldName == "FkIndicatorId"
-                        && Guid.TryParse(p.Rules[0].Value, out _))
-            .Select(p => Guid.Parse(p.Rules[0].Value!))
+            .SelectMany(p => p.Rules
+                .Where(r => string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "FkIndicatorId")
+                .Where(r => Guid.TryParse(r.Value, out _))
+                .Select(r => Guid.Parse(r.Value!)))
             .Distinct()
             .ToList();
 
         var indicatorTitles = await LoadIndicatorTitlesAsync(directIndicatorIds, ct);
 
-        // ─── assignee entityIds (deduped) ───
         var assigneeEntityIds = await ResolveAssigneeEntityIdsAsync(result.Items, ct);
 
         var dtos = result.Items
@@ -89,54 +88,20 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
 
         return new PagedResult<IndicatorValuePermissionDto>(dtos, result.TotalCount);
     }
-    private async Task<Dictionary<Guid, Guid>> ResolveAssigneeEntityIdsAsync(
-    IReadOnlyList<PublicPermissionDto> items, CancellationToken ct)
-    {
-        // چون AssigneeId کلید جدول PermissionAssignees است، type هم per-Id یکتاست
-        var byId = items
-            .GroupBy(p => p.AssigneeId)
-            .ToDictionary(g => g.Key, g => g.First().AssigneeType);
-
-        var map = new Dictionary<Guid, Guid>(byId.Count);
-        foreach (var (assigneeId, type) in byId)
-        {
-            // sequential — DbContext thread-safe نیست (پایین توضیح دادم)
-            map[assigneeId] = await _auth.ResolveAssigneeIdAsync(type, assigneeId, ct);
-        }
-        return map;
-    }
-    private async Task<Dictionary<Guid, string>> LoadIndicatorTitlesAsync(
-    IEnumerable<Guid> indicatorIds, CancellationToken ct)
-    {
-        var ids = indicatorIds.Distinct().ToList();
-        if (ids.Count == 0) return new Dictionary<Guid, string>();
-
-        var list = await _uow.Indicators.AsQueryableUnfiltered()
-            .Where(i => ids.Contains(i.Id))
-            .Select(i => new { i.Id, i.Title })
-            .ToListAsync(ct);
-
-        return list.ToDictionary(x => x.Id, x => x.Title ?? string.Empty);
-    }
 
     public async Task<IndicatorValuePermissionDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var p = await _auth.GetPermissionByIdAsync(id, ct);
         if (p == null) return null;
 
-        var indicatorTitles = new Dictionary<Guid, string>();
-        if (p.Rules.Count == 1
-            && string.IsNullOrEmpty(p.Rules[0].JoinEntity)
-            && p.Rules[0].FieldName == "FkIndicatorId"
-            && Guid.TryParse(p.Rules[0].Value, out var indId))
-        {
-            indicatorTitles = await LoadIndicatorTitlesAsync(new[] { indId }, ct);
-        }
+        var indicatorIds = p.Rules
+            .Where(r => string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "FkIndicatorId")
+            .Where(r => Guid.TryParse(r.Value, out _))
+            .Select(r => Guid.Parse(r.Value!))
+            .ToList();
 
-        var assigneeEntityIds = new Dictionary<Guid, Guid>
-        {
-            [p.AssigneeId] = await _auth.ResolveAssigneeIdAsync(p.AssigneeType, p.AssigneeId, ct),
-        };
+        var indicatorTitles = await LoadIndicatorTitlesAsync(indicatorIds, ct);
+        var assigneeEntityIds = await ResolveAssigneeEntityIdsAsync(new[] { p }, ct);
 
         return MapToDto(p, indicatorTitles, assigneeEntityIds);
     }
@@ -151,11 +116,10 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             throw new InvalidOperationException(
                 $"Resource «{ResourceKey}» در ماژول Authorization تعریف نشده است.");
 
-        var assigneeId = await _auth.GetAssigneeAsync(
-            cmd.AssigneeType, cmd.EntityId, ct);
+        var assigneeId = await _auth.GetAssigneeAsync(cmd.AssigneeType, cmd.EntityId, ct);
 
         var rules = BuildRulesForMode(
-            cmd.Mode, cmd.IndicatorId,
+            cmd.Mode, cmd.IndicatorIds, cmd.ValueTypes,
             cmd.ConditionField, cmd.ConditionJoin,
             cmd.ConditionOperator, cmd.ConditionValue);
 
@@ -177,7 +141,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         UpdateIndicatorValuePermissionCommand cmd, CancellationToken ct = default)
     {
         var rules = BuildRulesForMode(
-            cmd.Mode, cmd.IndicatorId,
+            cmd.Mode, cmd.IndicatorIds, cmd.ValueTypes,
             cmd.ConditionField, cmd.ConditionJoin,
             cmd.ConditionOperator, cmd.ConditionValue);
 
@@ -204,33 +168,86 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         PermissionAction? action,
         CancellationToken ct = default)
     {
-        // ─── indicator را بگیر — unfiltered (ادمین باید بتواند هر شاخصی را استعلام کند) ───
         var indicator = await _uow.Indicators.GetByIdUnfilteredAsync(indicatorId);
         if (indicator == null)
             throw new KeyNotFoundException($"شاخص «{indicatorId}» پیدا نشد.");
 
-        // ─── context values ───
         var contextValues = BuildContextValues(indicator);
+        var actions = action.HasValue ? new List<PermissionAction> { action.Value } : null;
 
-        // ─── inquiry ───
-        var actions = action.HasValue
-            ? new List<PermissionAction> { action.Value }
-            : null;
-
-        return await _accessInquiry.EvaluateAsync(
+        var result = await _accessInquiry.EvaluateAsync(
             userId, ResourceKey, actions, contextValues, ct);
+
+        // ─── populate EntityId برای هر AppliedPermission ───
+        var fkToEntityCache = new Dictionary<(AssigneeType, Guid), Guid?>();
+        foreach (var ap in result.AppliedPermissions)
+        {
+            var key = (ap.AssigneeType, ap.AssigneeId);
+            if (!fkToEntityCache.TryGetValue(key, out var entityId))
+            {
+                try
+                {
+                    entityId = await _auth.ResolveAssigneeIdAsync(ap.AssigneeType, ap.AssigneeId, ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "Resolve entityId failed for {Type}/{Fk}.", ap.AssigneeType, ap.AssigneeId);
+                    entityId = null;
+                }
+                fkToEntityCache[key] = entityId;
+            }
+            ap.EntityId = entityId;
+        }
+
+        return result;
     }
 
     // ═══════════ Helpers ═══════════
+
+    private async Task<Dictionary<Guid, Guid>> ResolveAssigneeEntityIdsAsync(
+        IReadOnlyList<PublicPermissionDto> items, CancellationToken ct)
+    {
+        var byId = items
+            .GroupBy(p => p.AssigneeId)
+            .ToDictionary(g => g.Key, g => g.First().AssigneeType);
+
+        var map = new Dictionary<Guid, Guid>(byId.Count);
+        foreach (var (assigneeId, type) in byId)
+        {
+            try
+            {
+                map[assigneeId] = await _auth.ResolveAssigneeIdAsync(type, assigneeId, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "Resolve entityId failed for {Type}/{Fk}.", type, assigneeId);
+                map[assigneeId] = Guid.Empty;
+            }
+        }
+        return map;
+    }
+
+    private async Task<Dictionary<Guid, string>> LoadIndicatorTitlesAsync(
+        IEnumerable<Guid> indicatorIds, CancellationToken ct)
+    {
+        var ids = indicatorIds.Distinct().ToList();
+        if (ids.Count == 0) return new();
+
+        var list = await _uow.Indicators.AsQueryableUnfiltered()
+            .Where(i => ids.Contains(i.Id))
+            .Select(i => new { i.Id, i.Title })
+            .ToListAsync(ct);
+
+        return list.ToDictionary(x => x.Id, x => x.Title ?? string.Empty);
+    }
 
     private static Dictionary<string, object?> BuildContextValues(Indicator i)
     {
         return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            // Direct
             ["FkIndicatorId"] = i.Id,
-
-            // Indicator fields (ConditionalIndicator)
             ["Indicator.Id"] = i.Id,
             ["Indicator.Code"] = i.Code,
             ["Indicator.Title"] = i.Title,
@@ -245,8 +262,6 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             ["Indicator.Formula"] = i.Formula,
             ["Indicator.EffectiveFrom"] = i.EffectiveFrom,
             ["Indicator.EffectiveTo"] = i.EffectiveTo,
-
-            // Owner fields (Scope join on Indicator)
             ["Indicator.OwnerOrganizationUnitId"] = i.OwnerOrganizationUnitId,
             ["Indicator.OwnerPersonId"] = i.OwnerPersonId,
             ["Indicator.OwnerPositionId"] = i.OwnerPositionId,
@@ -257,9 +272,9 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
     // ═══════════ Mapping ═══════════
 
     private static IndicatorValuePermissionDto MapToDto(
-    PublicPermissionDto p,
-    Dictionary<Guid, string> indicatorTitles,
-    Dictionary<Guid, Guid> assigneeEntityIds)
+        PublicPermissionDto p,
+        Dictionary<Guid, string> indicatorTitles,
+        Dictionary<Guid, Guid> assigneeEntityIds)
     {
         var dto = new IndicatorValuePermissionDto
         {
@@ -277,7 +292,47 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                 && (!p.EffectiveFrom.HasValue || p.EffectiveFrom <= DateTime.UtcNow),
         };
 
-        if (p.Rules.Count == 0 || p.Rules.Count > 1)
+        if (p.Rules.Count == 0)
+        {
+            dto.Mode = "Custom";
+            return dto;
+        }
+
+        // ═══════════ Direct — FkIndicatorId rule(s) ═══════════
+        var directRules = p.Rules
+            .Where(r => string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "FkIndicatorId")
+            .ToList();
+
+        if (directRules.Count > 0)
+        {
+            dto.Mode = "Direct";
+            dto.IndicatorIds = directRules
+                .Where(r => Guid.TryParse(r.Value, out _))
+                .Select(r => Guid.Parse(r.Value!))
+                .ToList();
+
+            dto.IndicatorTitles = dto.IndicatorIds
+                .Select(id => indicatorTitles.TryGetValue(id, out var t) ? t : "")
+                .ToList();
+
+            // optional ValueTypes (Type rule on IndicatorValue)
+            var typeRules = p.Rules
+                .Where(r => string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "Type")
+                .ToList();
+
+            if (typeRules.Count > 0)
+            {
+                dto.ValueTypes = typeRules
+                    .Where(r => int.TryParse(r.Value, out _))
+                    .Select(r => int.Parse(r.Value!))
+                    .ToList();
+            }
+
+            return dto;
+        }
+
+        // ═══════════ single-rule Conditional / ConditionalIndicator ═══════════
+        if (p.Rules.Count > 1)
         {
             dto.Mode = "Custom";
             return dto;
@@ -290,19 +345,6 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             return dto;
         }
 
-        // ─── Direct ───
-        if (string.IsNullOrEmpty(rule.JoinEntity) && rule.FieldName == "FkIndicatorId")
-        {
-            dto.Mode = "Direct";
-            if (Guid.TryParse(rule.Value, out var indId))
-            {
-                dto.IndicatorId = indId;
-                dto.IndicatorTitle = indicatorTitles.TryGetValue(indId, out var t) ? t : null;
-            }
-            return dto;
-        }
-
-        // ─── ConditionalIndicator ───
         if (rule.JoinEntity == "Indicator")
         {
             dto.Mode = "ConditionalIndicator";
@@ -313,7 +355,6 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
             return dto;
         }
 
-        // ─── Conditional ───
         if (string.IsNullOrEmpty(rule.JoinEntity))
         {
             dto.Mode = "Conditional";
@@ -327,9 +368,12 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         return dto;
     }
 
+    // ═══════════ Build Rules ═══════════
+
     private static List<PublicRuleInput> BuildRulesForMode(
         string mode,
-        Guid? indicatorId,
+        List<Guid>? indicatorIds,
+        List<int>? valueTypes,
         string? conditionField,
         string? conditionJoin,
         string? conditionOperator,
@@ -338,21 +382,48 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         // ─── Direct ───
         if (string.Equals(mode, "Direct", StringComparison.OrdinalIgnoreCase))
         {
-            if (!indicatorId.HasValue || indicatorId == Guid.Empty)
-                throw new InvalidOperationException("برای حالت Direct، انتخاب شاخص الزامی است.");
+            if (indicatorIds == null || indicatorIds.Count == 0)
+                throw new InvalidOperationException(
+                    "برای حالت Direct، انتخاب حداقل یک شاخص الزامی است.");
 
-            return new List<PublicRuleInput>
+            var rules = new List<PublicRuleInput>();
+
+            // Group 1: FkIndicatorId rules (OR within group)
+            foreach (var id in indicatorIds.Distinct())
             {
-                new(
+                rules.Add(new(
                     FieldName: "FkIndicatorId",
                     Operator: ComparisonOperator.Equal,
-                    Value: indicatorId.Value.ToString(),
-                    LogicalOperator: null, GroupOrder: null,
-                    JoinLocalKey: null, JoinForeignKey: null, JoinEntity: null),
-            };
+                    Value: id.ToString(),
+                    LogicalOperator: null, GroupOrder: 1,
+                    JoinLocalKey: null, JoinForeignKey: null, JoinEntity: null));
+            }
+
+            // Group 2: Type rules (OR) — skip اگر null/empty/all-4
+            if (valueTypes != null && valueTypes.Count > 0)
+            {
+                var distinct = valueTypes.Distinct().ToList();
+                int totalEnumValues = Enum.GetValues<IndicatorValueType>().Length;
+
+                // اگر همه‌ی 4 نوع انتخاب شد، شرط را نساز (معادل همه‌چیز)
+                if (distinct.Count < totalEnumValues)
+                {
+                    foreach (var vt in distinct)
+                    {
+                        rules.Add(new(
+                            FieldName: "Type",
+                            Operator: ComparisonOperator.Equal,
+                            Value: vt.ToString(),
+                            LogicalOperator: null, GroupOrder: 2,
+                            JoinLocalKey: null, JoinForeignKey: null, JoinEntity: null));
+                    }
+                }
+            }
+
+            return rules;
         }
 
-        // ─── Conditional (IndicatorValue field, NO join) ───
+        // ─── Conditional (IndicatorValue field) ───
         if (string.Equals(mode, "Conditional", StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(conditionField))
@@ -369,7 +440,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                     FieldName: conditionField,
                     Operator: op,
                     Value: conditionValue,
-                    LogicalOperator: null, GroupOrder: null,
+                    LogicalOperator: null, GroupOrder: 1,
                     JoinLocalKey: null, JoinForeignKey: null, JoinEntity: null),
             };
         }
@@ -391,7 +462,7 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                     FieldName: conditionField,
                     Operator: op,
                     Value: conditionValue,
-                    LogicalOperator: null, GroupOrder: null,
+                    LogicalOperator: null, GroupOrder: 1,
                     JoinLocalKey: "FkIndicatorId",
                     JoinForeignKey: "Id",
                     JoinEntity: "Indicator"),

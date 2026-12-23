@@ -1,11 +1,14 @@
-// src/modules/EPM/pages/AccessInquiry/AccessInquiryPage.tsx
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SearchableSelect } from '@/core/components/Selection/SearchableSelect';
 import type { SelectionListDto } from '@/core/components/Generic';
 import { userApi } from '@/modules/Identity/api/userApi';
+import { personApi } from '@/modules/HR/api/personApi';
+import { postApi } from '@/modules/HR/api/PostApi';
+import { roleApi } from '@/modules/Identity/api/roleApi';
 import { IndicatorApi } from '../../api/indicatorApi';
 import { checkIndicatorValueAccess } from '../../api/accessInquiryApi';
 import {
+  AssigneeType,
   AssigneeTypeLabels,
   PermissionActionLabels,
   PermissionEffectLabels,
@@ -43,27 +46,44 @@ const DECISION_ICON: Record<AccessDecision, string> = {
 };
 
 export const AccessInquiryPage: React.FC = () => {
+  // ─── Lookup lists ───
   const [users, setUsers] = useState<SelectionListDto[]>([]);
   const [indicators, setIndicators] = useState<SelectionListDto[]>([]);
+  const [assigneeLists, setAssigneeLists] = useState<Record<AssigneeType, SelectionListDto[]>>({
+    [AssigneeType.Party]: [],
+    [AssigneeType.Post]: [],
+    [AssigneeType.Role]: [],
+    [AssigneeType.User]: [],
+  });
   const [loadingLookups, setLoadingLookups] = useState(false);
 
+  // ─── Form ───
   const [userId, setUserId] = useState<string>('');
   const [indicatorId, setIndicatorId] = useState<string>('');
 
+  // ─── Result ───
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AccessInquiryResult | null>(null);
 
-  // load lookups once
-  React.useEffect(() => {
+  useEffect(() => {
     setLoadingLookups(true);
     Promise.all([
       userApi.GetSelectionList(),
       IndicatorApi.getSelectionList!(),
+      personApi.GetSelectionList(),
+      postApi.GetSelectionList(),
+      roleApi.GetSelectionList(),
     ])
-      .then(([u, i]) => {
+      .then(([u, i, persons, posts, roles]) => {
         setUsers(u);
         setIndicators(i);
+        setAssigneeLists({
+          [AssigneeType.Party]: persons,
+          [AssigneeType.Post]: posts,
+          [AssigneeType.Role]: roles,
+          [AssigneeType.User]: u,
+        });
       })
       .catch((e) => {
         console.error('Failed to load lookups:', e);
@@ -81,6 +101,14 @@ export const AccessInquiryPage: React.FC = () => {
     [indicators, indicatorId],
   );
 
+  // ─── Assignee display lookup ───
+  const getAssigneeDisplay = (type: AssigneeType, entityId: string | null | undefined): string => {
+    if (!entityId) return '—';
+    const list = assigneeLists[type] ?? [];
+    const found = list.find((o) => o.value === entityId);
+    return found?.display || found?.label || entityId;
+  };
+
   const handleCheck = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId || !indicatorId) {
@@ -91,11 +119,7 @@ export const AccessInquiryPage: React.FC = () => {
     setError(null);
     setResult(null);
     try {
-      const res = await checkIndicatorValueAccess({
-        userId,
-        indicatorId,
-        action: null,
-      });
+      const res = await checkIndicatorValueAccess({ userId, indicatorId, action: null });
       setResult(res);
     } catch (err: any) {
       setError(err?.response?.data?.error || err?.message || 'خطا در استعلام');
@@ -113,17 +137,13 @@ export const AccessInquiryPage: React.FC = () => {
 
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen space-y-4">
-      {/* ─── Header ─── */}
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-800 mb-1">
-          استعلام دسترسی
-        </h1>
+        <h1 className="text-2xl font-bold text-gray-800 mb-1">استعلام دسترسی</h1>
         <p className="text-sm text-gray-500">
           بررسی این‌که آیا یک کاربر می‌تواند روی مقادیر یک شاخص خاص عملیات انجام دهد.
         </p>
       </div>
 
-      {/* ─── Form ─── */}
       <form
         onSubmit={handleCheck}
         className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4"
@@ -169,7 +189,6 @@ export const AccessInquiryPage: React.FC = () => {
         )}
       </form>
 
-      {/* ─── Result ─── */}
       {result && (
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-5">
           <div>
@@ -177,12 +196,8 @@ export const AccessInquiryPage: React.FC = () => {
               کاربر «{selectedUser?.display || selectedUser?.label}» روی شاخص «
               {selectedIndicator?.display || selectedIndicator?.label}»
             </h2>
-            <p className="text-xs text-gray-500 mt-1">
-              منبع: <span className="font-mono">{result.resourceKey}</span>
-            </p>
           </div>
 
-          {/* Decisions per action */}
           <div>
             <h3 className="text-md font-semibold text-gray-800 mb-2">
               تصمیم نهایی به تفکیک عملیات
@@ -212,7 +227,6 @@ export const AccessInquiryPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Applied permissions table */}
           <div>
             <h3 className="text-md font-semibold text-gray-800 mb-2">
               مجوزهای مؤثر ({result.appliedPermissions.length})
@@ -248,8 +262,8 @@ export const AccessInquiryPage: React.FC = () => {
                             <div className="font-medium">
                               {AssigneeTypeLabels[p.assigneeType]}
                             </div>
-                            <div className="font-mono text-[10px] text-gray-400" dir="ltr">
-                              {String(p.entityId).slice(0, 8)}
+                            <div className="text-[10px] text-gray-500">
+                              {getAssigneeDisplay(p.assigneeType, p.entityId)}
                             </div>
                           </td>
                           <td className="p-2 text-xs">
@@ -267,15 +281,9 @@ export const AccessInquiryPage: React.FC = () => {
                             </span>
                           </td>
                           <td className="p-2 text-xs">{p.mode}</td>
-                          <td className="p-2 text-center">
-                            {p.rulesMatch ? '✅' : '❌'}
-                          </td>
-                          <td className="p-2 text-center">
-                            {p.scopeMatch ? '✅' : '❌'}
-                          </td>
-                          <td className="p-2 text-center">
-                            {p.isEffective ? '✅' : '❌'}
-                          </td>
+                          <td className="p-2 text-center">{p.rulesMatch ? '✅' : '❌'}</td>
+                          <td className="p-2 text-center">{p.scopeMatch ? '✅' : '❌'}</td>
+                          <td className="p-2 text-center">{p.isEffective ? '✅' : '❌'}</td>
                           <td className="p-2 text-xs text-red-700">
                             {p.failureReason || '—'}
                           </td>

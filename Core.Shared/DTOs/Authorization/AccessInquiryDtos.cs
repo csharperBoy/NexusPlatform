@@ -1,9 +1,4 @@
 ﻿using Core.Shared.Enums.Authorization;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Core.Shared.DTOs.Authorization
 {
@@ -11,11 +6,7 @@ namespace Core.Shared.DTOs.Authorization
     {
         public Guid UserId { get; set; }
         public string ResourceKey { get; set; } = string.Empty;
-
-        /// <summary>تصمیم‌ها per action</summary>
         public List<ActionDecision> Decisions { get; set; } = new();
-
-        /// <summary>همه‌ی مجوزهایی که در evaluation دخیل بودند (اعم از مؤثر یا نامؤثر)</summary>
         public List<AppliedPermission> AppliedPermissions { get; set; } = new();
     }
 
@@ -25,7 +16,6 @@ namespace Core.Shared.DTOs.Authorization
         /// <summary>Allow | Deny | Conditional | NoPermission</summary>
         public string Decision { get; set; } = "NoPermission";
         public bool IsUnconditional { get; set; }
-        /// <summary>شرایط (برای Conditional) — مثلاً "Type = 156"</summary>
         public List<string> Conditions { get; set; } = new();
     }
 
@@ -33,10 +23,12 @@ namespace Core.Shared.DTOs.Authorization
     {
         public Guid PermissionId { get; set; }
         public AssigneeType AssigneeType { get; set; }
+        /// <summary>Fk — internal PermissionAssignee.Id</summary>
         public Guid AssigneeId { get; set; }
+        /// <summary>EntityId — resolved by caller (EPM) — User.Id / Post.Id / Role.Id / Party.Id</summary>
+        public Guid? EntityId { get; set; }
         public PermissionAction Action { get; set; }
         public PermissionEffect Effect { get; set; }
-        /// <summary>Direct | Conditional | ConditionalIndicator | Custom</summary>
         public string Mode { get; set; } = "Custom";
         public bool RulesMatch { get; set; }
         public bool ScopeMatch { get; set; }

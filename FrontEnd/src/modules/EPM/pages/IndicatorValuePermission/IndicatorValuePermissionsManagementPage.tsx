@@ -121,30 +121,43 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
       ),
     },
     {
-      key: 'target',
-      label: 'هدف',
-      minWidth: 220,
-      sortable: false,
-      editable: false,
-      render: (_, item) => {
-        if (item.mode === 'Direct') {
-          return (
-            <span className="text-sm">
-              {item.indicatorTitle || item.indicatorId || '—'}
+  key: 'target',
+  label: 'هدف',
+  minWidth: 260,
+  sortable: false,
+  editable: false,
+  render: (_, item) => {
+    if (item.mode === 'Direct') {
+      const ids = item.indicatorIds ?? [];
+      const titles = item.indicatorTitles ?? [];
+      const typesCount = item.valueTypes?.length ?? 0;
+
+      if (ids.length === 0) return <span className="text-gray-400">—</span>;
+
+      const first = titles[0] || ids[0];
+      const more = ids.length > 1 ? ` و ${ids.length - 1} دیگر` : '';
+      return (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm">{first}{more}</span>
+          {typesCount > 0 && (
+            <span className="text-[10px] text-amber-700">
+              {typesCount} نوع مقدار فیلتر شده
             </span>
-          );
-        }
-        if (item.mode === 'Conditional') {
-          return (
-            <span className="text-sm font-mono text-xs" dir="ltr">
-              {item.conditionJoin ? `${item.conditionJoin}.` : ''}
-              {item.conditionField} = {item.conditionValue}
-            </span>
-          );
-        }
-        return <span className="text-gray-400">—</span>;
-      },
-    },
+          )}
+        </div>
+      );
+    }
+    if (item.mode === 'Conditional' || item.mode === 'ConditionalIndicator') {
+      return (
+        <span className="text-sm font-mono text-xs" dir="ltr">
+          {item.conditionJoin ? `${item.conditionJoin}.` : ''}
+          {item.conditionField} = {item.conditionValue}
+        </span>
+      );
+    }
+    return <span className="text-gray-400">—</span>;
+  },
+},
     {
       key: 'isActive',
       label: 'فعال',
@@ -214,7 +227,7 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
             if (item.mode === 'Direct') {
             return (
                 <span className="text-sm">
-                {item.indicatorTitle || item.indicatorId || '—'}
+                {item.indicatorTitles || item.indicatorIds || '—'}
                 </span>
             );
             }

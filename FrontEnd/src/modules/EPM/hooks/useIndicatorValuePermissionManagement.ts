@@ -1,4 +1,3 @@
-// src/modules/EPM/hooks/useIndicatorValuePermissionManagement.ts
 import { useMemo } from 'react';
 import type {
   IndicatorValuePermissionDto,
@@ -8,8 +7,6 @@ import type {
 import { IndicatorValuePermissionApi } from '../api/indicatorValuePermissionApi';
 import { IndicatorApi } from '../api/indicatorApi';
 import { CategoryApi } from '../api/categoryApi';
-import { personApi } from '@/modules/HR/api/personApi';
-import { postApi } from '@/modules/HR';
 
 export function useIndicatorValuePermissionManagement() {
   const storeConfig = useMemo(
@@ -17,24 +14,24 @@ export function useIndicatorValuePermissionManagement() {
       api: IndicatorValuePermissionApi,
       permissionMode: 'full' as const,
 
-      // ─── selection lists برای فرم ───
-        selectionApis: {
+      selectionApis: {
         indicators: () => IndicatorApi.getSelectionList!(),
-        persons: () => personApi.GetSelectionList(),
-        posts: () => postApi.GetSelectionList(),
-        },
+        categories: () => CategoryApi.getSelectionList!(),
+      },
 
       mapToCreate: (e: IndicatorValuePermissionDto): CreateIndicatorValuePermissionCommand => ({
         assigneeType: e.assigneeType,
         entityId: e.entityId,
         action: e.action,
         effect: e.effect,
-        mode: (
-                e.mode === 'Conditional' ? 'Conditional' :
-                e.mode === 'ConditionalIndicator' ? 'ConditionalIndicator' :
-                'Direct'
-            ) as 'Direct' | 'Conditional' | 'ConditionalIndicator',
-        indicatorId: e.indicatorId ?? null,
+        mode:
+          e.mode === 'Conditional'
+            ? 'Conditional'
+            : e.mode === 'ConditionalIndicator'
+              ? 'ConditionalIndicator'
+              : 'Direct',
+        indicatorIds: e.indicatorIds ?? null,
+        valueTypes: e.valueTypes ?? null,
         conditionField: e.conditionField ?? null,
         conditionJoin: e.conditionJoin ?? null,
         conditionOperator: e.conditionOperator ?? null,
@@ -47,12 +44,14 @@ export function useIndicatorValuePermissionManagement() {
 
       mapToUpdate: (e: IndicatorValuePermissionDto): UpdateIndicatorValuePermissionCommand => ({
         effect: e.effect,
-                mode: (
-                e.mode === 'Conditional' ? 'Conditional' :
-                e.mode === 'ConditionalIndicator' ? 'ConditionalIndicator' :
-                'Direct'
-            ) as 'Direct' | 'Conditional' | 'ConditionalIndicator',
-        indicatorId: e.indicatorId ?? null,
+        mode:
+          e.mode === 'Conditional'
+            ? 'Conditional'
+            : e.mode === 'ConditionalIndicator'
+              ? 'ConditionalIndicator'
+              : 'Direct',
+        indicatorIds: e.indicatorIds ?? null,
+        valueTypes: e.valueTypes ?? null,
         conditionField: e.conditionField ?? null,
         conditionJoin: e.conditionJoin ?? null,
         conditionOperator: e.conditionOperator ?? null,

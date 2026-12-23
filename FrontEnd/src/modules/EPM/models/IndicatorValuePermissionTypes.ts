@@ -1,5 +1,3 @@
-// src/modules/EPM/models/IndicatorValuePermissionTypes.ts
-
 export enum AssigneeType {
   Party = 0,
   Post = 1,
@@ -35,9 +33,12 @@ export interface IndicatorValuePermissionDto {
   action: PermissionAction;
   mode: IndicatorValuePermissionMode;
 
-  indicatorId?: string | null;
-  indicatorTitle?: string | null;
+  // Direct
+  indicatorIds?: string[] | null;
+  indicatorTitles?: string[] | null;
+  valueTypes?: number[] | null;
 
+  // Conditional
   conditionField?: string | null;
   conditionJoin?: string | null;
   conditionOperator?: string | null;
@@ -47,7 +48,6 @@ export interface IndicatorValuePermissionDto {
   effectiveFrom?: string | null;
   expiresAt?: string | null;
   description?: string | null;
-
   isValid: boolean;
 }
 
@@ -57,7 +57,8 @@ export interface CreateIndicatorValuePermissionCommand {
   action: PermissionAction;
   effect: PermissionEffect;
   mode: 'Direct' | 'Conditional' | 'ConditionalIndicator';
-  indicatorId?: string | null;
+  indicatorIds?: string[] | null;
+  valueTypes?: number[] | null;
   conditionField?: string | null;
   conditionJoin?: string | null;
   conditionOperator?: string | null;
@@ -71,7 +72,8 @@ export interface CreateIndicatorValuePermissionCommand {
 export interface UpdateIndicatorValuePermissionCommand {
   effect: PermissionEffect;
   mode: 'Direct' | 'Conditional' | 'ConditionalIndicator';
-  indicatorId?: string | null;
+  indicatorIds?: string[] | null;
+  valueTypes?: number[] | null;
   conditionField?: string | null;
   conditionJoin?: string | null;
   conditionOperator?: string | null;
@@ -81,29 +83,6 @@ export interface UpdateIndicatorValuePermissionCommand {
   isActive: boolean;
   description?: string | null;
 }
-
-// ─── Enum labels ───
-
-export const AssigneeTypeLabels: Record<AssigneeType, string> = {
-  [AssigneeType.Party]: 'شخص',
-  [AssigneeType.Post]: 'پست سازمانی',
-  [AssigneeType.Role]: 'نقش',
-  [AssigneeType.User]: 'کاربر',
-};
-
-export const PermissionActionLabels: Record<PermissionAction, string> = {
-  [PermissionAction.Read]: 'مشاهده',
-  [PermissionAction.Create]: 'ایجاد',
-  [PermissionAction.Update]: 'ویرایش',
-  [PermissionAction.Delete]: 'حذف',
-  [PermissionAction.Export]: 'خروجی',
-  [PermissionAction.Full]: 'کامل',
-};
-
-export const PermissionEffectLabels: Record<PermissionEffect, string> = {
-  [PermissionEffect.Allow]: 'مجاز',
-  [PermissionEffect.Deny]: 'غیرمجاز',
-};
 
 // ═══════════════════════════════════════════════════════════
 //  Access Inquiry
@@ -121,7 +100,10 @@ export interface ActionDecision {
 export interface AppliedPermission {
   permissionId: string;
   assigneeType: AssigneeType;
-  entityId: string;
+  /** Fk — internal */
+  assigneeId: string;
+  /** resolved by EPM — User.Id / Post.Id / Role.Id / Party.Id */
+  entityId?: string | null;
   action: PermissionAction;
   effect: PermissionEffect;
   mode: string;
@@ -143,3 +125,26 @@ export interface CheckAccessRequest {
   indicatorId: string;
   action?: PermissionAction | null;
 }
+
+// ─── Labels ───
+
+export const AssigneeTypeLabels: Record<AssigneeType, string> = {
+  [AssigneeType.Party]: 'شخص',
+  [AssigneeType.Post]: 'پست سازمانی',
+  [AssigneeType.Role]: 'نقش',
+  [AssigneeType.User]: 'کاربر',
+};
+
+export const PermissionActionLabels: Record<PermissionAction, string> = {
+  [PermissionAction.Read]: 'مشاهده',
+  [PermissionAction.Create]: 'ایجاد',
+  [PermissionAction.Update]: 'ویرایش',
+  [PermissionAction.Delete]: 'حذف',
+  [PermissionAction.Export]: 'خروجی',
+  [PermissionAction.Full]: 'کامل',
+};
+
+export const PermissionEffectLabels: Record<PermissionEffect, string> = {
+  [PermissionEffect.Allow]: 'مجاز',
+  [PermissionEffect.Deny]: 'غیرمجاز',
+};
