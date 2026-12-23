@@ -55,6 +55,18 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
   // ─── columns ───
   const columns = useMemo<ColumnDef<IndicatorValuePermissionDto>[]>(() => [
     {
+    key: 'code',
+    label: 'کد',
+    minWidth: 100,
+    sortable: false,
+    editable: false,
+    render: (_, item) => (
+      <span className="font-mono text-xs text-gray-600" dir="ltr">
+        {item.code || '—'}
+      </span>
+    ),
+  },
+    {
       key: 'entityId',
       label: 'گیرنده',
       minWidth: 200,
@@ -298,6 +310,12 @@ export const IndicatorValuePermissionsManagementPage: React.FC = () => {
     enableAddInline: false,
     serverFilterMode: 'manual',
     serverFilterDefs: [
+        {
+    key: 'searchText',
+    label: 'کد مجوز',
+    type: 'text',
+    placeholder: 'P-00001',
+  },
     {
       key: 'indicatorIds',
       label: 'شاخص',

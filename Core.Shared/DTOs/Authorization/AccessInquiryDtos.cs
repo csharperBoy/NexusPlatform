@@ -27,6 +27,8 @@ public class ActionDecision
 public class AppliedPermission
 {
     public Guid PermissionId { get; set; }
+    public string? Code { get; set; }   // ← NEW
+
     public AssigneeType AssigneeType { get; set; }
     public Guid AssigneeId { get; set; }
     public Guid? EntityId { get; set; }

@@ -655,6 +655,7 @@ namespace Authorization.Infrastructure.Services
                 Action = permission.Action,
                 Effect = permission.Effect,
                 IsActive = permission.IsActive,
+                Code = permission.Code,
                 EffectiveFrom = permission.EffectiveFrom,
                 ExpiresAt = permission.ExpiresAt,
                 Description = permission.Description,

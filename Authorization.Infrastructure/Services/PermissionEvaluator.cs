@@ -23,14 +23,31 @@ namespace Authorization.Infrastructure.Services;
 public class PermissionEvaluator : IPermissionEvaluator
 {
     public ActionEvaluation Evaluate(
-        UserDataContext context,
-        string resourceKey,
-        PermissionAction action,
-        IReadOnlyDictionary<string, object?> contextValues)
+    UserDataContext context,
+    string resourceKey,
+    PermissionAction action,
+    IReadOnlyDictionary<string, object?> contextValues)
     {
+        // ─── Implicit Read: هر permissionی که Read را ضمنی می‌دهد ───
+        var actionsToMatch = action == PermissionAction.Read
+            ? new[]
+              {
+              PermissionAction.Read,
+              PermissionAction.Create,
+              PermissionAction.Update,
+              PermissionAction.Delete,
+              PermissionAction.Export,
+              PermissionAction.Full,
+              }
+            : new[]
+              {
+              PermissionAction.Full,
+              action,
+              };
+
         var matchingPermissions = context.Permissions
             .Where(p => p.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase)
-                     && (p.Action == PermissionAction.Full || p.Action == action))
+                     && actionsToMatch.Contains(p.Action))
             .ToList();
 
         if (matchingPermissions.Count == 0)
@@ -54,6 +71,8 @@ public class PermissionEvaluator : IPermissionEvaluator
             var ap = new AppliedPermission
             {
                 PermissionId = p.Id,
+                Code = p.Code,   // ← NEW
+
                 AssigneeType = p.AssigneeType,
                 AssigneeId = p.AssigneeId,
                 EntityId = null,

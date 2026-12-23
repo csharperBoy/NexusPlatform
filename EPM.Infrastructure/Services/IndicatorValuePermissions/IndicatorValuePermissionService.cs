@@ -333,6 +333,8 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
         var dto = new IndicatorValuePermissionDto
         {
             Id = p.Id,
+            Code = p.Code,   // ← NEW
+
             AssigneeType = p.AssigneeType,
             EntityId = assigneeEntityIds.TryGetValue(p.AssigneeId, out var eid) ? eid : Guid.Empty,
             Effect = p.Effect,

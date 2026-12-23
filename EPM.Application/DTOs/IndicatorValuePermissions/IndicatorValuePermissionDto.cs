@@ -5,6 +5,8 @@ namespace EPM.Application.DTOs.IndicatorValuePermissions;
 public class IndicatorValuePermissionDto
 {
     public Guid Id { get; set; }
+    public string? Code { get; set; }   // ← NEW
+
     public AssigneeType AssigneeType { get; set; }
     public Guid EntityId { get; set; }
 

@@ -107,6 +107,14 @@ public class AuthorizationService : IAuthorizationPublicService
     public async Task<Guid> CreatePermissionAsync(
         PublicCreatePermissionRequest req, CancellationToken ct = default)
     {
+        // ─── generate code ───
+        var results = await _db.Database
+            .SqlQueryRaw<long>("SELECT NEXT VALUE FOR [authorization].[PermissionCodeSequence] AS [Value]")
+            .ToArrayAsync(ct);
+
+        var nextSeq = results[0];
+        var code = $"P-{nextSeq:D5}";
+
         var permission = new Permission(
             resourceId: req.ResourceId,
             permissionAssigneeId: req.AssigneeId,
@@ -115,7 +123,8 @@ public class AuthorizationService : IAuthorizationPublicService
             effectiveFrom: req.EffectiveFrom,
             expiresAt: req.ExpiresAt,
             description: req.Description,
-            createdBy: req.CreatedBy);
+            createdBy: req.CreatedBy,
+            code: code);   // ← NEW
 
         if (!req.IsActive) permission.Deactivate();
 
@@ -221,11 +230,20 @@ public class AuthorizationService : IAuthorizationPublicService
     public async Task<PublicPagedResult<PublicPermissionDto>> GetPermissionsAsync(
     PublicGetPermissionsQuery q, CancellationToken ct = default)
     {
+
         var query = _db.Permissions
             .Include(x => x.Rules)
             .Include(x => x.Resource)
             .Include(x => x.PermissionAssignee)   // ← برای AssigneeType در mapper
             .AsQueryable();
+
+        if (!string.IsNullOrEmpty(q.SearchText))
+        {
+            var term = q.SearchText.Trim().ToLowerInvariant();
+            query = query.Where(p =>
+                (p.Code != null && p.Code.ToLower().Contains(term)) ||
+                (p.Description != null && p.Description.ToLower().Contains(term)));
+        }
 
         if (q.ResourceId.HasValue)
             query = query.Where(p => p.FkResourceId == q.ResourceId.Value);
@@ -273,6 +291,7 @@ public class AuthorizationService : IAuthorizationPublicService
     private static PublicPermissionDto MapPermission(Permission p) => new()
     {
         Id = p.Id,
+        Code = p.Code,   // ← NEW
         ResourceId = p.FkResourceId,
         ResourceKey = p.Resource?.Key ?? string.Empty,
         AssigneeId = p.FkPermissionAssigneeId,

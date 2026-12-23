@@ -151,6 +151,7 @@ export const AccessInquiryPage: React.FC = () => {
   }, [result]);
 interface GroupedPermission {
   permissionId: string;
+    code?: string;             
   assigneeType: AssigneeType;
   entityId?: string;
   action: PermissionAction;
@@ -175,6 +176,8 @@ const groupedPermissions = useMemo<GroupedPermission[]>(() => {
     if (!map.has(ap.permissionId)) {
       map.set(ap.permissionId, {
         permissionId: ap.permissionId,
+            code: ap.code ?? undefined,       
+
         assigneeType: ap.assigneeType,
         entityId: ap.entityId ?? undefined,
         action: ap.action,
@@ -502,14 +505,14 @@ const groupedPermissions = useMemo<GroupedPermission[]>(() => {
 
                             {/* کد مجوز */}
                             <td className="p-2 text-center">
-                            <span
-                                className="font-mono text-[10px] text-gray-400 cursor-help"
-                                dir="ltr"
-                                title={`کد کامل: ${p.permissionId}`}
-                            >
-                                {p.permissionId.slice(0, 8)}
-                            </span>
-                            </td>
+                                <span
+                                    className="font-mono text-xs text-blue-700 cursor-help font-medium"
+                                    dir="ltr"
+                                    title={`GUID: ${p.permissionId}`}
+                                >
+                                    {p.code || p.permissionId.slice(0, 8)}
+                                </span>
+                                </td>
                         </tr>
                         );
                     })}

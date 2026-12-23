@@ -57,6 +57,8 @@ namespace Authorization.Domain.Entities
             OwnerOrganizationUnitId = orgUnitId;
         }
         #endregion
+        public string? Code { get; private set; }
+
 
         // 1. چه کسی؟
 
@@ -114,7 +116,8 @@ namespace Authorization.Domain.Entities
             DateTime? effectiveFrom = null,
             DateTime? expiresAt = null,
             string? description = null,
-            string createdBy = "system")
+            string createdBy = "system",
+    string? code = null)
         {
             if (resourceId == Guid.Empty) throw new ArgumentException("Resource ID cannot be empty.");
             if (permissionAssigneeId == Guid.Empty) throw new ArgumentException("Assignee ID cannot be empty.");
@@ -128,6 +131,8 @@ namespace Authorization.Domain.Entities
             Description = description;
             CreatedBy = createdBy;
             CreatedAt = DateTime.UtcNow;
+            Code = code;
+
         }
 
 

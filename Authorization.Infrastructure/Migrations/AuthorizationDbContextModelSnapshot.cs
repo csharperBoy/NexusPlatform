@@ -23,6 +23,10 @@ namespace Authorization.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("PermissionCodeSequence", "authorization")
+                .HasMin(1L)
+                .HasMax(9223372036854775807L);
+
             modelBuilder.Entity("Authorization.Domain.Entities.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -30,6 +34,10 @@ namespace Authorization.Infrastructure.Migrations
 
                     b.Property<byte>("Action")
                         .HasColumnType("tinyint");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -108,6 +116,10 @@ namespace Authorization.Infrastructure.Migrations
 
                     b.HasIndex("OwnerOrganizationUnitId", "OwnerPersonId")
                         .HasDatabaseName("IX_Permission_ScopedLookup");
+
+                    b.HasIndex(new[] { "Code" }, "IX_Permission_Code")
+                        .IsUnique()
+                        .HasFilter("[Code] IS NOT NULL");
 
                     b.HasIndex(new[] { "CreatedAt" }, "IX_Permission_CreatedAt");
 

@@ -27,6 +27,8 @@ export type IndicatorValuePermissionMode =
 
 export interface IndicatorValuePermissionDto {
   id: string;
+    code?: string | null;   // ← NEW
+
   assigneeType: AssigneeType;
   entityId: string;
   effect: PermissionEffect;
@@ -101,6 +103,8 @@ export interface ActionDecision {
 
 export interface AppliedPermission {
   permissionId: string;
+    code?: string | null;   // ← NEW
+
   assigneeType: AssigneeType;
   /** Fk — internal */
   assigneeId: string;

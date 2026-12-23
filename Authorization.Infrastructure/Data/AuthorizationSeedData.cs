@@ -557,7 +557,8 @@ namespace Authorization.Infrastructure.Data
                         effect: definition.Effect,
                         effectiveFrom: DateTime.UtcNow,
                         expiresAt: null, // بدون انقضا
-                        description: definition.Description,
+                        description: definition.Description, 
+                        code: definition.Code,
                         createdBy: "system"
                     );
 

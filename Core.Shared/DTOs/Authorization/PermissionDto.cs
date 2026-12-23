@@ -19,6 +19,8 @@ namespace Core.Shared.DTOs.Authorization
     public class PermissionDto
     {
         public Guid Id { get; init; }
+        public string? Code { get; set; }
+
         public AssigneeType AssigneeType { get; set; }
         public Guid AssigneeId { get; set; }
         public Guid ResourceId { get; set; }

@@ -4,13 +4,7 @@ using Core.Domain.Common;
 using Core.Infrastructure.Data;
 using Core.Infrastructure.Database.Configurations;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Authorization.Infrastructure.Data
 {
@@ -47,10 +41,19 @@ namespace Authorization.Infrastructure.Data
             modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration("authorization"));
             modelBuilder.ApplyConfiguration(new ResourceConfiguration());
             modelBuilder.ApplyConfiguration(new PermissionConfiguration());
+            modelBuilder.ApplyPermissionCodeSequence();
             modelBuilder.ApplyConfiguration(new PermissionRuleConfiguration());
             modelBuilder.ApplyConfiguration(new PermissionAssigneeConfiguration());
             //modelBuilder.ApplyConfiguration(new JoinDetailConfiguration());
             modelBuilder.ApplyConfiguration(new ScopeConfiguration());
+
+            // ─── Sequence برای Permission.Code ───
+            modelBuilder.HasSequence<long>("PermissionCodeSequence", "authorization")
+                .StartsAt(1)
+                .IncrementsBy(1)
+                .HasMin(1)
+                .HasMax(long.MaxValue)
+                .IsCyclic(false);
         }
     }
 

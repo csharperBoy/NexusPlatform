@@ -85,6 +85,8 @@ namespace Core.Application.Abstractions.Authorization.PublicService
     public class PublicPermissionDto
     {
         public Guid Id { get; set; }
+        public string? Code { get; set; }   // ← NEW
+
         public Guid ResourceId { get; set; }
         public string ResourceKey { get; set; } = string.Empty;
         public Guid AssigneeId { get; set; }
