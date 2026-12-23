@@ -1,5 +1,4 @@
-﻿using Authorization.Application.Attributes;
-using Authorization.Application.EventHandlers;
+﻿using Authorization.Application.EventHandlers;
 using Authorization.Application.Interfaces;
 using Authorization.Application.Provider;
 using Core.Application.Behaviors;

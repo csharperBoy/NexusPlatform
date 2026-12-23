@@ -19,12 +19,11 @@ namespace Authorization.Infrastructure.Services
     {
         private readonly IRepository<AuthorizationDbContext, Scope, Guid> _scopeRepository;
         private readonly ISpecificationRepository<Scope, Guid> _scopeSpecRepository;
-        private readonly IScopeProcessor _scopeProcessor;
 
         private readonly IUnitOfWork<AuthorizationDbContext> _unitOfWork;
         private readonly ILogger<PermissionService> _logger;
         private readonly ICachePublicService _cache;
-        public ScopeService(IScopeProcessor scopeProcessor,
+        public ScopeService(
             IRepository<AuthorizationDbContext, Scope, Guid> scopeRepository,
         ISpecificationRepository<Scope, Guid> scopeSpecRepository,
          IUnitOfWork<AuthorizationDbContext> unitOfWork,
@@ -32,7 +31,6 @@ namespace Authorization.Infrastructure.Services
         ICachePublicService cache
             )
         {
-            _scopeProcessor = scopeProcessor;
             _scopeRepository = scopeRepository;
             _scopeSpecRepository = scopeSpecRepository;
             _unitOfWork = unitOfWork;

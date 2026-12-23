@@ -4,7 +4,6 @@ using Authorization.Application.Interfaces.Service;
 using Authorization.Application.Provider;
 using Authorization.Domain.Entities;
 using Authorization.Infrastructure.Data;
-using Authorization.Infrastructure.HostedServices;
 using Authorization.Infrastructure.Processor;
 using Authorization.Infrastructure.Services;
 using Core.Application.Abstractions;
@@ -63,7 +62,6 @@ namespace Authorization.Infrastructure.DependencyInjection
 
             services.AddTransient(typeof(IRowLevelSecurityProcessor<>), typeof(RowLevelSecurityProcessor<>));
             services.AddTransient<IResourceProcessor, ResourceProcessor>();
-            services.AddTransient<IScopeProcessor, ScopeProcessor>();
             services.AddTransient<IAuthorizationProcessor, AuthorizationProcessor>();
 
             services.AddScoped<IRepository<AuthorizationDbContext, Resource, Guid>, EfRepository<AuthorizationDbContext, Resource, Guid>>();
