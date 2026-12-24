@@ -49,4 +49,7 @@ public class AppliedPermission
 
     /// <summary>اختیاری — اگر evaluation per value type انجام شده باشد</summary>
     public int? ValueType { get; set; }
+
+    /// <summary>شرایط (value-level rules) — برای نمایش per-permission</summary>
+    public List<string> Conditions { get; set; } = new();
 }

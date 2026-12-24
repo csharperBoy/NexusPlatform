@@ -26,7 +26,7 @@ namespace Authorization.Application.EventHandlers
         protected override async Task HandleEventAsync(
             PermissionChangedEvent evt, CancellationToken ct)
         {
-            await _cacheService.RemoveByPatternAsync("auth:scope:*");
+            //await _cacheService.RemoveByPatternAsync("auth:scope:*");
         }
     }
 }

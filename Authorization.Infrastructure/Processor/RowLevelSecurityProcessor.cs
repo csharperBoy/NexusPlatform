@@ -15,7 +15,6 @@ using Core.Shared.Enums.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Collections;
-using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -29,6 +28,26 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
     private readonly UserDataContext _scope;
     private readonly ApplicationLifetimeTracker _lifetimeTracker;
     private readonly IResourceMetadataProvider _metadataProvider;
+
+    // Priority: strongest → weakest
+    private static readonly AssigneeType[] LevelPriority = new[]
+    {
+        AssigneeType.User,
+        AssigneeType.Party,
+        AssigneeType.Post,
+        AssigneeType.Role,
+    };
+
+    // Implicit Read: هر permission این actionها → Read را هم می‌دهد
+    private static readonly PermissionAction[] ReadImplicitActions = new[]
+    {
+        PermissionAction.Read,
+        PermissionAction.Create,
+        PermissionAction.Update,
+        PermissionAction.Delete,
+        PermissionAction.Export,
+        PermissionAction.Full,
+    };
 
     public RowLevelSecurityProcessor(
         ICachePublicService cacheService,
@@ -52,157 +71,509 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
     {
         if (entity is not IOwnerableEntity scopedEntity) return;
 
-        // فقط اگر null، set کن. Guid.Empty نگذار.
         if ((scopedEntity.OwnerPersonId == null || scopedEntity.OwnerPersonId == Guid.Empty)
             && _scope.PartyId.HasValue && _scope.PartyId.Value != Guid.Empty)
-        {
             scopedEntity.SetPersonOwner(_scope.PartyId.Value);
-        }
 
         if ((scopedEntity.OwnerOrganizationUnitId == null || scopedEntity.OwnerOrganizationUnitId == Guid.Empty)
             && _scope.OrganizationUnitIds?.FirstOrDefault() is Guid unitId && unitId != Guid.Empty)
-        {
             scopedEntity.SetOrganizationUnitOwner(unitId);
-        }
 
         if ((scopedEntity.OwnerPositionId == null || scopedEntity.OwnerPositionId == Guid.Empty)
             && _scope.PostIds?.FirstOrDefault() is Guid postId && postId != Guid.Empty)
-        {
             scopedEntity.SetPositionOwner(postId);
-        }
 
         if ((scopedEntity.OwnerUserId == null || scopedEntity.OwnerUserId == Guid.Empty)
             && _scope.UserId != Guid.Empty)
-        {
             scopedEntity.SetUserOwner(_scope.UserId);
-        }
 
         await Task.CompletedTask;
     }
 
     // ═══════════════════════════════════════════════════════
-    //  ApplyFilter
+    //  ApplyFilter — priority model
     // ═══════════════════════════════════════════════════════
 
     public async Task<IQueryable<TEntity>> ApplyFilter(IQueryable<TEntity> query)
     {
         if (!_lifetimeTracker.IsStarted) return query;
 
-        var attribute = typeof(TEntity).GetCustomAttribute<SecuredResourceAttribute>();
-        if (attribute == null) return query;
+        var attr = typeof(TEntity).GetCustomAttribute<SecuredResourceAttribute>();
+        if (attr == null) return query;
 
-        string resourceKey = attribute.ResourceKey?.ToLower() ?? typeof(TEntity).Name.ToLower();
+        string resourceKey = attr.ResourceKey?.ToLower() ?? typeof(TEntity).Name.ToLower();
         var metadata = _metadataProvider.GetMetadata(resourceKey);
         if (metadata == null) return query;
 
-        if (metadata.useScope)
+        // Gate: اگر resource از scope یا dynamic filter پشتیبانی نمی‌کند، فیلتر اعمال نکن
+        if (!metadata.useDynamicFilter && !metadata.useScope) return query;
+
+        var filter = BuildPriorityFilter(resourceKey, PermissionAction.Read, metadata);
+        if (filter == null)
+            return query.Where(AlwaysFalse<TEntity>());
+
+        return query.Where(filter);
+    }
+
+    private Expression<Func<TEntity, bool>>? BuildPriorityFilter(
+        string resourceKey, PermissionAction action, ResourceMetadataDto metadata)
+    {
+        var actionsToMatch = action == PermissionAction.Read
+            ? ReadImplicitActions
+            : new[] { PermissionAction.Full, action };
+
+        var matching = _scope.Permissions
+            .Where(p => p.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase)
+                     && actionsToMatch.Contains(p.Action)
+                     && IsPermissionEffective(p))
+            .ToList();
+
+        if (matching.Count == 0) return null;
+
+        var byLevel = matching.GroupBy(p => p.AssigneeType).ToDictionary(g => g.Key, g => g.ToList());
+
+        Expression<Func<TEntity, bool>>? userAllows = null, userDenies = null, userApplies = null;
+        Expression<Func<TEntity, bool>>? partyAllows = null, partyDenies = null, partyApplies = null;
+        Expression<Func<TEntity, bool>>? postAllows = null, postDenies = null, postApplies = null;
+        Expression<Func<TEntity, bool>>? roleAllows = null, roleDenies = null, roleApplies = null;
+
+        void FillLevel(
+            AssigneeType level,
+            ref Expression<Func<TEntity, bool>>? allows,
+            ref Expression<Func<TEntity, bool>>? denies,
+            ref Expression<Func<TEntity, bool>>? applies)
+        {
+            if (!byLevel.TryGetValue(level, out var perms)) return;
+
+            foreach (var p in perms)
+            {
+                var expr = BuildPermissionExpression(p, metadata);
+                if (expr == null) continue;
+
+                if (p.Effect == PermissionEffect.Deny)
+                    denies = denies == null ? expr : CombineExpressions(denies, expr, Expression.OrElse);
+                else
+                    allows = allows == null ? expr : CombineExpressions(allows, expr, Expression.OrElse);
+
+                applies = applies == null ? expr : CombineExpressions(applies, expr, Expression.OrElse);
+            }
+        }
+
+        FillLevel(AssigneeType.User, ref userAllows, ref userDenies, ref userApplies);
+        FillLevel(AssigneeType.Party, ref partyAllows, ref partyDenies, ref partyApplies);
+        FillLevel(AssigneeType.Post, ref postAllows, ref postDenies, ref postApplies);
+        FillLevel(AssigneeType.Role, ref roleAllows, ref roleDenies, ref roleApplies);
+
+        Expression<Func<TEntity, bool>>? final = null;
+
+        void AddLevelTerm(
+            Expression<Func<TEntity, bool>>? allows,
+            Expression<Func<TEntity, bool>>? denies,
+            IEnumerable<Expression<Func<TEntity, bool>>?> higherApplies)
+        {
+            if (allows == null) return;
+
+            var term = denies != null
+                ? CombineExpressions(allows, Negate(denies), Expression.AndAlso)
+                : allows;
+
+            foreach (var ha in higherApplies)
+            {
+                if (ha == null) continue;
+                term = CombineExpressions(Negate(ha), term, Expression.AndAlso);
+            }
+
+            final = final == null ? term : CombineExpressions(final, term, Expression.OrElse);
+        }
+
+        AddLevelTerm(userAllows, userDenies, Array.Empty<Expression<Func<TEntity, bool>>?>());
+        AddLevelTerm(partyAllows, partyDenies, new[] { userApplies });
+        AddLevelTerm(postAllows, postDenies, new[] { userApplies, partyApplies });
+        AddLevelTerm(roleAllows, roleDenies, new[] { userApplies, partyApplies, postApplies });
+
+        return final;
+    }
+
+    private static bool IsPermissionEffective(PermissionDto p)
+    {
+        var now = DateTime.UtcNow;
+        if (p.IsActive == false) return false;
+        if (p.EffectiveFrom.HasValue && p.EffectiveFrom.Value > now) return false;
+        if (p.ExpiresAt.HasValue && p.ExpiresAt.Value < now) return false;
+        return true;
+    }
+
+    private Expression<Func<TEntity, bool>>? BuildPermissionExpression(
+        PermissionDto p, ResourceMetadataDto metadata)
+    {
+        var hasRules = metadata.useDynamicFilter && p.rules?.Any() == true;
+        var ruleExpr = hasRules ? BuildRuleExpression(p.rules!, metadata) : null;
+        var scopeExpr = metadata.useScope ? BuildScopeExpression(p) : null;
+
+        if (!hasRules && scopeExpr == null) return AlwaysTrue<TEntity>();
+        if (!hasRules) return scopeExpr;
+        if (scopeExpr == null) return ruleExpr;
+        return CombineExpressions(ruleExpr!, scopeExpr, Expression.AndAlso);
+    }
+
+    private Expression<Func<TEntity, bool>> BuildRuleExpression(
+        List<PermissionRuleDto> rules, ResourceMetadataDto metadata)
+    {
+        var groups = rules.GroupBy(r => r.GroupOrder ?? 0).OrderBy(g => g.Key);
+        Expression<Func<TEntity, bool>>? combined = null;
+
+        foreach (var group in groups)
+        {
+            Expression<Func<TEntity, bool>>? groupExpr = null;
+            bool first = true;
+            foreach (var r in group)
+            {
+                var single = BuildSingleRuleExpression(r, metadata) ?? AlwaysFalse<TEntity>();
+                if (first) { groupExpr = single; first = false; }
+                else
+                {
+                    var op = r.LogicalOperator ?? LogicalOperator.OR;
+                    groupExpr = CombineExpressions(groupExpr!, single,
+                        op == LogicalOperator.OR ? Expression.OrElse : Expression.AndAlso);
+                }
+            }
+            if (groupExpr == null) continue;
+            combined = combined == null
+                ? groupExpr
+                : CombineExpressions(combined, groupExpr, Expression.AndAlso);
+        }
+
+        return combined ?? AlwaysFalse<TEntity>();
+    }
+
+    private Expression<Func<TEntity, bool>>? BuildScopeExpression(PermissionDto p)
+    {
+        if (p.Scopes == null || p.Scopes.Count == 0) return null;
+        var scope = p.Scopes[0];
+        if (scope.scope == ScopeType.All) return null;
+        if (scope.scope == ScopeType.None) return AlwaysFalse<TEntity>();
+
+        var param = Expression.Parameter(typeof(TEntity), "e");
+        Expression ownerExpr;
+
+        if (!string.IsNullOrEmpty(scope.JoinEntity))
+        {
+            var navProp = typeof(TEntity).GetProperty(scope.JoinEntity!);
+            if (navProp == null) return AlwaysFalse<TEntity>();
+            ownerExpr = Expression.Property(param, navProp);
+        }
+        else
         {
             if (!typeof(IOwnerableEntity).IsAssignableFrom(typeof(TEntity)))
             {
                 _logger.LogWarning(
-                    "Resource {ResourceKey} has useScope=true but entity {Entity} is not IOwnerableEntity. Scope filter SKIPPED — this is a misconfiguration.",
-                    resourceKey, typeof(TEntity).Name);
+                    "Resource has useScope=true but entity {Entity} is not IOwnerableEntity (no JoinEntity either). Scope skipped.",
+                    typeof(TEntity).Name);
+                return null;
+            }
+            ownerExpr = param;
+        }
+
+        Expression comparison;
+        switch (scope.scope)
+        {
+            case ScopeType.Self:
+                {
+                    if (!_scope.PartyId.HasValue) return AlwaysFalse<TEntity>();
+                    var prop = Expression.Property(ownerExpr, "OwnerPersonId");
+                    comparison = Expression.Equal(prop, Expression.Constant(_scope.PartyId.Value, typeof(Guid?)));
+                    break;
+                }
+            case ScopeType.Unit:
+                {
+                    var units = _scope.OrganizationUnitIds?.Where(u => u.HasValue).Select(u => u!.Value).ToList() ?? new();
+                    if (units.Count == 0) return AlwaysFalse<TEntity>();
+                    var prop = Expression.Property(ownerExpr, "OwnerOrganizationUnitId");
+                    comparison = BuildGuidContainsExpression(prop, units);
+                    break;
+                }
+            case ScopeType.UnitAndBelow:
+                {
+                    var units = _scope.OrganizationUnitIdsWithDescendants?.Where(u => u.HasValue).Select(u => u!.Value).ToList() ?? new();
+                    if (units.Count == 0) return AlwaysFalse<TEntity>();
+                    var prop = Expression.Property(ownerExpr, "OwnerOrganizationUnitId");
+                    comparison = BuildGuidContainsExpression(prop, units);
+                    break;
+                }
+            case ScopeType.Account:
+                {
+                    var prop = Expression.Property(ownerExpr, "OwnerUserId");
+                    comparison = Expression.Equal(prop, Expression.Constant(_scope.UserId, typeof(Guid?)));
+                    break;
+                }
+            default: return AlwaysFalse<TEntity>();
+        }
+
+        return Expression.Lambda<Func<TEntity, bool>>(comparison, param);
+    }
+
+    /// <summary>
+    /// NULL-safe `units.Contains(prop)` — اگر prop null باشد، false.
+    /// از `Enumerable.Contains` استفاده می‌کند روی `Guid?`.
+    /// </summary>
+    private static Expression BuildGuidContainsExpression(Expression propExpr, List<Guid> units)
+    {
+        // prop is Guid? — Enumerable.Contains<Guid?>(list, prop)
+        // با list = units.Cast<Guid?>().ToList() که constant می‌شود
+        var nullableUnits = units.Select(u => (Guid?)u).ToList();
+        var listConst = Expression.Constant(nullableUnits);
+        var contains = typeof(Enumerable).GetMethods()
+            .First(m => m.Name == "Contains" && m.GetParameters().Length == 2)
+            .MakeGenericMethod(typeof(Guid?));
+        return Expression.Call(contains, listConst, propExpr);
+    }
+
+    private Expression<Func<TEntity, bool>>? BuildSingleRuleExpression(
+        PermissionRuleDto rule, ResourceMetadataDto metadata)
+    {
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        Expression left;
+
+        if (!string.IsNullOrEmpty(rule.JoinEntity))
+        {
+            var joinInfo = metadata.Joins.FirstOrDefault(j => j.NavigationName == rule.JoinEntity);
+            if (joinInfo == null) return null;
+
+            var navProp = typeof(TEntity).GetProperty(rule.JoinEntity);
+            if (navProp == null) return null;
+            var navigation = Expression.Property(parameter, navProp);
+
+            bool isCollection = IsCollectionType(navProp.PropertyType);
+            if (isCollection)
+            {
+                var targetType = navProp.PropertyType.GetGenericArguments().First();
+                var targetParam = Expression.Parameter(targetType, "t");
+                var targetField = Expression.Property(targetParam, rule.FieldName);
+                var right = ConvertValueToType(rule.Value, targetField.Type);
+                var comparison = BuildComparison(targetField, right, rule.Operator);
+                if (comparison == null) return null;
+                var anyLambda = Expression.Lambda(comparison, targetParam);
+                left = Expression.Call(typeof(Enumerable), "Any", new[] { targetType }, navigation, anyLambda);
             }
             else
             {
-                query = await ApplyScope(query);
+                var targetField = Expression.Property(navigation, rule.FieldName);
+                var right = ConvertValueToType(rule.Value, targetField.Type);
+                left = BuildComparison(targetField, right, rule.Operator);
+                if (left == null) return null;
             }
+            return Expression.Lambda<Func<TEntity, bool>>(left, parameter);
         }
-
-        if (metadata.useDynamicFilter)
+        else
         {
-            query = await ApplyPermissionRule(query);
+            var property = typeof(TEntity).GetProperty(rule.FieldName);
+            if (property == null) return null;
+            left = Expression.Property(parameter, property);
+            var right = ConvertValueToType(rule.Value, left.Type);
+            left = BuildComparison(left, right, rule.Operator);
+            if (left == null) return null;
+            return Expression.Lambda<Func<TEntity, bool>>(left, parameter);
         }
+    }
 
-        return query;
+    private bool IsCollectionType(Type type)
+    {
+        if (type == typeof(string)) return false;
+        return typeof(IEnumerable).IsAssignableFrom(type) && type.IsGenericType;
+    }
+
+    private Expression BuildComparison(Expression left, Expression right, ComparisonOperator op)
+    {
+        return op switch
+        {
+            ComparisonOperator.Equal => Expression.Equal(left, right),
+            ComparisonOperator.NotEqual => Expression.NotEqual(left, right),
+            ComparisonOperator.GreateThan => Expression.GreaterThan(left, right),
+            ComparisonOperator.LessThan => Expression.LessThan(left, right),
+            _ => null!,
+        };
+    }
+
+    private Expression ConvertValueToType(object value, Type targetType)
+    {
+        if (value == null)
+            return Expression.Constant(null, targetType);
+        var converted = Convert.ChangeType(value, targetType);
+        return Expression.Constant(converted, targetType);
     }
 
     // ═══════════════════════════════════════════════════════
-    //  CheckPermissionAsync
+    //  CheckPermissionAsync — priority model on entity
     // ═══════════════════════════════════════════════════════
 
     public async Task CheckPermissionAsync(TEntity entity, PermissionAction action, DbContext? dbContext = null)
     {
         if (!_lifetimeTracker.IsStarted) return;
+        if (typeof(TEntity) == typeof(Permission) || typeof(TEntity) == typeof(Resource)) return;
 
-        if (typeof(TEntity) == typeof(Permission) || typeof(TEntity) == typeof(Resource))
-            return;
-
-        var resourceAttr = typeof(TEntity).GetCustomAttribute<SecuredResourceAttribute>();
-        if (resourceAttr == null) return;
-
-        if (resourceAttr.ResourceKey == "audit.auditlog" && action == PermissionAction.Create) return;
+        var attr = typeof(TEntity).GetCustomAttribute<SecuredResourceAttribute>();
+        if (attr == null) return;
+        if (attr.ResourceKey == "audit.auditlog" && action == PermissionAction.Create) return;
 
         var userId = _scope.UserId;
         if (userId == Guid.Empty) return;
 
-        string resourceKey = resourceAttr.ResourceKey?.ToLower() ?? typeof(TEntity).Name.ToLower();
-        var allPermissions = _scope.Permissions.ToList();
+        string resourceKey = attr.ResourceKey?.ToLower() ?? typeof(TEntity).Name.ToLower();
+        var metadata = _metadataProvider.GetMetadata(resourceKey);
 
-        // ─── ۱. Basic allow check ───
-        var hasAllowPermission = allPermissions.Any(p =>
-            p.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase) &&
-            (p.Action == PermissionAction.Full || p.Action == action) &&
-            p.Effect == PermissionEffect.allow);
+        if (dbContext != null && metadata != null)
+            await LoadNeededNavigations(entity, resourceKey, metadata, action, dbContext);
 
-        if (!hasAllowPermission)
+        var decision = ResolveOnEntity(entity, resourceKey, action, metadata);
+        if (decision != "Allow" && decision != "Conditional")
             throw new UnauthorizedAccessException(
                 $"User does not have {action} permission on resource {resourceKey}.");
 
-        var metadata = _metadataProvider.GetMetadata(resourceKey);
-
-        // ─── ۲. Load navigations needed for scope/rules (اگر dbContext داد) ───
-        if (dbContext != null && metadata != null)
+        // Read Deny blocks Update / Delete / Export (but not Create)
+        if (action != PermissionAction.Read && action != PermissionAction.Create)
         {
-            await LoadNeededNavigations(entity, resourceKey, metadata, action, dbContext);
+            var readDecision = ResolveOnEntity(entity, resourceKey, PermissionAction.Read, metadata);
+            if (readDecision == "Deny")
+                throw new UnauthorizedAccessException("خواندن این رکورد ممنوع است.");
         }
+    }
 
-        // ─── ۳. Scope check ───
-        if (metadata?.useScope == true && entity is IOwnerableEntity ownerable)
+    private string ResolveOnEntity(
+        TEntity entity, string resourceKey, PermissionAction action, ResourceMetadataDto? metadata)
+    {
+        var actionsToMatch = action == PermissionAction.Read
+            ? ReadImplicitActions
+            : new[] { PermissionAction.Full, action };
+
+        var matching = _scope.Permissions
+            .Where(p => p.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase)
+                     && actionsToMatch.Contains(p.Action)
+                     && IsPermissionEffective(p))
+            .ToList();
+
+        if (matching.Count == 0) return "NoPermission";
+
+        var byLevel = matching.GroupBy(p => p.AssigneeType).ToDictionary(g => g.Key, g => g.ToList());
+
+        var useScope = metadata?.useScope ?? false;
+        var useDynamicFilter = metadata?.useDynamicFilter ?? false;
+
+        foreach (var level in LevelPriority)
         {
-            var scope = await GetScopeForUser(resourceKey, action);
-            if (scope != null)
+            if (!byLevel.TryGetValue(level, out var levelPerms)) continue;
+
+            var allows = 0;
+            var denies = 0;
+
+            foreach (var p in levelPerms)
             {
-                bool allowed = IsEntityInScope(ownerable, scope);
-                if (!allowed)
-                    throw new UnauthorizedAccessException(
-                        $"User does not have permission to {action} this record due to data scope restrictions.");
+                if (useScope && !EvaluateScopeOnEntity(p, entity)) continue;
+                if (useDynamicFilter && !EvaluateRulesOnEntity(p, entity)) continue;
+
+                if (p.Effect == PermissionEffect.Deny) denies++;
+                else allows++;
             }
+
+            if (denies > 0) return "Deny";
+            if (allows > 0) return "Allow";
         }
 
-        // ─── ۴. Rules check (local rules only — joined rules enforced on Read) ───
-        if (metadata?.useDynamicFilter == true)
+        return "NoPermission";
+    }
+
+    private bool EvaluateScopeOnEntity(PermissionDto p, TEntity entity)
+    {
+        if (p.Scopes == null || p.Scopes.Count == 0) return true;
+        var scope = p.Scopes[0];
+        if (scope.scope == ScopeType.All) return true;
+        if (scope.scope == ScopeType.None) return false;
+
+        IOwnerableEntity? owner;
+        if (!string.IsNullOrEmpty(scope.JoinEntity))
         {
-            var allowRules = await GetEffectiveRulesForResource(resourceKey, PermissionEffect.allow);
-            var denyRules = await GetEffectiveRulesForResource(resourceKey, PermissionEffect.Deny);
+            var nav = typeof(TEntity).GetProperty(scope.JoinEntity!)?.GetValue(entity);
+            owner = nav as IOwnerableEntity;
+            if (owner == null) return false;   // join points to non-ownerable — deny
+        }
+        else
+        {
+            owner = entity as IOwnerableEntity;
+            if (owner == null) return true;   // old behavior: skip scope if non-ownerable (fail-open)
+        }
 
-            if (allowRules.Any() || denyRules.Any())
+        return scope.scope switch
+        {
+            ScopeType.Self => _scope.PartyId.HasValue && owner.OwnerPersonId == _scope.PartyId.Value,
+            ScopeType.Unit => _scope.OrganizationUnitIds?.Any(u => u == owner.OwnerOrganizationUnitId) ?? false,
+            ScopeType.UnitAndBelow => _scope.OrganizationUnitIdsWithDescendants?.Any(u => u == owner.OwnerOrganizationUnitId) ?? false,
+            ScopeType.Account => owner.OwnerUserId == _scope.UserId,
+            _ => false,
+        };
+    }
+
+    private bool EvaluateRulesOnEntity(PermissionDto p, TEntity entity)
+    {
+        if (p.rules == null || p.rules.Count == 0) return true;
+
+        var groups = p.rules.GroupBy(r => r.GroupOrder ?? 0).OrderBy(g => g.Key);
+        foreach (var group in groups)
+        {
+            var groupMatch = true;
+            var first = true;
+            foreach (var r in group)
             {
-                // Deny rules — local only
-                var localDeny = denyRules.Where(r => string.IsNullOrEmpty(r.JoinEntity)).ToList();
-                if (localDeny.Any() && EvaluateLocalRules(entity, localDeny))
-                    throw new UnauthorizedAccessException($"User denied by rule.");
-
-                // Allow rules — local only
-                var localAllow = allowRules.Where(r => string.IsNullOrEmpty(r.JoinEntity)).ToList();
-                if (allowRules.Any() && localAllow.Any())
+                var m = EvaluateRuleOnEntity(entity, r);
+                if (first) { groupMatch = m; first = false; }
+                else
                 {
-                    if (!EvaluateLocalRules(entity, localAllow))
-                        throw new UnauthorizedAccessException($"User not allowed by rule.");
-                }
-
-                // Warn if joined rules exist (not enforced here)
-                var joinedCount = allowRules.Count(r => !string.IsNullOrEmpty(r.JoinEntity))
-                    + denyRules.Count(r => !string.IsNullOrEmpty(r.JoinEntity));
-                if (joinedCount > 0)
-                {
-                    _logger.LogWarning(
-                        "Cannot evaluate {Count} joined rule(s) for {Entity} {Action}. " +
-                        "Joined rules are enforced on Read via ApplyFilter but not on Create/Update/Delete.",
-                        joinedCount, typeof(TEntity).Name, action);
+                    var op = r.LogicalOperator ?? LogicalOperator.OR;
+                    groupMatch = op == LogicalOperator.OR ? (groupMatch || m) : (groupMatch && m);
                 }
             }
+            if (!groupMatch) return false;
         }
+        return true;
+    }
+
+    private bool EvaluateRuleOnEntity(TEntity entity, PermissionRuleDto rule)
+    {
+        if (string.IsNullOrEmpty(rule.FieldName)) return false;
+
+        object? actual;
+        if (!string.IsNullOrEmpty(rule.JoinEntity))
+        {
+            var nav = typeof(TEntity).GetProperty(rule.JoinEntity!)?.GetValue(entity);
+            if (nav == null) return false;
+            actual = nav.GetType().GetProperty(rule.FieldName!)?.GetValue(nav);
+        }
+        else
+        {
+            actual = typeof(TEntity).GetProperty(rule.FieldName!)?.GetValue(entity);
+        }
+
+        return MatchRuleValue(actual, rule.Value, rule.Operator);
+    }
+
+    private static bool MatchRuleValue(object? actual, string? expected, ComparisonOperator op)
+    {
+        if (actual == null && expected == null) return true;
+        if (actual == null || expected == null) return false;
+        var a = actual is Enum e ? Convert.ToInt32(e).ToString() : actual.ToString() ?? "";
+        return op switch
+        {
+            ComparisonOperator.Equal => string.Equals(a, expected, StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.NotEqual => !string.Equals(a, expected, StringComparison.OrdinalIgnoreCase),
+            ComparisonOperator.GreateThan => CompareNumericOrString(a, expected) > 0,
+            ComparisonOperator.LessThan => CompareNumericOrString(a, expected) < 0,
+            _ => false,
+        };
+    }
+
+    private static int CompareNumericOrString(string a, string b)
+    {
+        if (decimal.TryParse(a, out var da) && decimal.TryParse(b, out var db))
+            return da.CompareTo(db);
+        return string.CompareOrdinal(a, b);
     }
 
     // ═══════════════════════════════════════════════════════
@@ -215,23 +586,29 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
     {
         var navs = new HashSet<string>();
 
-        // ─── scope join ───
-        if (metadata.useScope)
-        {
-            var scope = await GetScopeForUser(resourceKey, action);
-            if (!string.IsNullOrEmpty(scope?.JoinEntity))
-                navs.Add(scope!.JoinEntity!);
-        }
+        var actionsToMatch = action == PermissionAction.Read
+            ? ReadImplicitActions
+            : new[] { PermissionAction.Full, action };
 
-        // ─── rule joins ───
-        if (metadata.useDynamicFilter)
+        var matching = _scope.Permissions
+            .Where(p => p.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase)
+                     && actionsToMatch.Contains(p.Action)
+                     && IsPermissionEffective(p))
+            .ToList();
+
+        foreach (var p in matching)
         {
-            var allowRules = await GetEffectiveRulesForResource(resourceKey, PermissionEffect.allow);
-            var denyRules = await GetEffectiveRulesForResource(resourceKey, PermissionEffect.Deny);
-            foreach (var r in allowRules.Concat(denyRules))
+            if (metadata.useScope && p.Scopes != null && p.Scopes.Count > 0
+                && !string.IsNullOrEmpty(p.Scopes[0].JoinEntity))
+                navs.Add(p.Scopes[0].JoinEntity!);
+
+            if (metadata.useDynamicFilter && p.rules != null)
             {
-                if (!string.IsNullOrEmpty(r.JoinEntity))
-                    navs.Add(r.JoinEntity!);
+                foreach (var r in p.rules)
+                {
+                    if (!string.IsNullOrEmpty(r.JoinEntity))
+                        navs.Add(r.JoinEntity!);
+                }
             }
         }
 
@@ -256,7 +633,7 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
 
         var targetType = navProp.PropertyType;
         if (typeof(IEnumerable).IsAssignableFrom(targetType) && targetType != typeof(string))
-            return; // collections skipped
+            return;
 
         try
         {
@@ -266,437 +643,22 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex,
-                "Failed to load navigation {Nav} for {Entity}.", navName, typeof(TEntity).Name);
+            _logger.LogDebug(ex, "Failed to load navigation {Nav} for {Entity}.",
+                navName, typeof(TEntity).Name);
         }
     }
 
     // ═══════════════════════════════════════════════════════
-    //  ApplyScope
+    //  Expression Helpers
     // ═══════════════════════════════════════════════════════
 
-    private async Task<IQueryable<TEntity>> ApplyScope(IQueryable<TEntity> query)
+    private static Expression<Func<T, bool>> AlwaysTrue<T>() => _ => true;
+    private static Expression<Func<T, bool>> AlwaysFalse<T>() => _ => false;
+
+    private static Expression<Func<T, bool>> Negate<T>(Expression<Func<T, bool>> expr)
     {
-        if (typeof(TEntity) == typeof(Permission) || typeof(TEntity) == typeof(Resource))
-            return query;
-
-        var attribute = typeof(TEntity).GetCustomAttribute<SecuredResourceAttribute>();
-        if (attribute == null) return query;
-
-        var scope = await GetScopeForUser(attribute.ResourceKey);
-        if (scope == null || scope.scope == ScopeType.None)
-            return query.Where("false");
-
-        if (scope.scope == ScopeType.All) return query;
-
-        // ─── Join support ───
-        if (!string.IsNullOrEmpty(scope.JoinEntity))
-        {
-            string joinPrefix = scope.JoinEntity!;
-
-            switch (scope.scope)
-            {
-                case ScopeType.Unit:
-                    if (_scope.OrganizationUnitIds?.Count > 0)
-                        return query.Where($"{joinPrefix}.OwnerOrganizationUnitId in ( @0 )", _scope.OrganizationUnitIds);
-                    return query.Where("false");
-
-                case ScopeType.UnitAndBelow:
-                    if (_scope.OrganizationUnitIdsWithDescendants?.Count > 0)
-                        return query.Where($"{joinPrefix}.OwnerOrganizationUnitId in ( @0 )", _scope.OrganizationUnitIdsWithDescendants);
-                    return query.Where("false");
-
-                case ScopeType.Self:
-                    return _scope.PartyId.HasValue
-                        ? query.Where($"{joinPrefix}.OwnerPersonId == @0", _scope.PartyId)
-                        : query.Where("false");
-
-                case ScopeType.Account:
-                    return query.Where($"{joinPrefix}.OwnerUserId == @0", _scope.UserId);
-
-                default:
-                    return query.Where("false");
-            }
-        }
-
-        // ─── No join — self ───
-        switch (scope.scope)
-        {
-            case ScopeType.Unit:
-                return _scope.OrganizationUnitIds?.Count > 0
-                    ? query.Where("OwnerOrganizationUnitId in ( @0 )", _scope.OrganizationUnitIds)
-                    : query.Where("false");
-
-            case ScopeType.UnitAndBelow:
-                return _scope.OrganizationUnitIdsWithDescendants?.Count > 0
-                    ? query.Where("OwnerOrganizationUnitId in ( @0 )", _scope.OrganizationUnitIdsWithDescendants)
-                    : query.Where("false");
-
-            case ScopeType.Self:
-                return _scope.PartyId.HasValue
-                    ? query.Where("OwnerPersonId == @0", _scope.PartyId)
-                    : query.Where("false");
-
-            case ScopeType.Account:
-                return query.Where("OwnerUserId == @0", _scope.UserId);
-
-            default:
-                return query.Where("false");
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════
-    //  GetScopeForUser
-    // ═══════════════════════════════════════════════════════
-
-    private async Task<ScopeDto?> GetScopeForUser(string resourceKey, PermissionAction action = PermissionAction.Read)
-    {
-        var cacheKey = $"auth:scope:{_scope.UserId}:{resourceKey.ToLower()}:{action}";
-
-        var cached = await _cacheService.GetAsync<ScopeDto>(cacheKey);
-        if (cached != null)
-        {
-            _logger.LogDebug("Cache hit for scope: {Key}", cacheKey);
-            return cached;
-        }
-
-        var actionsToMatch = action == PermissionAction.Read
-       ? new[]
-         {
-              PermissionAction.Read,
-              PermissionAction.Create,
-              PermissionAction.Update,
-              PermissionAction.Delete,
-              PermissionAction.Export,
-              PermissionAction.Full,
-         }
-       : new[]
-         {
-              PermissionAction.Full,
-              action,
-         };
-
-        var matchingPermissions = _scope.Permissions
-            .Where(p => p.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase) &&
-                        actionsToMatch.Contains(p.Action))
-            .ToList();
-
-        var scope = CalculateScopeFromList(matchingPermissions);
-
-        await _cacheService.SetAsync(cacheKey, scope, TimeSpan.FromMinutes(10));
-        return scope;
-    }
-
-    // ═══════════════════════════════════════════════════════
-    //  CalculateScopeFromList  (Deny wins + Party override)
-    // ═══════════════════════════════════════════════════════
-
-    private ScopeDto CalculateScopeFromList(List<PermissionDto> permissions)
-    {
-        if (permissions == null || !permissions.Any())
-            return new ScopeDto { scope = ScopeType.None };
-
-        // ─── ۱. Deny wins always ───
-        if (permissions.Any(p => p.Effect == PermissionEffect.Deny))
-            return new ScopeDto { scope = ScopeType.None };
-
-        // ─── ۲. Party Allow overrides (با JoinEntity خودش) ───
-        var personPerm = permissions.FirstOrDefault(p =>
-            p.AssigneeType == AssigneeType.Party && p.Effect == PermissionEffect.allow);
-        if (personPerm != null)
-        {
-            var personScope = personPerm.Scopes?.FirstOrDefault();
-            if (personScope != null) return personScope;
-            return new ScopeDto { scope = ScopeType.All };
-        }
-
-        // ─── ۳. Max scope از allowها ───
-        var allowScopes = permissions
-            .Where(p => p.Effect == PermissionEffect.allow)
-            .Select(p => p.Scopes?.FirstOrDefault() ?? new ScopeDto { scope = ScopeType.All })
-            .ToList();
-
-        return allowScopes
-            .OrderByDescending(s => (int)s.scope)
-            .FirstOrDefault() ?? new ScopeDto { scope = ScopeType.None };
-    }
-
-    // ═══════════════════════════════════════════════════════
-    //  IsEntityInScope
-    // ═══════════════════════════════════════════════════════
-
-    private bool IsEntityInScope(IOwnerableEntity entity, ScopeDto scope)
-    {
-        // Join support
-        if (!string.IsNullOrEmpty(scope.JoinEntity))
-        {
-            var navProp = entity.GetType().GetProperty(scope.JoinEntity!);
-            if (navProp == null) return false;
-
-            var related = navProp.GetValue(entity);
-            if (related is not IOwnerableEntity relatedOwner) return false;
-
-            return IsOwnerInScope(relatedOwner, scope.scope);
-        }
-
-        return IsOwnerInScope(entity, scope.scope);
-    }
-
-    private bool IsOwnerInScope(IOwnerableEntity entity, ScopeType scope)
-    {
-        switch (scope)
-        {
-            case ScopeType.All:
-                return true;
-
-            case ScopeType.Account:
-                return entity.OwnerUserId == _scope.UserId;
-
-            case ScopeType.Self:
-                // ─── FIX: مقایسه با PartyId نه UserId ───
-                return _scope.PartyId.HasValue && entity.OwnerPersonId == _scope.PartyId.Value;
-
-            case ScopeType.Unit:
-                return _scope.OrganizationUnitIds?.Any(a => a == entity.OwnerOrganizationUnitId) ?? false;
-
-            case ScopeType.UnitAndBelow:
-                return _scope.OrganizationUnitIdsWithDescendants?.Any(a => a == entity.OwnerOrganizationUnitId) ?? false;
-
-            case ScopeType.None:
-            default:
-                return false;
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════
-    //  ApplyPermissionRule (allow + deny)
-    // ═══════════════════════════════════════════════════════
-
-    private async Task<List<PermissionRuleDto>> GetEffectiveRulesForResource(
-        string resourceKey, PermissionEffect effect)
-    {
-        var allPermissions = _scope.Permissions;
-        var relevantPermissions = allPermissions
-            .Where(p => p.ResourceKey.Equals(resourceKey, StringComparison.OrdinalIgnoreCase) &&
-                        p.Effect == effect &&
-                        p.rules != null && p.rules.Any())
-            .ToList();
-
-        return relevantPermissions.SelectMany(p => p.rules).ToList();
-    }
-
-    private async Task<IQueryable<TEntity>> ApplyPermissionRule(IQueryable<TEntity> query)
-    {
-        var attribute = typeof(TEntity).GetCustomAttribute<SecuredResourceAttribute>();
-        if (attribute == null) return query;
-
-        string resourceKey = attribute.ResourceKey?.ToLower() ?? typeof(TEntity).Name.ToLower();
-        var metadata = _metadataProvider.GetMetadata(resourceKey);
-        if (metadata == null || !metadata.useDynamicFilter) return query;
-
-        var allowRules = await GetEffectiveRulesForResource(resourceKey, PermissionEffect.allow);
-        var denyRules = await GetEffectiveRulesForResource(resourceKey, PermissionEffect.Deny);
-
-        // ─── Allow: OR within group, AND between groups ───
-        if (allowRules.Any())
-        {
-            var allowExpr = BuildFilterExpression<TEntity>(allowRules, metadata);
-            if (allowExpr != null) query = query.Where(allowExpr);
-        }
-
-        // ─── Deny: exclude matching rows ───
-        if (denyRules.Any())
-        {
-            var denyExpr = BuildFilterExpression<TEntity>(denyRules, metadata);
-            if (denyExpr != null)
-            {
-                var negated = NegateExpression(denyExpr);
-                query = query.Where(negated);
-            }
-        }
-
-        return query;
-    }
-
-    private static Expression<Func<TEntity, bool>> NegateExpression<TEntity>(
-        Expression<Func<TEntity, bool>> expr)
-    {
-        var param = expr.Parameters[0];
-        var body = Expression.Not(expr.Body);
-        return Expression.Lambda<Func<TEntity, bool>>(body, param);
-    }
-
-    // ═══════════════════════════════════════════════════════
-    //  Local rules evaluation (for CheckPermissionAsync)
-    // ═══════════════════════════════════════════════════════
-
-    private bool EvaluateLocalRules(TEntity entity, List<PermissionRuleDto> rules)
-    {
-        if (!rules.Any()) return true;
-        // OR between groups, AND within same GroupOrder
-        var groups = rules.GroupBy(r => r.GroupOrder ?? 0);
-        foreach (var group in groups)
-        {
-            if (group.All(rule => EvaluateLocalRule(entity, rule)))
-                return true;
-        }
-        return false;
-    }
-
-    private bool EvaluateLocalRule(TEntity entity, PermissionRuleDto rule)
-    {
-        if (!string.IsNullOrEmpty(rule.JoinEntity)) return false;
-        if (string.IsNullOrEmpty(rule.FieldName)) return false;
-
-        var prop = typeof(TEntity).GetProperty(rule.FieldName);
-        if (prop == null) return false;
-
-        var actual = prop.GetValue(entity);
-        if (actual == null) return false;
-
-        try
-        {
-            var targetType = actual.GetType();
-            var expected = rule.Value == null ? null : Convert.ChangeType(rule.Value, targetType);
-
-            return rule.Operator switch
-            {
-                ComparisonOperator.Equal => Equals(actual, expected),
-                ComparisonOperator.NotEqual => !Equals(actual, expected),
-                ComparisonOperator.GreateThan => Comparer<object>.Default.Compare(actual, expected) > 0,
-                ComparisonOperator.LessThan => Comparer<object>.Default.Compare(actual, expected) < 0,
-                _ => false
-            };
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    // ═══════════════════════════════════════════════════════
-    //  BuildFilterExpression (unchanged from before)
-    // ═══════════════════════════════════════════════════════
-
-    private Expression<Func<TEntity, bool>> BuildFilterExpression<TEntity>(
-    List<PermissionRuleDto> rules, ResourceMetadataDto metadata)
-    {
-        if (!rules.Any()) return null!;
-
-        var groups = rules.GroupBy(r => r.GroupOrder ?? 0).OrderBy(g => g.Key);
-        Expression<Func<TEntity, bool>>? combined = null;
-
-        foreach (var group in groups)
-        {
-            var ruleList = group.ToList();
-            Expression<Func<TEntity, bool>>? groupExpr = null;
-            bool firstEvaluated = false;
-
-            foreach (var rule in ruleList)
-            {
-                var singleExpr = BuildSingleRuleExpression<TEntity>(rule, metadata);
-                if (singleExpr == null) continue;
-
-                if (!firstEvaluated)
-                {
-                    groupExpr = singleExpr;
-                    firstEvaluated = true;
-                }
-                else
-                {
-                    var op = rule.LogicalOperator ?? LogicalOperator.OR;
-                    groupExpr = CombineExpressions(
-                        groupExpr!,
-                        singleExpr,
-                        op == LogicalOperator.OR ? Expression.OrElse : Expression.AndAlso);
-                }
-            }
-
-            if (groupExpr == null) continue;
-            if (combined == null)
-                combined = groupExpr;
-            else
-                combined = CombineExpressions(combined, groupExpr, Expression.AndAlso);  // AND between groups
-        }
-        return combined!;
-    }
-
-    private Expression<Func<TEntity, bool>> BuildSingleRuleExpression<TEntity>(
-        PermissionRuleDto rule, ResourceMetadataDto metadata)
-    {
-        var parameter = Expression.Parameter(typeof(TEntity), "e");
-        Expression left;
-
-        if (!string.IsNullOrEmpty(rule.JoinEntity))
-        {
-            var joinInfo = metadata.Joins.FirstOrDefault(j => j.NavigationName == rule.JoinEntity);
-            if (joinInfo == null) return null!;
-
-            var navProp = typeof(TEntity).GetProperty(rule.JoinEntity);
-            if (navProp == null) return null!;
-            var navigation = Expression.Property(parameter, navProp);
-
-            bool isCollection = IsCollectionType(navProp.PropertyType);
-            Type targetType;
-
-            if (isCollection)
-            {
-                targetType = navProp.PropertyType.GetGenericArguments().First();
-                var targetParam = Expression.Parameter(targetType, "t");
-                var targetField = Expression.Property(targetParam, rule.FieldName);
-                var right = ConvertValueToType(rule.Value, targetField.Type);
-                var comparison = BuildComparison(targetField, right, rule.Operator);
-                if (comparison == null) return null!;
-                var anyLambda = Expression.Lambda(comparison, targetParam);
-                var anyCall = Expression.Call(typeof(Enumerable), "Any", new[] { targetType }, navigation, anyLambda);
-                left = anyCall;
-            }
-            else
-            {
-                var targetField = Expression.Property(navigation, rule.FieldName);
-                var right = ConvertValueToType(rule.Value, targetField.Type);
-                left = BuildComparison(targetField, right, rule.Operator);
-                if (left == null) return null!;
-            }
-
-            return Expression.Lambda<Func<TEntity, bool>>(left, parameter);
-        }
-        else
-        {
-            var property = typeof(TEntity).GetProperty(rule.FieldName);
-            if (property == null) return null!;
-            left = Expression.Property(parameter, property);
-            var right = ConvertValueToType(rule.Value, left.Type);
-            left = BuildComparison(left, right, rule.Operator);
-            if (left == null) return null!;
-            return Expression.Lambda<Func<TEntity, bool>>(left, parameter);
-        }
-    }
-
-    private bool IsCollectionType(Type type)
-    {
-        if (type == typeof(string)) return false;
-        return typeof(IEnumerable).IsAssignableFrom(type) && type.IsGenericType;
-    }
-
-    private Expression BuildComparison(Expression left, Expression right, ComparisonOperator op)
-    {
-        switch (op)
-        {
-            case ComparisonOperator.Equal: return Expression.Equal(left, right);
-            case ComparisonOperator.NotEqual: return Expression.NotEqual(left, right);
-            case ComparisonOperator.GreateThan: return Expression.GreaterThan(left, right);
-            case ComparisonOperator.LessThan: return Expression.LessThan(left, right);
-            default: return null!;
-        }
-    }
-
-    private Expression ConvertValueToType(object value, Type targetType)
-    {
-        if (value == null)
-            return Expression.Constant(null, targetType);
-        var converted = Convert.ChangeType(value, targetType);
-        return Expression.Constant(converted, targetType);
+        var p = expr.Parameters[0];
+        return Expression.Lambda<Func<T, bool>>(Expression.Not(expr.Body), p);
     }
 
     private Expression<Func<T, bool>> CombineExpressions<T>(
@@ -705,9 +667,9 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
         Func<Expression, Expression, BinaryExpression> combiner)
     {
         var param = Expression.Parameter(typeof(T));
-        var leftVisitor = new ReplaceVisitor(left.Parameters[0], param);
-        var rightVisitor = new ReplaceVisitor(right.Parameters[0], param);
-        var combined = combiner(leftVisitor.Visit(left.Body), rightVisitor.Visit(right.Body));
+        var lv = new ReplaceVisitor(left.Parameters[0], param);
+        var rv = new ReplaceVisitor(right.Parameters[0], param);
+        var combined = combiner(lv.Visit(left.Body), rv.Visit(right.Body));
         return Expression.Lambda<Func<T, bool>>(combined, param);
     }
 
@@ -715,8 +677,13 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
     {
         private readonly ParameterExpression _old;
         private readonly ParameterExpression _new;
+
         public ReplaceVisitor(ParameterExpression oldParam, ParameterExpression newParam)
-        { _old = oldParam; _new = newParam; }
+        {
+            _old = oldParam;
+            _new = newParam;
+        }
+
         protected override Expression VisitParameter(ParameterExpression node)
             => node == _old ? _new : base.VisitParameter(node);
     }
