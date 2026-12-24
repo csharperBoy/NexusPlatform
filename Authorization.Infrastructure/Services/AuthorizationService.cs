@@ -1,6 +1,7 @@
 ﻿using Authorization.Domain.Entities;
 using Authorization.Infrastructure.Data;   // ← DbContext namespace خودت
 using Core.Application.Abstractions.Authorization.PublicService;
+using Core.Application.Abstractions.Caching.PublicService;
 using Core.Application.Abstractions.HR;
 using Core.Application.Abstractions.Identity.PublicService;
 using Core.Application.Abstractions.People;
@@ -18,12 +19,15 @@ public class AuthorizationService : IAuthorizationPublicService
     private readonly IRolePublicService _roleService;
     private readonly IPostPublicService _postService;
     private readonly IPersonPublicService _personService;
+    private readonly ICachePublicService _cacheService;
     public AuthorizationService(
         AuthorizationDbContext db,
         IUserPublicService userService,
         IRolePublicService roleService,
         IPostPublicService postService,
         IPersonPublicService personService,
+            ICachePublicService cacheService,
+
         ILogger<AuthorizationService> logger)
     {
         _db = db;
@@ -32,6 +36,8 @@ public class AuthorizationService : IAuthorizationPublicService
         _postService = postService;
         _roleService = roleService;
         _userService = userService;
+        _cacheService = cacheService;
+
     }
 
     // ═══════════ Assignee ═══════════
@@ -147,6 +153,7 @@ public class AuthorizationService : IAuthorizationPublicService
 
         _db.Permissions.Add(permission);
         await _db.SaveChangesAsync(ct);
+        await InvalidateUserContextCacheAsync();
         return permission.Id;
     }
 
@@ -196,6 +203,7 @@ public class AuthorizationService : IAuthorizationPublicService
         }
 
         await _db.SaveChangesAsync(ct);
+        await InvalidateUserContextCacheAsync();
         return true;
     }
 
@@ -212,9 +220,20 @@ public class AuthorizationService : IAuthorizationPublicService
         _db.PermissionRules.RemoveRange(permission.Rules);
         _db.Permissions.Remove(permission);
         await _db.SaveChangesAsync(ct);
+        await InvalidateUserContextCacheAsync();
         return true;
     }
-
+    private async Task InvalidateUserContextCacheAsync()
+    {
+        try
+        {
+            await _cacheService.RemoveByPatternAsync("auth:usercontext:*");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to invalidate user context cache");
+        }
+    }
     // ═══════════ Permission — Query ═══════════
 
     public async Task<PublicPermissionDto?> GetPermissionByIdAsync(
