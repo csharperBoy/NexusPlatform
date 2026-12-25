@@ -120,6 +120,7 @@ namespace HR.Infrastructure.Services
         public async Task SaveAsync()
         {
             await _uow.SaveChangesAsync();
+            await _hrUow.SaveChangesAsync();
             await _contactService.SaveAsync();
             await _personService.SaveAsync();
         }

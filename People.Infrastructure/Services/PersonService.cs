@@ -104,7 +104,7 @@ namespace People.Infrastructure.Services
         {
             Guid perAssigneeId = await _permissionService.CreatePermissionAssigneeAsync(AssigneeType.Party);
             Guid contactProfileId = await _contactService.CreateContactProfileAsync($"Party - {perAssigneeId}", ContactProfileTypeEnum.Party);
-            Party party = new Party(contactProfileId, contactProfileId);
+            Party party = new Party(perAssigneeId, contactProfileId);
             await _partyRepository.AddAsync(party);
 
             await _contactService.SyncProfileContacts(ContactTypeEnum.Mobile, Mobile?.Select(a => a.Value).ToList(), party.FkContactProfileId);
@@ -120,6 +120,7 @@ namespace People.Infrastructure.Services
         {
             await _uow.SaveChangesAsync();
             await _contactService.SaveAsync();
+            await _permissionService.SaveAsync();
         }
 
         public async Task<Guid?> GetPersonPermissionAssigneeIdAsync(Guid? personId)
