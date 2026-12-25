@@ -106,7 +106,7 @@ public class PermissionEvaluator : IPermissionEvaluator
                 return new ActionEvaluation(action, "Deny", false, Array.Empty<string>(), applied);
 
             // Allow
-            var allows = applicable.Where(ap => ap.Effect == PermissionEffect.allow).ToList();
+            var allows = applicable.Where(ap => ap.Effect == PermissionEffect.Allow).ToList();
             if (allows.Count == 0) continue;  // shouldn't happen
 
             // Unconditional vs conditional

@@ -66,7 +66,7 @@ namespace People.Infrastructure.Data
                     ResourceKey = resourceKey,
                     Action = PermissionAction.Full,
                     Scopes = new List<ScopeDto> { new() { scope = ScopeType.All } },
-                    Effect = PermissionEffect.allow,
+                    Effect = PermissionEffect.Allow,
                     AssigneeType = AssigneeType.Role,
                     AssigneeId = roleId,
                     Description = description

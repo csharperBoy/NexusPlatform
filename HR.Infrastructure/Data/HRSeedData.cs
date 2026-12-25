@@ -110,7 +110,7 @@ namespace HR.Infrastructure.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 
@@ -127,7 +127,7 @@ namespace HR.Infrastructure.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 
@@ -144,7 +144,7 @@ namespace HR.Infrastructure.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 

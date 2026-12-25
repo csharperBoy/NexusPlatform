@@ -68,7 +68,7 @@ namespace HR.IrisaSync.Extention.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 

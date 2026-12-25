@@ -70,7 +70,7 @@ namespace Authorization.Domain.Entities
         public PermissionAction Action { get; private set; }
 
         // 5. وضعیت
-        public PermissionEffect Effect { get; private set; } = PermissionEffect.allow; // برای Deny یا allow کردن
+        public PermissionEffect Effect { get; private set; } = PermissionEffect.Allow; // برای Deny یا allow کردن
         public DateTime? EffectiveFrom { get; private set; }
         public DateTime? ExpiresAt { get; private set; }
         [Display(Name = "توضیحات")]
@@ -101,7 +101,7 @@ namespace Authorization.Domain.Entities
             Guid resourceId,
            Guid permissionAssigneeId,
             PermissionAction action,
-            PermissionEffect effect = PermissionEffect.allow)
+            PermissionEffect effect = PermissionEffect.Allow)
         {
             FkResourceId = resourceId;
             FkPermissionAssigneeId = permissionAssigneeId;
@@ -112,7 +112,7 @@ namespace Authorization.Domain.Entities
             Guid resourceId,
            Guid permissionAssigneeId,
             PermissionAction action,
-            PermissionEffect effect = PermissionEffect.allow,
+            PermissionEffect effect = PermissionEffect.Allow,
             DateTime? effectiveFrom = null,
             DateTime? expiresAt = null,
             string? description = null,

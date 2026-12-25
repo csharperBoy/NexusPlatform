@@ -119,7 +119,7 @@ namespace Contact.Infrastructure.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 
@@ -136,7 +136,7 @@ namespace Contact.Infrastructure.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 
@@ -153,7 +153,7 @@ namespace Contact.Infrastructure.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 
@@ -170,7 +170,7 @@ namespace Contact.Infrastructure.Data
                            scope =ScopeType.All
                        }
                    },
-                   Effect = PermissionEffect.allow,
+                   Effect = PermissionEffect.Allow,
                    AssigneeType= AssigneeType.Role,
                    AssigneeId = roleId,
 

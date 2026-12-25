@@ -25,7 +25,7 @@ namespace Authorization.Application.Commands.Permissions
         Guid AssigneeId,
         AssigneeType AssigneeType = AssigneeType.User,
         PermissionAction Action = PermissionAction.Full,
-        PermissionEffect effect = PermissionEffect.allow,
+        PermissionEffect effect = PermissionEffect.Allow,
         bool IsActive = true,
         DateTime? EffectiveFrom = null,
         DateTime? ExpiresAt = null,

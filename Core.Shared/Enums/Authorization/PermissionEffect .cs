@@ -8,7 +8,7 @@ namespace Core.Shared.Enums.Authorization
 {
     public enum PermissionEffect : byte
     {
-        allow = 0,    
+        Allow = 0,    
         Deny = 1   
     }
 }

@@ -207,16 +207,16 @@ namespace Authorization.Infrastructure.Processor
             }
 
             // محاسبه دسترسی‌های پایه
-            var canView = permissions.Any(p => p.Effect == PermissionEffect.allow && (p.Action == PermissionAction.Read || p.Action == PermissionAction.Full));
-            var canCreate = permissions.Any(p => p.Effect == PermissionEffect.allow && (p.Action == PermissionAction.Create || p.Action == PermissionAction.Full));
-            var canEdit = permissions.Any(p => p.Effect == PermissionEffect.allow && (p.Action == PermissionAction.Update || p.Action == PermissionAction.Full));
-            var canDelete = permissions.Any(p => p.Effect == PermissionEffect.allow && (p.Action == PermissionAction.Delete || p.Action == PermissionAction.Full));
+            var canView = permissions.Any(p => p.Effect == PermissionEffect.Allow && (p.Action == PermissionAction.Read || p.Action == PermissionAction.Full));
+            var canCreate = permissions.Any(p => p.Effect == PermissionEffect.Allow && (p.Action == PermissionAction.Create || p.Action == PermissionAction.Full));
+            var canEdit = permissions.Any(p => p.Effect == PermissionEffect.Allow && (p.Action == PermissionAction.Update || p.Action == PermissionAction.Full));
+            var canDelete = permissions.Any(p => p.Effect == PermissionEffect.Allow && (p.Action == PermissionAction.Delete || p.Action == PermissionAction.Full));
 
             // اعمال منطق deny - اگر حتی یک deny وجود داشته باشد
-            var denyView = permissions.Any(p => p.Effect != PermissionEffect.allow && p.Action == PermissionAction.Read);
-            var denyCreate = permissions.Any(p => p.Effect != PermissionEffect.allow && p.Action == PermissionAction.Create);
-            var denyEdit = permissions.Any(p => p.Effect != PermissionEffect.allow && p.Action == PermissionAction.Update);
-            var denyDelete = permissions.Any(p => p.Effect != PermissionEffect.allow && p.Action == PermissionAction.Delete);
+            var denyView = permissions.Any(p => p.Effect != PermissionEffect.Allow && p.Action == PermissionAction.Read);
+            var denyCreate = permissions.Any(p => p.Effect != PermissionEffect.Allow && p.Action == PermissionAction.Create);
+            var denyEdit = permissions.Any(p => p.Effect != PermissionEffect.Allow && p.Action == PermissionAction.Update);
+            var denyDelete = permissions.Any(p => p.Effect != PermissionEffect.Allow && p.Action == PermissionAction.Delete);
 
             // اعمال deny rules
             if (denyView) canView = false;

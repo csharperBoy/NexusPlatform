@@ -423,7 +423,7 @@ namespace Authorization.Infrastructure.Data
                         scope = ScopeType.All,
                     }
                 },
-                Effect =PermissionEffect.allow,
+                Effect =PermissionEffect.Allow,
                 Description = "Full access to all authorization resources"
             },
             new()
@@ -437,7 +437,7 @@ namespace Authorization.Infrastructure.Data
                         scope = ScopeType.All,
                     }
                 },
-                Effect =PermissionEffect.allow,
+                Effect =PermissionEffect.Allow,
                 Description = "Full access to all authorization permission"
             },
             new()
@@ -451,7 +451,7 @@ namespace Authorization.Infrastructure.Data
                         scope = ScopeType.All,
                     }
                 },
-                Effect =PermissionEffect.allow,
+                Effect =PermissionEffect.Allow,
                 Description = "Full access to all authorization permission Rule"
             },
             new()
@@ -465,7 +465,7 @@ namespace Authorization.Infrastructure.Data
                         scope = ScopeType.All,
                     }
                 },
-                Effect =PermissionEffect.allow,
+                Effect =PermissionEffect.Allow,
                 Description = "Full access to all authorization permission scope"
             }
             //,
