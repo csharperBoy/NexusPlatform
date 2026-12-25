@@ -1,6 +1,4 @@
 ﻿using Authorization.Application.Interfaces.Service;
-using Authorization.Application.Provider;
-using Core.Application.Abstractions.Caching;
 using Core.Application.Abstractions.Caching.PublicService;
 using Core.Application.Abstractions.HR;
 using Core.Application.Abstractions.Identity.PublicService;
@@ -11,6 +9,7 @@ using Core.Application.Provider;
 using Core.Domain.Enums;
 using Core.Shared.DTOs.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Authorization.Application.Provider;
@@ -20,12 +19,7 @@ public class UserDataContextProvider : IUserDataContextProvider
     private const string CacheKeyPrefix = "auth:usercontext:";
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
 
-    private readonly IUserPublicService _userService;
-    private readonly IPersonPublicService _personService;
-    private readonly IRolePublicService _roleService;
-    private readonly IEmploymentPublicService _employmentService;
-    private readonly IPostPublicService _positionService;
-    private readonly IPermissionInternalService _permissionService;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHttpContextAccessor _httpContext;
     private readonly UserDataContext _userDataContext;
     private readonly ICachePublicService _cacheService;
@@ -35,24 +29,14 @@ public class UserDataContextProvider : IUserDataContextProvider
         UserDataContext userDataContext,
         IHttpContextAccessor httpContext,
         ILogger<UserDataContextProvider> logger,
-        IUserPublicService userService,
-        IPersonPublicService personService,
-        IRolePublicService roleService,
-        IEmploymentPublicService employmentService,
-        IPostPublicService positionService,
-        IPermissionInternalService permissionService,
-        ICachePublicService cacheService)
+        ICachePublicService cacheService,
+        IServiceScopeFactory scopeFactory)
     {
         _httpContext = httpContext;
         _userDataContext = userDataContext;
         _logger = logger;
-        _userService = userService;
-        _personService = personService;
-        _roleService = roleService;
-        _employmentService = employmentService;
-        _positionService = positionService;
-        _permissionService = permissionService;
         _cacheService = cacheService;
+        _scopeFactory = scopeFactory;
     }
 
     // ═══════════════════ HTTP Flow ═══════════════════
@@ -65,7 +49,6 @@ public class UserDataContextProvider : IUserDataContextProvider
             _userDataContext.ApplyFrom(UserDataContext.Empty());
             return;
         }
-
         await SetUserData(userId, ct);
     }
 
@@ -101,7 +84,7 @@ public class UserDataContextProvider : IUserDataContextProvider
             _logger.LogWarning(ex, "BuildAsync: cache read failed for userId={UserId}. Falling back to DB.", userId);
         }
 
-        // ─── Build from DB (parallel) ───
+        // ─── Build from DB ───
         _logger.LogInformation("BuildAsync: loading user context from DB for userId={UserId}", userId);
         var snapshot = await BuildFromDbAsync(userId, ct);
 
@@ -128,11 +111,15 @@ public class UserDataContextProvider : IUserDataContextProvider
 
     private async Task<CachedUserContext> BuildFromDbAsync(Guid userId, CancellationToken ct)
     {
-        // ─── Batch 1: 4 independent queries ───
-        var userPermTask = GetSafeAsync(() => _userService.GetUserPermissionAssigneeIdAsync(userId), Guid.Empty);
-        var partyIdTask = GetSafeAsync<Guid?>(async () => await _userService.GetPartyId(userId), null);
-        var roleIdsTask = GetSafeAsync(() => _roleService.GetAllUserRolesId(userId), new List<Guid>());
-        var rolePermIdsTask = GetSafeAsync(() => _roleService.GetAllUserRolesPermissionAssigneeId(userId), new List<Guid>());
+        // ─── Batch 1: 4 independent queries (each with its own scope/DbContext) ───
+        var userPermTask = SafeInScopeAsync<IUserPublicService, Guid>(
+            svc => svc.GetUserPermissionAssigneeIdAsync(userId), Guid.Empty);
+        var partyIdTask = SafeInScopeAsync<IUserPublicService, Guid?>(
+            svc => svc.GetPartyId(userId), null);
+        var roleIdsTask = SafeInScopeAsync<IRolePublicService, List<Guid>>(
+            svc => svc.GetAllUserRolesId(userId), new List<Guid>());
+        var rolePermIdsTask = SafeInScopeAsync<IRolePublicService, List<Guid>>(
+            svc => svc.GetAllUserRolesPermissionAssigneeId(userId), new List<Guid>());
 
         await Task.WhenAll(userPermTask, partyIdTask, roleIdsTask, rolePermIdsTask);
 
@@ -147,8 +134,10 @@ public class UserDataContextProvider : IUserDataContextProvider
 
         if (partyId.HasValue && partyId.Value != Guid.Empty && ModuleHelper.IsActive(ModuleEnum.People))
         {
-            var personTask = GetSafeAsync<Guid?>(async () => await _personService.GetNaturalPersonIdAsync(partyId), null);
-            var partyPermTask = GetSafeAsync<Guid?>(async () => await _personService.GetPartyPermissionAssigneeIdAsync(partyId), null);
+            var personTask = SafeInScopeAsync<IPersonPublicService, Guid?>(
+                svc => svc.GetNaturalPersonIdAsync(partyId), null);
+            var partyPermTask = SafeInScopeAsync<IPersonPublicService, Guid?>(
+                svc => svc.GetPartyPermissionAssigneeIdAsync(partyId), null);
 
             await Task.WhenAll(personTask, partyPermTask);
             personId = await personTask;
@@ -159,7 +148,8 @@ public class UserDataContextProvider : IUserDataContextProvider
         Guid? employmentId = null;
         if (personId.HasValue && personId.Value != Guid.Empty && ModuleHelper.IsActive(ModuleEnum.HR))
         {
-            employmentId = await GetSafeAsync<Guid?>(async () => await _employmentService.GetEmploymentId(personId), null);
+            employmentId = await SafeInScopeAsync<IEmploymentPublicService, Guid?>(
+                svc => svc.GetEmploymentId(personId), null);
         }
 
         // ─── Batch 4: 3 queries (depend on employmentId) ───
@@ -169,9 +159,12 @@ public class UserDataContextProvider : IUserDataContextProvider
 
         if (employmentId.HasValue && employmentId.Value != Guid.Empty)
         {
-            var postIdsTask = GetSafeAsync(async () => await _positionService.GetEmploymentPostsId(employmentId), null as List<Guid>);
-            var postPermTask = GetSafeAsync(async () => await _positionService.GetEmploymentPostsPermissionAssigneeId(employmentId), null as List<Guid>);
-            var orgIdsTask = GetSafeAsync(async () => await _positionService.GetEmploymentOrganizeId(employmentId), null as List<Guid?>);
+            var postIdsTask = SafeInScopeAsync<IPostPublicService, List<Guid>>(
+                svc => svc.GetEmploymentPostsId(employmentId), null);
+            var postPermTask = SafeInScopeAsync<IPostPublicService, List<Guid>>(
+                svc => svc.GetEmploymentPostsPermissionAssigneeId(employmentId), null);
+            var orgIdsTask = SafeInScopeAsync<IPostPublicService, List<Guid?>>(
+                svc => svc.GetEmploymentOrganizeId(employmentId), null);
 
             await Task.WhenAll(postIdsTask, postPermTask, orgIdsTask);
             postIds = await postIdsTask;
@@ -179,11 +172,14 @@ public class UserDataContextProvider : IUserDataContextProvider
             orgIds = await orgIdsTask;
         }
 
-        // ─── Batch 5: permissions (depend on all above) ───
+        // ─── Batch 5: permissions (single query, no parallelism needed) ───
         IEnumerable<PermissionDto> allPermissions = Enumerable.Empty<PermissionDto>();
         try
         {
-            var fetched = await _permissionService.GetUserAllPermissionsAsync(
+            using var permScope = _scopeFactory.CreateScope();
+            var permService = permScope.ServiceProvider.GetRequiredService<IPermissionInternalService>();
+
+            var fetched = await permService.GetUserAllPermissionsAsync(
                 userPermissionAssigneeId,
                 partyPermissionAssigneeId,
                 postPermissionAssigneeIds,
@@ -219,12 +215,24 @@ public class UserDataContextProvider : IUserDataContextProvider
 
     // ═══════════════════ Helpers ═══════════════════
 
-    private async Task<T> GetSafeAsync<T>(Func<Task<T>> fn, T fallback)
+    /// <summary>
+    /// اجرای امن یک عملیات دیتابیسی در یک Scope مستقل.
+    /// هر فراخوانی یک DbContext جداگانه می‌گیرد، بنابراین اجرای موازی امن است.
+    /// </summary>
+    private async Task<TResult> SafeInScopeAsync<TService, TResult>(
+        Func<TService, Task<TResult>> action,
+        TResult fallback)
+        where TService : notnull
     {
-        try { return await fn(); }
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var svc = scope.ServiceProvider.GetRequiredService<TService>();
+            return await action(svc);
+        }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "GetSafeAsync failed — using fallback");
+            _logger.LogWarning(ex, "SafeInScopeAsync failed for {Service} — using fallback", typeof(TService).Name);
             return fallback;
         }
     }

@@ -8,6 +8,8 @@ namespace People.Application.DependencyInjection
     {
         public static IServiceCollection People_AddApplication(this IServiceCollection services, IConfiguration configuration)
         {
+            services.AddMediatR(cfg =>
+              cfg.RegisterServicesFromAssembly(typeof(ServiceCollectionExtensions).Assembly));
             return services;
         }
     }

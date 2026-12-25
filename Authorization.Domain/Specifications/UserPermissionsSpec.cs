@@ -12,21 +12,30 @@ namespace Authorization.Domain.Specifications
 {
     public class UserPermissionsSpec : BaseSpecification<Permission>
     {
-        public UserPermissionsSpec(Guid userId, Guid? partyId, List<Guid>? postIds, List<Guid> roleIds)
+        public UserPermissionsSpec(
+            Guid userPermissionAssigneeId,
+            Guid? partyPermissionAssigneeId,
+            List<Guid>? postPermissionAssigneeIds,
+            List<Guid>? rolePermissionAssigneeIds,
+            DateTime nowUtc )
             : base(p =>
-                (p.ExpiresAt == null || p.ExpiresAt > DateTime.UtcNow) &&
-                (p.EffectiveFrom == null || p.EffectiveFrom <= DateTime.UtcNow) &&
+                (p.ExpiresAt == null || p.ExpiresAt > nowUtc) &&
+                (p.EffectiveFrom == null || p.EffectiveFrom <= nowUtc) &&
                 (
-                    ( p.FkPermissionAssigneeId == userId) ||
-                    (partyId != null ? ( p.FkPermissionAssigneeId == partyId) : false) ||
-                    (postIds != null ? (postIds.Count() > 0  && postIds.Any(q => q == p.FkPermissionAssigneeId)) : false) ||
-                   (roleIds != null ? (roleIds.Count() > 0  && roleIds.Any(q => q == p.FkPermissionAssigneeId)) : false)
+                    p.FkPermissionAssigneeId == userPermissionAssigneeId ||
+                    (partyPermissionAssigneeId.HasValue &&
+                        p.FkPermissionAssigneeId == partyPermissionAssigneeId.Value) ||
+                    (postPermissionAssigneeIds != null &&
+                        postPermissionAssigneeIds.Contains(p.FkPermissionAssigneeId)) ||
+                    (rolePermissionAssigneeIds != null &&
+                        rolePermissionAssigneeIds.Contains(p.FkPermissionAssigneeId))
                 ))
         {
             AddInclude(p => p.Resource);
             AddInclude(p => p.PermissionAssignee);
             AddInclude(p => p.Rules);
-            
+            // اگر Rules collection است:
+            // AddSplitQuery(); // یا در سطح کوئری خارج از Spec
         }
     }
 }

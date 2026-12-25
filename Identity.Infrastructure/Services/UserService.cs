@@ -7,6 +7,7 @@ using Core.Application.Abstractions.Identity.PublicService;
 using Core.Application.Abstractions.People;
 using Core.Application.Context;
 using Core.Application.Helper;
+using Core.Infrastructure.Repositories;
 using Core.Shared.Enums.Authorization;
 using DocumentFormat.OpenXml.Spreadsheet;
 using Identity.Application.Commands.User;
@@ -128,43 +129,6 @@ namespace Identity.Infrastructure.Services
             return result;
         }
 
-        //public async Task<UserDataContext> GetInitializerUserContext()
-        //{
-        //    var user = await _userManager.FindByNameAsync("intitializer");
-
-        //    if (user == null)
-        //    {
-        //        throw new Exception($"user with name intitializer not found.");
-        //    }
-            
-
-        //    Guid? PartyId = await GetPartyId(user.Id);
-        //    Guid? partyPermissionAssigneeId = await _personService.GetPartyPermissionAssigneeIdAsync(PartyId);
-        //    Guid? personId = await _personService.GetNaturalPersonIdAsync(PartyId);
-        //    Guid userPermissionAssigneeId = await GetUserPermissionAssigneeIdAsync(user.Id);
-        //    Guid? EmploymentId = await _employmentService.GetEmploymentId(personId);
-        //    //List<Guid>? PostId = await _positionService.GetEmploymentPostsId(EmploymentId);
-        //    List<Guid>? PostPermissionAssigneeId = await _positionService.GetEmploymentPostsPermissionAssigneeId(EmploymentId);
-        //    List<Guid?>? OrgIds = await _positionService.GetEmploymentOrganizeId(EmploymentId);
-
-        //    List<Guid> RolePermissionAssigneeIds = await _roleService.GetAllUserRolesPermissionAssigneeId(user.Id);
-        //    var allPermission = await _permissionService.GetUserAllPermissionsAsync(userPermissionAssigneeId, partyPermissionAssigneeId, PostPermissionAssigneeId, RolePermissionAssigneeIds);
-
-        //    return new UserDataContext
-        //    {
-        //        UserId = user.Id,
-        //        PartyId = partyPermissionAssigneeId,
-        //        PostIds = PostPermissionAssigneeId?.ToHashSet(),
-        //        OrganizationUnitIds = OrgIds?.ToHashSet(),
-        //        RoleIds = RolePermissionAssigneeIds.ToHashSet(),
-        //        Permissions = allPermission.ToHashSet(),
-        //        //userPermissions = userPermissions.ToHashSet(),
-        //        //rolePermissions = rolePermissions.ToHashSet(),
-        //        //personPermissions = personPermissions.ToHashSet(),
-        //        //positionPermissions = positionPermissions.ToHashSet(),
-        //    };
-
-        //}
 
         public async Task<Guid> GetUserPermissionAssigneeIdAsync(Guid userId)
         {
@@ -177,7 +141,17 @@ namespace Identity.Infrastructure.Services
 
             return user.FkPermissionAssigneeId;
         }
-
+        public async Task<IReadOnlyList<Guid>> GetUserPermissionAssigneeIdsByPartyIdAsync(
+    Guid partyId, CancellationToken ct = default)
+        {
+            var q = _userRepository.AsQueryableUnfiltered();
+            return await q
+                .Where(u => u.FkPartyId == partyId)   // ← نام فیلد FK در User را جایگزین کن
+                .Where(u => u.FkPermissionAssigneeId != null && u.FkPermissionAssigneeId != Guid.Empty)
+                .Select(u => u.FkPermissionAssigneeId)
+                .Distinct()
+                .ToListAsync(ct);
+        }
         public async Task<Guid?> ResolveUserPermissionAssigneeIdAsync(Guid assigneeId, CancellationToken ct = default)
         {
             var user = await _userRepository

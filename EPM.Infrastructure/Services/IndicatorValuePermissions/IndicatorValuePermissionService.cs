@@ -38,19 +38,65 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
     // ═══════════ List ═══════════
 
     public async Task<PagedResult<IndicatorValuePermissionDto>> GetListAsync(
-        string? searchText,
-        IReadOnlyList<Guid>? indicatorIds,
-        IReadOnlyList<Guid>? personIds,
-        IReadOnlyList<Guid>? postIds,
-        int? take,
-        int? skip,
-        CancellationToken ct = default)
+    string? searchText,
+    IReadOnlyList<Guid>? indicatorIds,
+    IReadOnlyList<Guid>? personIds,
+    IReadOnlyList<Guid>? postIds,
+    int? take,
+    int? skip,
+    CancellationToken ct = default)
     {
+        // ─── resolve personIds + postIds → FkPermissionAssigneeIds ───
         var assigneeIds = new List<Guid>();
-        if (personIds?.Count > 0) assigneeIds.AddRange(personIds);
-        if (postIds?.Count > 0) assigneeIds.AddRange(postIds);
+
+        if (personIds?.Count > 0)
+        {
+            foreach (var partyId in personIds.Distinct())
+            {
+                // Party's own Fk
+                try
+                {
+                    var partyAssigneeId = await _auth.GetAssigneeAsync(AssigneeType.Party, partyId, ct);
+                    assigneeIds.Add(partyAssigneeId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Party {PartyId} has no assignee", partyId);
+                }
+
+                // User accounts of this party (NEW)
+                try
+                {
+                    var userAssigneeIds = await _auth.GetUserPermissionAssigneeIdsByPartyIdAsync(partyId, ct);
+                    if (userAssigneeIds != null && userAssigneeIds.Count > 0)
+                        assigneeIds.AddRange(userAssigneeIds);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Failed to get user accounts for party {PartyId}", partyId);
+                }
+            }
+        }
+
+        if (postIds?.Count > 0)
+        {
+            foreach (var postId in postIds.Distinct())
+            {
+                try
+                {
+                    var postAssigneeId = await _auth.GetAssigneeAsync(AssigneeType.Post, postId, ct);
+                    assigneeIds.Add(postAssigneeId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Post {PostId} has no assignee", postId);
+                }
+            }
+        }
+
         assigneeIds = assigneeIds.Distinct().ToList();
 
+        // ─── indicatorIds → rule filter (بدون تغییر) ───
         string? ruleFieldName = null;
         IReadOnlyList<string>? ruleFieldValues = null;
         if (indicatorIds?.Count > 0)
@@ -70,8 +116,8 @@ public class IndicatorValuePermissionService : IIndicatorValuePermissionService
                 Skip: skip),
             ct);
 
-        // ─── جمع‌آوری همه‌ی indicatorIds از تمام FkIndicatorId rules (multi-rule Direct) ───
-        var directIndicatorIds = result.Items
+    // ─── جمع‌آوری همه‌ی indicatorIds از تمام FkIndicatorId rules (multi-rule Direct) ───
+    var directIndicatorIds = result.Items
             .SelectMany(p => p.Rules
                 .Where(r => string.IsNullOrEmpty(r.JoinEntity) && r.FieldName == "FkIndicatorId")
                 .Where(r => Guid.TryParse(r.Value, out _))

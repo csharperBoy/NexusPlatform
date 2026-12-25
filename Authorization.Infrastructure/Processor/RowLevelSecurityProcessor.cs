@@ -98,6 +98,10 @@ public class RowLevelSecurityProcessor<TEntity> : IRowLevelSecurityProcessor<TEn
     {
         if (!_lifetimeTracker.IsStarted) return query;
 
+        // ─── از لوپ منطقی جلوگیری کن (Permission/Resource خودشان نیستند که فیلتر شوند) ───
+        if (typeof(TEntity) == typeof(Permission) || typeof(TEntity) == typeof(Resource))
+            return query;
+
         var attr = typeof(TEntity).GetCustomAttribute<SecuredResourceAttribute>();
         if (attr == null) return query;
 

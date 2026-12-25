@@ -14,7 +14,12 @@ namespace Core.Application.Abstractions.Identity.PublicService
         //Task<UserDataContext> GetInitializerUserContext();
         Task<string?> GetUserName(Guid userId);
         Task<Guid> GetUserPermissionAssigneeIdAsync(Guid userId);
-
+        /// <summary>
+        /// همه‌ی FkPermissionAssigneeId حساب‌های کاربری که به این Party متصل‌اند.
+        /// برای فیلتر «شخص» در مدیریت مجوزها (شامل حساب‌های کاربری آن شخص).
+        /// </summary>
+        Task<IReadOnlyList<Guid>> GetUserPermissionAssigneeIdsByPartyIdAsync(
+            Guid partyId, CancellationToken ct = default);
         Task<Guid?> ResolveUserPermissionAssigneeIdAsync(Guid asigneeId, CancellationToken ct = default);
     }
 }

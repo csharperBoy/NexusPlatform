@@ -17,7 +17,9 @@ using Core.Domain.Interfaces;
 using Core.Shared.DTOs.Authorization;
 using Core.Shared.Enums;
 using Core.Shared.Enums.Authorization;
+using DocumentFormat.OpenXml.Office2010.Excel;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Collections.Generic;
 using System.ComponentModel.Design;
@@ -497,25 +499,24 @@ namespace Authorization.Infrastructure.Services
                 throw;
             }
         }
-        public async Task<IReadOnlyList<PermissionDto>> GetUserAllPermissionsAsync(Guid userId, Guid? partyId, List<Guid>? postIds, List<Guid> roleIds)
+        public async Task<IReadOnlyList<PermissionDto>> GetUserAllPermissionsAsync(Guid userAssigneeId, Guid? partyAssigneeId, List<Guid>? postAssigneeIds, List<Guid> roleAssigneeIds)
         {
             try
             {
-                var spec = new UserPermissionsSpec(userId, partyId, postIds, roleIds);
+                var spec = new UserPermissionsSpec(userAssigneeId, partyAssigneeId, postAssigneeIds, roleAssigneeIds, DateTime.UtcNow);
                 var allPermissions = await _permissionSpecRepository.ListBySpecAsync(spec);
-
 
                 var dtos = allPermissions.Select(MapToDto).ToList();
 
                 _logger.LogDebug(
                     "Retrieved {Count} permissions for Position {userId}",
-                    dtos.Count, userId);
+                    dtos.Count, userAssigneeId);
 
                 return dtos;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error retrieving permissions for position {userId}", userId);
+                _logger.LogError(ex, "Error retrieving permissions for position {userId}", userAssigneeId);
                 throw;
             }
         }

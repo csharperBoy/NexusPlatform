@@ -57,6 +57,7 @@ namespace Core.Application.Abstractions
     {
         Task<TEntity?> GetBySpecAsync(ISpecification<TEntity> specification); // 📌 دریافت یک موجودیت بر اساس Specification
         Task<IEnumerable<TEntity>> ListBySpecAsync(ISpecification<TEntity> specification); // 📌 دریافت لیست موجودیت‌ها
+        Task<IEnumerable<TEntity>> ListBySpecUnfilteredAsync(ISpecification<TEntity> specification); // 📌 دریافت لیست موجودیت‌ها
         Task<(IEnumerable<TEntity> Items, int TotalCount)> FindBySpecAsync(ISpecification<TEntity> specification); // 📌 لیست + تعداد کل (برای Paging)
         Task<int> CountBySpecAsync(ISpecification<TEntity> specification); // 📌 شمارش موجودیت‌ها
     }

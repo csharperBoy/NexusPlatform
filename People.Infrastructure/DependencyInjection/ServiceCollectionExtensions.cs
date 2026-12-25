@@ -30,11 +30,14 @@ namespace People.Infrastructure.DependencyInjection
             });
 
             services.AddScoped<PersonService>();
+            services.AddScoped<PartyService>();
 
             services.AddScoped<IUnitOfWork<PeopleDbContext>, EfUnitOfWork<PeopleDbContext>>();
 
             services.AddScoped<IPersonPublicService>(sp => sp.GetRequiredService<PersonService>());
             services.AddScoped<IPersonInternalService>(sp => sp.GetRequiredService<PersonService>());
+
+            services.AddScoped<IPartyInternalService>(sp => sp.GetRequiredService<PartyService>());
 
             services.AddScoped<IRepository<PeopleDbContext, LegalPerson, Guid>, EfRepository<PeopleDbContext, LegalPerson, Guid>>();
             services.AddScoped<ISpecificationRepository<LegalPerson, Guid>, EfSpecificationRepository<PeopleDbContext, LegalPerson, Guid>>();
@@ -48,6 +51,7 @@ namespace People.Infrastructure.DependencyInjection
           
             services.AddScoped<IRepository<PeopleDbContext, NaturalPersonProfile, Guid>, EfRepository<PeopleDbContext, NaturalPersonProfile, Guid>>();
             services.AddScoped<ISpecificationRepository<NaturalPersonProfile, Guid>, EfSpecificationRepository<PeopleDbContext, NaturalPersonProfile, Guid>>();
+            services.AddHostedService<ModuleInitializer>();
 
             // Resolve از DI
             var registration = services.BuildServiceProvider()

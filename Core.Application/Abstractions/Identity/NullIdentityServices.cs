@@ -97,6 +97,11 @@ namespace Core.Application.Abstractions.Identity
             return null;
         }
 
+        public Task<IReadOnlyList<Guid>> GetUserPermissionAssigneeIdsByPartyIdAsync(Guid partyId, CancellationToken ct = default)
+        {
+            throw new NotImplementedException();
+        }
+
         public Task<Guid?> ResolveUserPermissionAssigneeIdAsync(Guid asigneeId)
         {
             throw new NotImplementedException();

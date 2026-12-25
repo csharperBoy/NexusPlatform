@@ -6,7 +6,8 @@ import type {
 } from '../models/IndicatorValuePermissionTypes';
 import { IndicatorValuePermissionApi } from '../api/indicatorValuePermissionApi';
 import { IndicatorApi } from '../api/indicatorApi';
-import { CategoryApi } from '../api/categoryApi';
+import { personApi } from '@/modules/HR/api/personApi';
+import { postApi } from '@/modules/HR/api/PostApi';
 
 export function useIndicatorValuePermissionManagement() {
   const storeConfig = useMemo(
@@ -14,9 +15,11 @@ export function useIndicatorValuePermissionManagement() {
       api: IndicatorValuePermissionApi,
       permissionMode: 'full' as const,
 
+      // ─── selection lists برای فیلترها ───
       selectionApis: {
         indicators: () => IndicatorApi.getSelectionList!(),
-        categories: () => CategoryApi.getSelectionList!(),
+        persons: () => personApi.GetSelectionList(),
+        posts: () => postApi.GetSelectionList(),
       },
 
       mapToCreate: (e: IndicatorValuePermissionDto): CreateIndicatorValuePermissionCommand => ({

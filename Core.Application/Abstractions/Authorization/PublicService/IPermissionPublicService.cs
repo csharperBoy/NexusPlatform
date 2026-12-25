@@ -15,7 +15,7 @@ namespace Core.Application.Abstractions.Authorization.PublicService
         /// ثبت پرمیشن‌های اولیه برای یک نقش خاص (مثلاً ادمین)
         /// </summary>
         Task SeedRolePermissionsAsync( List<PermissionDto> permissions, CancellationToken cancellationToken = default);
-        Task<IReadOnlyList<PermissionDto>> GetUserAllPermissionsAsync(Guid userId, Guid? personId, List<Guid>? positionsId, List<Guid> roleIds);
+        Task<IReadOnlyList<PermissionDto>> GetUserAllPermissionsAsync(Guid userAssigneeId, Guid? partyAssigneeId, List<Guid>? postAssigneeId, List<Guid> roleAssigneeIds);
         Task<Guid> CreatePermissionAssigneeAsync(AssigneeType type , CancellationToken cancellationToken = default);
         Task SaveAsync();
     }

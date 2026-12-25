@@ -11,7 +11,7 @@ export const personApi = {
   GetSelectionList: async (): Promise<SelectionListDto[]> => {
     const api = getAPI(API_MODULE);
     const response = await api.get<SelectionListDto[]>(
-      "/api/identity/Users/GetSelectionList",
+      "/api/People/Person/GetSelectionList",
       {  withCredentials: true }
     );
     console.log(response)

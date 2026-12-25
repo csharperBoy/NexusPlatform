@@ -150,6 +150,7 @@ export function createMasterDetailApi<TDto, TCreateCmd, TUpdateCmd>(
       const res = await getApi().get(`${base}/GetList/${masterId}`, {
         ...baseConfig(opts),
         params: Object.keys(query).length > 0 ? query : undefined,
+        paramsSerializer: { indexes: null },
       });
       return normalizeListResponse<TDto>(res.data);
     },

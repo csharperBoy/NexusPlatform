@@ -74,7 +74,7 @@ namespace Core.Infrastructure.Repositories
             _dbSet = dbContext.Set<TEntity>();
             _authorizationProcessor = authorizationProcessor;
         }
-        private async Task<IQueryable<TEntity>> ApplySpecification(ISpecification<TEntity> specification)
+        private async Task<IQueryable<TEntity>> ApplySpecification(ISpecification<TEntity> specification , bool filtered = true)
         {
             try
             {
@@ -82,10 +82,12 @@ namespace Core.Infrastructure.Repositories
 
                 IQueryable<TEntity> query = _dbSet;
 
-                // ***** اعمال امنیت همین اول کار *****
-                // اگر Specification خاصی نباید فیلتر شود، می‌توان پراپرتی IgnoreSecurity به Specification اضافه کرد
-                query = await _authorizationProcessor.ApplyFilter(query);
-
+                if (filtered)
+                {
+                    // ***** اعمال امنیت همین اول کار *****
+                    // اگر Specification خاصی نباید فیلتر شود، می‌توان پراپرتی IgnoreSecurity به Specification اضافه کرد
+                    query = await _authorizationProcessor.ApplyFilter(query);
+                }
                 if (specification.Criteria != null)
                     query = query.Where(specification.Criteria);
 
@@ -126,6 +128,26 @@ namespace Core.Infrastructure.Repositories
 
 
                 var result =await ApplySpecification(specification);
+
+            
+
+                return await result.ToListAsync();
+             
+            }
+            catch (Exception ex)
+            {
+                // خطا را بهتر لاگ کنید
+                _logger.LogError(ex, "Error in ListBySpecAsync. Specification: {Spec}", specification);
+                throw;
+            }
+        }
+        public virtual async Task<IEnumerable<TEntity>> ListBySpecUnfilteredAsync(ISpecification<TEntity> specification)
+        {
+            try
+            {
+
+
+                var result =await ApplySpecification(specification,false);
 
             
 

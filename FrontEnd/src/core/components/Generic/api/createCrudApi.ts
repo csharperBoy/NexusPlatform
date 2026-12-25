@@ -80,6 +80,9 @@ export function createCrudApi<TDto, TCreateCmd, TUpdateCmd, TSearchReq = unknown
       const res = await getApi().get(`${base}/GetList`, {
         ...baseConfig(opts),
         params: Object.keys(query).length > 0 ? query : undefined,
+        // ─── آرایه‌ها به‌جای `?key[]=v` به `?key=v&key=v` serialize شوند ───
+        // (ASP.NET Core IReadOnlyList<T> این فرمت را می‌فهمد، نه brackets)
+        paramsSerializer: { indexes: null },
       });
       return normalizeListResponse<TDto>(res.data);
     },

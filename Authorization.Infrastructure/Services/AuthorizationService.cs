@@ -39,7 +39,11 @@ public class AuthorizationService : IAuthorizationPublicService
         _cacheService = cacheService;
 
     }
-
+    public async Task<IReadOnlyList<Guid>> GetUserPermissionAssigneeIdsByPartyIdAsync(
+    Guid partyId, CancellationToken ct = default)
+    {
+        return await _userService.GetUserPermissionAssigneeIdsByPartyIdAsync(partyId, ct);
+    }
     // ═══════════ Assignee ═══════════
 
     public async Task<Guid> GetAssigneeAsync(

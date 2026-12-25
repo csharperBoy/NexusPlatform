@@ -30,7 +30,12 @@ const ACTION_ORDER: PermissionAction[] = [
   PermissionAction.Update,
   PermissionAction.Delete,
 ];
-
+const ASSIGNEE_PRIORITY: Record<AssigneeType, number> = {
+  [AssigneeType.User]: 0,
+  [AssigneeType.Party]: 1,
+  [AssigneeType.Post]: 2,
+  [AssigneeType.Role]: 3,
+};
 const VALUE_TYPES_ORDER: IndicatorValueType[] = [
   IndicatorValueType.Foresight,
   IndicatorValueType.Target,
@@ -176,8 +181,7 @@ const groupedPermissions = useMemo<GroupedPermission[]>(() => {
     if (!map.has(ap.permissionId)) {
       map.set(ap.permissionId, {
         permissionId: ap.permissionId,
-            code: ap.code ?? undefined,       
-
+        code: ap.code ?? undefined,
         assigneeType: ap.assigneeType,
         entityId: ap.entityId ?? undefined,
         action: ap.action,
@@ -207,11 +211,26 @@ const groupedPermissions = useMemo<GroupedPermission[]>(() => {
   }
 
   return Array.from(map.values()).sort((a, b) => {
-    const aMatch = a.matchedValueTypes.length > 0 ? 1 : 0;
-    const bMatch = b.matchedValueTypes.length > 0 ? 1 : 0;
-    return bMatch - aMatch;
+    // ─── ۱. Matched قبل از unmatched ───
+    const aMatched = a.matchedValueTypes.length > 0 ? 1 : 0;
+    const bMatched = b.matchedValueTypes.length > 0 ? 1 : 0;
+    if (aMatched !== bMatched) return bMatched - aMatched;
+
+    // ─── ۲. اولویت: User > Party > Post > Role ───
+    const aPri = ASSIGNEE_PRIORITY[a.assigneeType] ?? 99;
+    const bPri = ASSIGNEE_PRIORITY[b.assigneeType] ?? 99;
+    if (aPri !== bPri) return aPri - bPri;
+
+    // ─── ۳. درون یک سطح: Deny قبل از Allow (deny wins within level) ───
+    const aDeny = a.effect === PermissionEffect.Deny ? 0 : 1;
+    const bDeny = b.effect === PermissionEffect.Deny ? 0 : 1;
+    if (aDeny !== bDeny) return aDeny - bDeny;
+
+    // ─── ۴. Tiebreaker ───
+    return a.permissionId.localeCompare(b.permissionId);
   });
 }, [result]);
+
   return (
     <div className="p-6 dir-rtl text-right bg-gray-50/50 min-h-screen space-y-4">
       <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">

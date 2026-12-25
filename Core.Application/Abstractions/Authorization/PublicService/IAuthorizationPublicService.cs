@@ -10,6 +10,8 @@ namespace Core.Application.Abstractions.Authorization.PublicService
 
     public interface IAuthorizationPublicService
     {
+        Task<IReadOnlyList<Guid>> GetUserPermissionAssigneeIdsByPartyIdAsync(
+    Guid partyId, CancellationToken ct = default);
         // ─── Assignee ───
         Task<Guid> GetAssigneeAsync(
             AssigneeType type, Guid entityId, CancellationToken ct = default);
