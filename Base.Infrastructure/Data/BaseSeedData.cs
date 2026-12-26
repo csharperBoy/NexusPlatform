@@ -19,8 +19,8 @@ namespace Base.Infrastructure.Data
 {
     public static class BaseSeedData
     {
-        // تعریف ساختار درختی منابع ماژول Audit
-        private static List<ResourceDto> GetAuditResourceDefinitions()
+        // تعریف ساختار درختی منابع ماژول Base
+        private static List<ResourceDto> GetBaseResourceDefinitions()
         {
             return new List<ResourceDto>
             {
@@ -28,7 +28,7 @@ namespace Base.Infrastructure.Data
             };
         }
 
-        // تعریف پرمیشن‌های پیش‌فرض ماژول Audit
+        // تعریف پرمیشن‌های پیش‌فرض ماژول Base
         private static List<PermissionDto> GetBasePermissionDefinitions(Guid roleId)
         {
             return new List<PermissionDto>
@@ -51,7 +51,7 @@ namespace Base.Infrastructure.Data
                 {
                     // 1. ثبت منابع (Resources)
                     // منطق Flatten کردن و ذخیره در دیتابیس کاملاً به ماژول Authorization سپرده شده
-                    var resources = GetAuditResourceDefinitions();
+                    var resources = GetBaseResourceDefinitions();
                     await resourcePublicService.SyncModuleResourcesAsync(resources, cancellationToken);
                     logger.LogInformation("✅ Base resources synced successfully.");
 
@@ -67,7 +67,7 @@ namespace Base.Infrastructure.Data
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "❌ Error during Audit module seeding");
+                logger.LogError(ex, "❌ Error during Base module seeding");
                 throw;
             }
         }

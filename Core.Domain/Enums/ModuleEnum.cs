@@ -25,6 +25,7 @@ namespace Core.Domain.Enums
         Scheduler= 14,
         Trader= 15,
         Epm=16,
-        Template = 17
+        Template = 17,
+        Lookup = 18
     }
 }
